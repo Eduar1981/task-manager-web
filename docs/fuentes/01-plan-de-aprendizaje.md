@@ -1,0 +1,77 @@
+# Plan de aprendizaje y desarrollo — task-manager-web
+
+**Aprendiz:** Eduar Corrales
+**Tecnología:** Node.js + Express
+**Frontend:** HTML + CSS + Alpine.js + Fetch
+**Entorno:** Windows, VS Code, Git Bash, MySQL/MariaDB local (XAMPP)
+**Repositorio (público):** github.com/Eduar1981/task-manager-web
+**Producción:** cuenta de hosting en Hostinger (plan confirmado: admite Web Apps Node.js)
+**Inicio del plan con Claude:** 5 de diciembre de 2026
+
+---
+
+## 1. Propósito
+
+Aprender a trabajar con Node.js construyendo un proyecto real, `task-manager-web`, y recorrer todo su ciclo de vida:
+
+1. **Entender** cómo funciona Node.js y Express, comparándolo con lo que ya conozco de PHP.
+2. **Desarrollar en local**, probar y corregir errores.
+3. **Versionar con Git** y publicar el repositorio en GitHub como público.
+4. **Desplegar a producción** en Hostinger.
+
+## 2. Reglas de trabajo
+
+- Cada etapa se hace paso a paso. No se pasa a la siguiente sin verificar la actual.
+- Primero se explica el concepto, luego se escribe el código (sin copiar a ciegas), se ejecuta y se comprueba.
+- Cada concepto nuevo de Node se compara con su equivalente en PHP cuando aplique.
+- Al terminar cada etapa se hace un commit en Git y se actualiza el estado en este documento.
+- Si algo falla, se comparte el código y la salida de la terminal antes de cambiar nada.
+
+## 3. Diferencias clave Node.js vs PHP (base mental)
+
+| Tema | PHP (XAMPP/Apache) | Node.js + Express |
+|---|---|---|
+| Quién atiende las peticiones | Apache ejecuta cada script `.php` por petición | La propia aplicación es el servidor (`app.listen`) y queda corriendo |
+| Ciclo de vida | El script nace y muere en cada petición | El proceso vive siempre; la memoria se conserva entre peticiones |
+| Concurrencia | Un proceso/hilo por petición | Un hilo con *event loop* y operaciones asíncronas |
+| Rutas | Archivos/carpetas o un router | Se declaran en código: `app.get('/ruta', ...)` |
+| Dependencias | Composer | npm (`package.json`) |
+| Cambios en el código | Se ven al recargar el navegador | Hay que reiniciar el proceso (o usar `node --watch`) |
+
+## 4. Ruta de etapas
+
+| # | Etapa | Qué se hace | Verificación (criterio de salida) | Estado |
+|---|---|---|---|---|
+| 0 | Diagnóstico | Revisar `src/app.js`, `package.json` y la salida de la terminal | Se identifica por qué el navegador no muestra la respuesta | Pendiente |
+| 1 | Servidor funcionando + Git | Corregir `app.listen` con manejo de error, `node --watch`, scripts npm, `git init`, `.gitignore`, crear repo público en GitHub | `http://localhost:3000` responde en el navegador; primer commit visible en GitHub | Pendiente |
+| 2 | API CRUD en memoria | `express.json()`, rutas GET/POST/PUT/PATCH/DELETE en `/api/tareas`, parámetros y códigos de estado | Cada ruta probada con Thunder Client/Postman o curl | Pendiente |
+| 3 | Validaciones y errores | Validar entradas, respuestas 400/404, middleware de errores centralizado | Datos inválidos devuelven el error correcto sin tumbar el servidor | Pendiente |
+| 4 | Arquitectura MVC | Separar `routes/`, `controllers/`, `models/`, `middlewares/`, `config/` | Todo sigue funcionando igual tras reorganizar | Pendiente |
+| 5A | Diseño UI | Aprobar la guía de diseño (`05-guia-de-diseno.md`), wireframes y mockups de las pantallas P-01 a P-08 | Guía y mockups aprobados | Pendiente |
+| 5B | Frontend | HTML + CSS (tokens) + Alpine.js servidos con `express.static`; Fetch con async/await; Alpine compatible con la CSP de `helmet` | Crear, editar, completar y borrar tareas desde la interfaz, igual a los mockups | Pendiente |
+| 6 | Base de datos | MySQL/MariaDB con `mysql2`, consultas preparadas, variables de entorno (`.env`) | Las tareas persisten tras reiniciar el servidor | Pendiente |
+| 7 | Autenticación y seguridad | Registro/login, `bcrypt`, JWT en cookie httpOnly, rutas protegidas, cabeceras de seguridad | Cada usuario solo ve y modifica sus tareas | Pendiente |
+| 8 | Pruebas | Pruebas automáticas con `node:test` + `supertest` | `npm test` pasa en verde | Pendiente |
+| 9 | Producción en Hostinger | BD de producción, Web App Node.js desde GitHub, variables de entorno, dominio/subdominio con SSL | La app funciona en la URL pública | Pendiente |
+| 10 | Cierre y documentación | README completo, capturas, actualización de SRS/SDD, informe final | Repositorio listo como portafolio | Pendiente |
+
+## 5. Documentos del proyecto
+
+- `02-ambito.md` — Alcance: qué entra y qué no.
+- `03-SRS.md` — Requisitos funcionales y no funcionales.
+- `04-SDD.md` — Diseño técnico: arquitectura, BD, API, despliegue.
+- `05-guia-de-diseno.md` — Guía de estilo UI: identidad, colores, tipografía, componentes, tokens y mockups.
+
+## 6. Producción en Hostinger
+
+Confirmado (5 dic 2026): el plan de Hostinger de Eduar admite aplicaciones Node.js. Se desplegará como **Web App** desde hPanel, conectada al repositorio de GitHub. Los pasos están en `04-SDD.md`, sección 12.2.
+
+## 7. Bitácora de avance
+
+| Fecha | Etapa | Resultado |
+|---|---|---|
+| 2026-11-13 | Inicio (con ChatGPT) | Se definió el proyecto To-Do con Node.js y Express |
+| 2026-12-01 | Entorno | Node v24.21.0, npm 11.19.0, Git 2.55.0, Express 5.3.0 instalado; servidor imprime mensaje pero el navegador no muestra respuesta |
+| 2026-12-05 | Plan | Se retoma con Claude; se crean Plan, Ámbito, SRS y SDD |
+| 2026-12-05 | Decisiones | Frontend con Alpine.js + Fetch (sin HTMX en v1); plan de Hostinger confirmado; se crea la Guía de diseño |
+| 2026-12-09 | 5A (adelantada) | Documentación copiada a `docs/fuentes/`; wireframes móviles P-01 a P-08 aprobados; base de color cálida aprobada; acento terracota `#B23A1E` (G-02) y logo "T con check" aprobados; G-04 ("por Shonna Tech") y G-07 (error carmesí `#BE123C` + papelera) aprobados. Guía de diseño completa |
