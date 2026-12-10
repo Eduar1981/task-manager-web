@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.2 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.3 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -13,6 +13,7 @@
 | 1.0 | 2026-12-05 | Versión inicial | — |
 | 1.1 | 2026-12-05 | Frontend con Alpine.js + Fetch; requisitos de diseño, accesibilidad y CSP | RNF-15, RNF-16, RNF-17 |
 | 1.2 | 2026-12-09 | Formato del estándar: columnas Rol y Criterios de aceptación en los RF, columna "Cómo se verifica" en los RNF, reglas del negocio (RN), matriz de roles y permisos, preguntas abiertas. Nuevo RNF-18 (cero CDN), que ya estaba decidido en el SDD (ADR-008) y la guía de diseño. Sin cambios en el texto de los requisitos existentes | RNF-18 (nuevo); RF-01 a RF-35 y RNF-01 a RNF-17 (solo formato) |
+| 1.3 | 2026-12-09 | Decisiones de Eduar: **eliminación lógica** sin restaurar en la v1 (PA-01, ADR-010); **API según el estándar** Shonna (PA-02, ADR-011); **solo registro de accesos** (PA-04, ADR-012). Se modifican RF-16 (texto y criterio), RF-12 y RF-15 (criterios con las rutas nuevas), RN-02 (correo en minúsculas) y RN-04 (decidida). Nuevos RF-19 (paginación) y RNF-19 (registro de accesos). Nueva PA-13 (token CSRF) | RF-12, RF-15, RF-16, RF-19, RN-02, RN-04, RNF-19 |
 
 ---
 
@@ -67,8 +68,8 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RF-04 | El sistema debe permitir iniciar sesión con correo y contraseña | Visitante | Alta | Dado un usuario registrado, cuando envía su correo y contraseña correctos, entonces recibe 200 y queda con sesión iniciada |
 | RF-05 | Si las credenciales son incorrectas se responde 401 con un mensaje genérico (sin revelar cuál dato falló) | Visitante | Alta | Dado un correo inexistente **o** una contraseña errónea, cuando se intenta iniciar sesión, entonces en ambos casos recibe 401 con **el mismo** mensaje |
 | RF-06 | Al iniciar sesión se crea una sesión mediante JWT en cookie httpOnly | Visitante | Alta | Dado un inicio de sesión correcto, entonces la respuesta trae la cabecera `Set-Cookie: token=…; HttpOnly` y el JWT no aparece en el cuerpo |
-| RF-07 | El sistema debe permitir cerrar sesión eliminando la cookie | Usuario registrado | Alta | Dado un usuario con sesión, cuando cierra sesión, entonces recibe 204, la cookie queda borrada y la siguiente petición protegida responde 401 |
-| RF-08 | El sistema debe permitir consultar el usuario autenticado actual | Usuario registrado | Media | Dado un usuario con sesión, cuando consulta `GET /api/auth/me`, entonces recibe 200 con sus datos; sin sesión recibe 401 |
+| RF-07 | El sistema debe permitir cerrar sesión eliminando la cookie | Usuario registrado | Alta | Dado un usuario con sesión, cuando cierra sesión, entonces recibe 200, la cookie queda borrada y la siguiente petición protegida responde 401 |
+| RF-08 | El sistema debe permitir consultar el usuario autenticado actual | Usuario registrado | Media | Dado un usuario con sesión, cuando consulta `GET /api/v1/auth/me`, entonces recibe 200 con sus datos; sin sesión recibe 401 |
 
 ### 3.2 Gestión de tareas (módulo TAREAS)
 
@@ -76,13 +77,14 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 |---|---|---|---|---|
 | RF-10 | El usuario autenticado puede crear una tarea con título (obligatorio), descripción, prioridad y fecha límite (opcionales) | Usuario registrado | Alta | Dado un usuario con sesión, cuando crea una tarea enviando solo el título, entonces recibe 201 con la tarea creada, prioridad `media` y estado pendiente |
 | RF-11 | El usuario puede listar sus tareas | Usuario registrado | Alta | Dados dos usuarios con tareas, cuando uno lista sus tareas, entonces recibe 200 con **solo** las suyas |
-| RF-12 | El usuario puede filtrar sus tareas por estado (pendiente / completada) | Usuario registrado | Media | Dado un usuario con tareas en ambos estados, cuando lista con `?estado=completada`, entonces recibe solo las completadas; con un valor no válido (`?estado=x`) recibe 400 |
+| RF-12 | El usuario puede filtrar sus tareas por estado (pendiente / completada) | Usuario registrado | Media | Dado un usuario con tareas en ambos estados, cuando lista con `?completada=true`, entonces recibe solo las completadas (con `false`, solo las pendientes); con un valor no válido (`?completada=x`) o un filtro que no existe recibe 400 |
 | RF-13 | El usuario puede ver el detalle de una tarea suya | Usuario registrado | Alta | Dada una tarea del usuario, cuando consulta su id, entonces recibe 200 con todos sus campos |
 | RF-14 | El usuario puede editar título, descripción, prioridad y fecha límite de una tarea suya | Usuario registrado | Alta | Dada una tarea del usuario, cuando la edita con datos válidos, entonces recibe 200 con la tarea actualizada y los cambios persisten |
-| RF-15 | El usuario puede marcar una tarea como completada o pendiente | Usuario registrado | Alta | Dada una tarea pendiente, cuando envía `{completada: true}`, entonces recibe 200 con la tarea completada; con `false` vuelve a pendiente |
-| RF-16 | El usuario puede eliminar una tarea suya | Usuario registrado | Alta | Dada una tarea del usuario, cuando la elimina, entonces recibe 204 y una consulta posterior a esa tarea responde 404 (ver RN-04 y PA-01) |
+| RF-15 | El usuario puede marcar una tarea como completada o pendiente | Usuario registrado | Alta | Dada una tarea pendiente, cuando envía `PATCH` con `{"completada": true}`, entonces recibe 200 con la tarea completada; con `false` vuelve a pendiente |
+| RF-16 | El usuario puede eliminar una tarea suya. La eliminación es **lógica**: la tarea pasa a estado inactivo, deja de mostrarse y no se puede restaurar desde la aplicación en la versión 1 *(modificado en v1.3)* | Usuario registrado | Alta | Dada una tarea del usuario, cuando la elimina, entonces recibe 200, la tarea deja de aparecer en la lista y en los conteos, y verla, editarla o eliminarla de nuevo responde 404. En la base de datos el registro sigue existiendo con `estado = 'inactivo'` (RN-04) |
 | RF-17 | Si la tarea no existe o pertenece a otro usuario se responde 404 | Usuario registrado | Alta | Dada una tarea de otro usuario (o un id inexistente), cuando se intenta ver, editar, completar o eliminar, entonces se recibe 404 y la tarea no cambia |
 | RF-18 | Las tareas se listan ordenadas: pendientes primero, luego por fecha límite | Usuario registrado | Baja | Dada una lista con tareas pendientes y completadas, cuando se lista, entonces las pendientes aparecen primero y, dentro de cada grupo, por fecha límite ascendente (falta definir dónde van las tareas sin fecha: PA-11) |
+| RF-19 | La lista de tareas se entrega paginada: 20 por página por defecto y máximo 100 *(nuevo en v1.3, estándar de APIs §5)* | Usuario registrado | Media | Dadas 25 tareas, cuando se lista sin parámetros, entonces se reciben 20 y `meta` indica `total: 25` y `total_paginas: 2`; con `?pagina=2` se reciben las 5 restantes; con `?por_pagina=500` se usan 100 |
 
 ### 3.3 Validaciones (módulo VAL)
 
@@ -110,9 +112,9 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | ID | Regla |
 |---|---|
 | RN-01 | Cada tarea pertenece a un solo usuario, y solo ese usuario puede verla o modificarla. Para cualquier otro, la tarea "no existe" (RF-17) |
-| RN-02 | Un correo solo puede tener una cuenta (RF-02). El formulario de registro avisa en tiempo real si el formato es inválido; la unicidad se confirma al enviarlo |
+| RN-02 | Un correo solo puede tener una cuenta (RF-02). El correo se guarda **en minúsculas y sin espacios**, para que `Ana@Correo.com` y `ana@correo.com` se detecten como el mismo (estándar de BD §1.1). El formulario de registro avisa en tiempo real si el formato es inválido; la unicidad se confirma al enviarlo |
 | RN-03 | Toda tarea nueva se crea **pendiente** y, si no se indica prioridad, con prioridad **media** (RF-10, RF-22) |
-| RN-04 | Eliminación de tareas: hoy se define como **eliminación física** (RF-16). El estándar de base de datos de Shonna Tech pide eliminación lógica (estado activo/inactivo) e indicar quién puede restaurar. **Pendiente de decisión: PA-01** |
+| RN-04 | Eliminación **lógica** de tareas (RF-16, ADR-010): "eliminar" cambia `estado` a `inactivo`. Las tareas inactivas no aparecen en ninguna consulta del usuario y responden 404. **Nadie puede restaurarlas** desde la aplicación en la versión 1 |
 | RN-05 | Una tarea es **vencida** si está pendiente y su fecha límite es anterior a la fecha de hoy. Una tarea sin fecha límite nunca vence (por confirmar en PA-11) |
 
 ## 5. Requisitos no funcionales
@@ -137,8 +139,9 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RNF-16 | Accesibilidad | La interfaz cumple el checklist WCAG 2.2 AA de la guía de diseño (contraste, teclado, foco visible, etiquetas) | Checklist de `04-guia-diseno.md` §8 completo y Lighthouse de accesibilidad ≥ 90 |
 | RNF-17 | Seguridad | La política de seguridad de contenido (CSP) de `helmet` se mantiene activa y es compatible con Alpine.js | La respuesta trae la cabecera `Content-Security-Policy` y la consola del navegador no muestra errores de CSP |
 | RNF-18 | Señal débil / disponibilidad | Cero CDN: librerías, fuentes e iconos se sirven desde el propio servidor | La pestaña Red de DevTools no muestra peticiones a otros dominios; en local la app funciona sin internet |
+| RNF-19 | Auditoría y registro de accesos | Se registran en `log_accesos` los inicios de sesión exitosos y fallidos, los cierres de sesión, las sesiones expiradas y los bloqueos por exceso de intentos, con IP, navegador y fecha. Nunca se guarda la contraseña escrita. Se conservan 12 meses. No se audita cada cambio de las tareas (excepción ADR-012) *(nuevo en v1.3)* | Tras un login fallido, `log_accesos` tiene una fila `login_fallido` con el correo intentado y sin contraseña |
 
-Faltan dos categorías mínimas del estándar, que quedan como preguntas: **disponibilidad** con una meta medible (PA-08) y **auditoría y registro de accesos** (PA-04).
+Falta una categoría mínima del estándar, que queda como pregunta: **disponibilidad** con una meta medible (PA-08).
 
 ## 6. Matriz de roles y permisos
 
@@ -151,26 +154,27 @@ Faltan dos categorías mínimas del estándar, que quedan como preguntas: **disp
 | Listar, filtrar y ver **sus** tareas | No | Sí |
 | Editar, completar y eliminar **sus** tareas | No | Sí |
 | Ver o modificar tareas **de otro** usuario | No | No (responde 404) |
-| Consultar `/api/salud` | Sí | Sí |
+| Consultar `/api/v1/salud` | Sí | Sí |
 
 ## 7. Interfaces externas
 
 ### 7.1 API REST (resumen)
+Rutas según el estándar de APIs (ADR-011): prefijo `/api/v1` y tareas identificadas por `uuid`.
+
 | Método | Ruta | Descripción | Auth | RF |
 |---|---|---|---|---|
-| POST | `/api/auth/registro` | Registrar usuario | No | RF-01 a RF-03 |
-| POST | `/api/auth/login` | Iniciar sesión | No | RF-04 a RF-06 |
-| POST | `/api/auth/logout` | Cerrar sesión | Sí | RF-07 |
-| GET | `/api/auth/me` | Usuario actual | Sí | RF-08 |
-| GET | `/api/tareas?estado=` | Listar tareas | Sí | RF-11, RF-12, RF-18 |
-| GET | `/api/tareas/:id` | Detalle | Sí | RF-13, RF-17 |
-| POST | `/api/tareas` | Crear | Sí | RF-10, RF-20 a RF-24 |
-| PUT | `/api/tareas/:id` | Editar | Sí | RF-14, RF-17, RF-20 a RF-24 |
-| PATCH | `/api/tareas/:id/estado` | Completar / reabrir | Sí | RF-15, RF-17 |
-| DELETE | `/api/tareas/:id` | Eliminar | Sí | RF-16, RF-17 |
-| GET | `/api/salud` | Verificar que el servidor y la BD responden | No | — (operación) |
+| POST | `/api/v1/auth/registro` | Registrar usuario | No | RF-01 a RF-03 |
+| POST | `/api/v1/auth/login` | Iniciar sesión | No | RF-04 a RF-06 |
+| POST | `/api/v1/auth/logout` | Cerrar sesión | Sí | RF-07 |
+| GET | `/api/v1/auth/me` | Usuario actual | Sí | RF-08 |
+| GET | `/api/v1/tareas?completada=&pagina=&por_pagina=` | Listar tareas | Sí | RF-11, RF-12, RF-18, RF-19 |
+| GET | `/api/v1/tareas/{uuid}` | Detalle | Sí | RF-13, RF-17 |
+| POST | `/api/v1/tareas` | Crear | Sí | RF-10, RF-20 a RF-24 |
+| PATCH | `/api/v1/tareas/{uuid}` | Editar y completar / reabrir | Sí | RF-14, RF-15, RF-17, RF-20 a RF-24 |
+| DELETE | `/api/v1/tareas/{uuid}` | Eliminar (lógico) | Sí | RF-16, RF-17 |
+| GET | `/api/v1/salud` | Verificar que el servicio está en línea | No | — (operación) |
 
-El detalle de cada endpoint está en `api.md`, y el diseño, en `03-sdd.md` §5. El prefijo de versión (`/api/v1`) y el formato de respuesta están pendientes de PA-02.
+El detalle de cada endpoint está en `api.md`, y el diseño, en `03-sdd.md` §5.
 
 ### 7.2 Interfaz de usuario
 Las pantallas, colores, tipografía y componentes están definidos en `04-guia-diseno.md` (pantallas P-01 a P-08).
@@ -179,13 +183,13 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 
 | Requisitos | Etapa |
 |---|---|
-| RF-10 a RF-18 (en memoria) | 2 |
+| RF-10 a RF-19 (en memoria) | 2 |
 | RF-20 a RF-24, RNF-07 | 3 |
 | RNF-11 | 4 |
 | RNF-15, RNF-16 (diseño y mockups) | 5A |
 | RF-30 a RF-34, RNF-09, RNF-10, RNF-15 a RNF-18 (construcción) | 5B |
 | RNF-02, RNF-03, RNF-12 (persistencia) | 6 |
-| RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06 | 7 |
+| RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19 | 7 |
 | RNF-13 | 8 |
 | RNF-05, despliegue | 9 |
 | RNF-14 | 1 y 10 |
@@ -196,9 +200,9 @@ La trazabilidad hacia tablas y rutas está en `03-sdd.md` §14.
 
 | ID | Pregunta | Opciones | Afecta |
 |---|---|---|---|
-| PA-01 | **Eliminación de tareas.** El SRS define borrado físico (RF-16) y el estándar de base de datos de Shonna Tech exige eliminación lógica (campo de estado activo/inactivo) e indicar quién restaura. ¿Cuál se aplica? | **A.** Adoptar la eliminación lógica: columna `estado`; "Eliminar" pasa a inactivar; definir si el usuario puede restaurar (cambia RF-16, la tabla `tareas` y `api.md`). **B.** Mantener el borrado físico y registrar la excepción como ADR, con el motivo (proyecto personal de aprendizaje, sin datos de clientes) | RF-16, RN-04, `03-sdd.md` §4 |
-| PA-04 | **Auditoría y registro de accesos.** El estándar pide las tablas `auditoria` y `log_accesos`. ¿Se incluyen en esta versión? | **A.** Incluir `log_accesos` (inicios de sesión) en la etapa 7 y `auditoria` de tareas. **B.** Solo `log_accesos`. **C.** Ninguna, registrada como excepción (ADR) | Nuevos RNF; `03-sdd.md` §4 |
+| ~~PA-01~~ | ~~Eliminación de tareas~~ | **Resuelta (2026-12-09):** eliminación lógica, sin restaurar en la v1 → ADR-010 | RF-16, RN-04 |
+| ~~PA-04~~ | ~~Auditoría y registro de accesos~~ | **Resuelta (2026-12-09):** solo `log_accesos`; `auditoria` como excepción → ADR-012 | RNF-19 |
 | PA-08 | **Disponibilidad.** ¿Hay una meta (p. ej. "la app responde el 99 % del mes") o basta con lo que dé el plan de Hostinger? | Meta medible o "sin compromiso, proyecto de portafolio" | Nuevo RNF |
-| PA-11 | **Orden y vencimiento.** En RF-18, ¿las tareas sin fecha límite van al final de su grupo? ¿Una tarea con fecha límite **hoy** ya está vencida, o vence al terminar el día? | Propuesta: sin fecha al final; vence al día siguiente de la fecha límite | RF-18, RN-05 |
+| PA-11 | **Orden y vencimiento.** En RF-18, ¿las tareas sin fecha límite van al final de su grupo? ¿Una tarea con fecha límite **hoy** ya está vencida, o vence al terminar el día? | Propuesta: sin fecha al final; vence al día siguiente de la fecha límite. **La API de la etapa 2 ya ordena con esta propuesta** (es fácil de cambiar) | RF-18, RN-05 |
 
-PA-02 (formato de la API) está en `03-sdd.md`.
+PA-02 (formato de la API, resuelta → ADR-011) y PA-13 (token CSRF) están en `03-sdd.md` §15.

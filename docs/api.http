@@ -1,0 +1,83 @@
+# Colección de pruebas de la API — task-manager-web
+# Uso: extensión "REST Client" de VS Code → clic en "Send Request" sobre cada petición.
+# Requiere el servidor corriendo: npm run dev
+# Sin claves reales (estándar de APIs §11).
+
+@base = http://localhost:3000/api/v1
+
+### Salud del servicio
+GET {{base}}/salud
+
+### Listar tareas (página 1, 20 por página)
+GET {{base}}/tareas
+
+### Listar solo pendientes, 5 por página
+GET {{base}}/tareas?completada=false&por_pagina=5
+
+### Listar solo completadas
+GET {{base}}/tareas?completada=true
+
+### Filtro inválido → 400 con errores por parámetro
+GET {{base}}/tareas?completada=quizas&estado=x
+
+### Crear tarea solo con título → 201
+# @name crear
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "titulo": "Pagar arriendo"
+}
+
+### Crear tarea completa → 201
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "titulo": "Estudiar Express",
+  "descripcion": "Routers y middlewares",
+  "prioridad": "alta",
+  "fecha_limite": "2026-12-12"
+}
+
+### Crear sin título → 400
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "descripcion": "Sin título"
+}
+
+### Ver detalle de la tarea creada
+GET {{base}}/tareas/{{crear.response.body.datos.id}}
+
+### Editar título y prioridad (PATCH: solo los campos que cambian)
+PATCH {{base}}/tareas/{{crear.response.body.datos.id}}
+Content-Type: application/json
+
+{
+  "titulo": "Pagar arriendo de diciembre",
+  "prioridad": "alta"
+}
+
+### Completar
+PATCH {{base}}/tareas/{{crear.response.body.datos.id}}
+Content-Type: application/json
+
+{
+  "completada": true
+}
+
+### Reabrir
+PATCH {{base}}/tareas/{{crear.response.body.datos.id}}
+Content-Type: application/json
+
+{
+  "completada": false
+}
+
+### Eliminar (lógico) → 200
+DELETE {{base}}/tareas/{{crear.response.body.datos.id}}
+
+### Ver la tarea eliminada → 404
+GET {{base}}/tareas/{{crear.response.body.datos.id}}

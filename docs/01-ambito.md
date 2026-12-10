@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.2 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.3 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -11,6 +11,7 @@
 | 1.0 | 2026-12-05 | Versión inicial | — |
 | 1.1 | 2026-12-05 | Frontend con Alpine.js + Fetch (HTMX pasa a la versión 2); plan de Hostinger confirmado; se agrega la guía de diseño | Alcance de Frontend y Diseño; riesgo de Hostinger resuelto |
 | 1.2 | 2026-12-09 | Formato del estándar de documentación: encabezado, control de versiones, sección de usuarios y roles, riesgos con ID y probabilidad, fases enlazadas al plan, preguntas abiertas. Nuevo riesgo R-06 (versión de Node en Hostinger). Nombres de archivo actualizados | R-01 a R-06 |
+| 1.3 | 2026-12-09 | API bajo `/api/v1` según el estándar (ADR-011); eliminación lógica (ADR-010) y registro de accesos (ADR-012) incluidos en el alcance; el objetivo 2 indica el número real de endpoints | Alcance: API, Tareas, Seguridad |
 
 ---
 
@@ -29,7 +30,7 @@ Construir y publicar una aplicación web de gestión de tareas con Node.js, Expr
 | # | Objetivo | Cómo se mide |
 |---|---|---|
 | 1 | Entender el modelo de ejecución de Node.js (proceso persistente, event loop, asincronía) y compararlo con PHP | Tabla comparativa del plan explicada con ejemplos propios |
-| 2 | Construir una API REST con Express 5 que implemente un CRUD completo | Los 11 endpoints de `02-srs.md` §5.1 responden según `api.md` |
+| 2 | Construir una API REST con Express 5 que implemente un CRUD completo | Los 10 endpoints de `02-srs.md` §7.1 responden según `api.md` |
 | 3 | Organizar el código con arquitectura MVC | Estructura de `03-sdd.md` §3 aplicada |
 | 4 | Guardar los datos en MySQL/MariaDB con consultas preparadas | Las tareas persisten tras reiniciar el servidor; no hay SQL concatenado |
 | 5 | Implementar autenticación segura | Cada usuario solo ve y modifica sus tareas (pruebas automáticas) |
@@ -52,14 +53,14 @@ No hay rol de administrador en esta versión.
 | Módulo | Funcionalidades principales |
 |---|---|
 | AUTH — Usuarios | Registro, inicio de sesión, cierre de sesión, usuario actual |
-| TAREAS | Crear, listar, ver detalle, editar, marcar completada/pendiente, eliminar |
+| TAREAS | Crear, listar (paginado), ver detalle, editar, marcar completada/pendiente, eliminar (eliminación lógica, ADR-010) |
 | TAREAS — Organización | Prioridad (baja, media, alta), fecha límite opcional, filtro por estado |
-| API | API REST JSON bajo `/api` (formato pendiente de PA-02) |
+| API | API REST JSON bajo `/api/v1`, con el formato del estándar de APIs de Shonna Tech (ADR-011) |
 | Diseño | Guía de estilo UI (identidad, colores, tipografía, componentes, design tokens) y mockups de las pantallas |
 | UI — Frontend | Interfaz web responsiva en HTML + CSS + Alpine.js + Fetch, servida por el mismo servidor Express |
 | Base de datos | MySQL/MariaDB (local en XAMPP, remota en Hostinger) |
 | Calidad | Validaciones, manejo centralizado de errores, pruebas automáticas |
-| Seguridad | Contraseñas con hash, JWT en cookie httpOnly, variables de entorno, consultas preparadas |
+| Seguridad | Contraseñas con hash, JWT en cookie httpOnly, variables de entorno, consultas preparadas, registro de accesos (ADR-012) |
 | Entornos | Desarrollo (local) y producción (Hostinger) |
 | Documentación | README, CHANGELOG, Plan, Ámbito, SRS, SDD, Guía de diseño, API, decisiones (ADR) y registro de despliegues |
 
@@ -76,6 +77,7 @@ No hay rol de administrador en esta versión.
 - Modo oscuro.
 - Contenedores (Docker) y CI/CD avanzado.
 - Pagos o planes de suscripción.
+- Restaurar tareas eliminadas (papelera) y auditoría campo por campo de los cambios (ADR-010, ADR-012).
 - Rol de administrador.
 
 ### 5.1 Posible versión 2
@@ -148,4 +150,4 @@ Entregables finales:
 | PA-06 | ¿Hay fechas objetivo para cada fase, o el avance es libre según el ritmo de aprendizaje? | §6 |
 | PA-07 | ¿El Ámbito, el SRS y el SDD se consideran **aprobados** (para marcarlos como "Aprobado") o siguen en revisión? | Estado de todos los documentos |
 
-Las demás preguntas están en su documento: PA-01, PA-04, PA-08 y PA-11 en `02-srs.md`; PA-02 en `03-sdd.md`; PA-03, PA-09 y PA-10 en `04-guia-diseno.md`; PA-12 en `api.md`.
+Las demás preguntas están en su documento: PA-08 y PA-11 en `02-srs.md` (PA-01 y PA-04 resueltas); PA-13 en `03-sdd.md` (PA-02 resuelta); PA-03, PA-09 y PA-10 en `04-guia-diseno.md`; PA-12 en `api.md`.

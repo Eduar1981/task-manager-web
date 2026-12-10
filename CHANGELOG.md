@@ -5,11 +5,50 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Corregido
+### Etapa 2 — API de tareas en memoria (versión 0.2.0, 2026-12-09)
+
+#### Decisiones (de Eduar)
+- **PA-01 → ADR-010:** eliminación **lógica** de tareas (columna `estado` activo/inactivo), sin restaurar en la versión 1. Cambia RF-16 y RN-04.
+- **PA-02 → ADR-011:** la API sigue el **estándar de APIs REST de Shonna Tech**: `/api/v1`, `{ ok, mensaje, datos, meta, errores }`, `uuid` en las URL, `PATCH` para editar, listas paginadas.
+- **PA-04 → ADR-012:** se implementa `log_accesos` (etapa 7); la tabla `auditoria` queda como **excepción** al estándar.
+
+#### Agregado
+- **API de tareas en memoria** (`src/routes/tareas.routes.js`), montada en `/api/v1/tareas` (RF-10 a RF-19):
+  - `GET /tareas`: lista paginada (`pagina`, `por_pagina`: 20 por defecto, máximo 100), filtro `completada=true|false` y orden de RF-18. Un parámetro desconocido o inválido responde 400 con `errores`.
+  - `GET /tareas/{uuid}`, `POST /tareas` (201), `PATCH /tareas/{uuid}` (editar, completar o reabrir) y `DELETE /tareas/{uuid}` (lógico, 200).
+  - Regla de propiedad desde ya: se filtra por usuario (fijo hasta la etapa 7: `USUARIO_DEMO_ID`) y por `estado = 'activo'`. Una tarea inexistente, ajena o eliminada da 404 con el mismo mensaje.
+  - Lista blanca de campos: se ignoran `estado`, `usuario_id` e `id` enviados por el cliente, y la salida nunca incluye el id interno, `usuario_id` ni `estado`.
+- `GET /api/v1/salud` → `{ ok: true, datos: { estado: "en_linea", version } }`.
+- `src/routes/index.js`: agrupa la API bajo `/api/v1`.
+- `src/helpers/respuestas.js`: `responderExito` / `responderError`, el formato único de respuesta.
+- `src/helpers/fechas.js`: fechas ISO 8601 en hora de Colombia (`-05:00`).
+- `express.json({ limit: "1mb" })`: límite del cuerpo de la petición (estándar de APIs §7).
+- `docs/api.http`: colección de pruebas para la extensión REST Client de VS Code (estándar de APIs §11).
+- ADR-010, ADR-011 y ADR-012.
+- Requisitos nuevos: **RF-19** (paginación) y **RNF-19** (registro de accesos). Nueva pregunta **PA-13** (token CSRF, etapa 7).
+
+#### Cambiado
+- `package.json`: versión 0.2.0 (funcionalidad nueva compatible, SemVer).
+- **SRS 1.3:** RF-16 (eliminación lógica), criterios de RF-07, RF-12 y RF-15 con las rutas nuevas, RN-02 (correo en minúsculas), RN-04 decidida, tabla de la API en `/api/v1`.
+- **SDD 1.3:** modelo de datos según el estándar de BD (`uuid`, `estado` con CHECK, `actualizado_en` nulo, `ON DELETE RESTRICT`, tabla `log_accesos`, `SET time_zone`), decisiones de datos completas, §5 con el formato nuevo, seguridad (cuerpo de 1 MB, uuid, CSRF pendiente), trazabilidad y estructura actualizadas.
+- **api.md 1.1:** reescrito con el formato del estándar y el estado de implementación de cada endpoint.
+- **Ámbito 1.3:** API en `/api/v1`; eliminación lógica y registro de accesos en el alcance; papelera y auditoría fuera de alcance.
+
+#### Verificado
+- 25 pruebas manuales con curl contra el servidor real: creación, filtro, orden, paginación (y el tope de 100), edición parcial, completar, eliminación lógica, 404 de una tarea eliminada o inexistente, campos internos que no se pueden colar ni salen en la respuesta, y errores 400 con `errores` por campo.
+
+#### Conocido (se corrige en la etapa 3)
+- Un JSON mal formado responde con la página HTML de error de Express, que en desarrollo muestra el stack técnico (incumple RNF-07).
+- Las rutas de la API que no existen, y los métodos no permitidos (`PUT`), responden con HTML en lugar de JSON (404/405).
+- Todavía no se validan los límites de `titulo` y `descripcion`, los valores de `prioridad` ni el formato de `fecha_limite` (RF-20 a RF-24).
+
+### Etapas 0 y 1, y documentación inicial (versión 0.1.0, 2026-12-09)
+
+#### Corregido
 - **Falso aviso "Servidor funcionando" con el puerto ocupado** (causa del problema anotado en la bitácora el 2026-12-01). En Express 5, `app.listen` ejecuta su función de aviso también cuando falla y le pasa el error como primer argumento. El código no lo revisaba: imprimía el mensaje de éxito y el proceso terminaba en silencio. Ahora `src/server.js` revisa el error, explica qué pasó (`EADDRINUSE` = puerto ocupado) y termina con código 1. Etapa 0 del plan; SDD §8.
 - **Script de pruebas del SDD que fallaba en Node 24.** `node --test tests/` ya no acepta carpetas (comprobado). Se cambió a `node --test`, que busca solo los archivos `*.test.js`. SDD §9 y §10.
 
-### Agregado
+#### Agregado
 - Repositorio público en GitHub: github.com/Eduar1981/task-manager-web, con la rama `main` conectada a `origin`. Cierra la etapa 1. RNF-14.
 - Repositorio Git en la rama `main`, con `core.ignorecase false` (estándar de arquitectura §3). Etapa 1.
 - `.gitignore`: excluye `node_modules/` y `.env` (el repo será público). RNF-03.
@@ -19,7 +58,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - `src/server.js`: punto de entrada que arranca el servidor; el puerto sale de `PORT` (por defecto 3000). RNF-12.
 - `README.md`, `CLAUDE.md` y este `CHANGELOG.md` (estándar de arquitectura §5).
 
-### Documentación
+#### Documentación
 - **Renombrados según el estándar** (con `git mv`, para conservar el historial): `docs/fuentes/02-ambito.md` → `docs/01-ambito.md`, `03-SRS.md` → `02-srs.md`, `04-SDD.md` → `03-sdd.md`, `05-guia-de-diseno.md` → `04-guia-diseno.md` y `01-plan-de-aprendizaje.md` → `docs/plan-de-aprendizaje.md`. Referencias internas actualizadas.
 - **Formato común en todos los documentos:** tabla de versión, fecha, estado y autor; tabla de control de versiones; sección final de **Preguntas abiertas** con ID PA-xx únicos en todo el proyecto.
 - **Ámbito 1.2:** resumen, objetivos medibles, usuarios y roles, fases enlazadas a las etapas del plan, riesgos con ID (R-01 a R-06), probabilidad e impacto. Nuevo **R-06**: que Hostinger no ofrezca Node 24.
@@ -37,13 +76,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - **Guía de diseño 1.4:** formato del estándar y preguntas abiertas PA-03, PA-09 y PA-10. Se recalcularon los 20 contrastes de la §2 y todos coinciden. Sin cambios de diseño.
 - **Plan de aprendizaje:** etapa 0 completada, etapa 1 en curso (falta GitHub), etapa 5A en curso; lista de documentos y bitácora actualizadas.
 
-### Diseño (aprobado por Eduar el 2026-12-09, guía 1.3)
+#### Diseño (aprobado por Eduar el 2026-12-09, guía 1.3)
 - Base de neutros cálidos y acento terracota `#B23A1E` en lugar del índigo `#4F46E5` (G-02).
 - Color de error carmesí `#BE123C` (antes `#B91C1C`) e icono de papelera en el botón Eliminar, para distinguirlo del terracota (G-07).
 - Logo "T con check" (G-08); "por Shonna Tech" en login, registro y pie de página (G-04).
 - Wireframes móviles P-01 a P-08 aprobados; modal como hoja inferior en móvil (G-05).
 
-### Pendiente de decisión
+#### Pendiente de decisión (resueltas el 2026-12-09 en la etapa 2: ADR-010, ADR-011, ADR-012)
 Las preguntas abiertas que bloquean el diseño de la API y de la BD (antes de la etapa 2):
 - **PA-01** Eliminación lógica o física de tareas (`02-srs.md` §9).
 - **PA-02** Formato de la API: `/api/v1` y `{ ok, mensaje, datos }` o el formato actual (`03-sdd.md` §15).
@@ -51,7 +90,7 @@ Las preguntas abiertas que bloquean el diseño de la API y de la BD (antes de la
 
 El resto (PA-03, PA-05 a PA-12, G-01, G-03) puede esperar a su etapa.
 
-### Cambiado
+#### Cambiado
 - `src/app.js` ahora solo configura Express y exporta la app, sin `listen`. Así las pruebas podrán usarla sin abrir un puerto. SDD §3.
 - Paso de CommonJS (`require`) a ES Modules (`import`/`export`, `"type": "module"`). Decisión ADR-001 (antes D-01).
 - `package.json`: `main` apunta a `src/server.js`, versión `0.1.0`, descripción, autor, `engines.node >= 24` y `private: true` (evita publicarlo por error en npm).

@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.2 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.3 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -13,6 +13,7 @@
 | 1.0 | 2026-12-05 | Versión inicial | — |
 | 1.1 | 2026-12-05 | Frontend con Alpine.js + Fetch (§2.4); Alpine y CSP (§6.1); Hostinger confirmado (§12.2); decisiones D-07 a D-09 | RNF-15 a RNF-17 |
 | 1.2 | 2026-12-09 | **Correcciones:** el script `test` pasa a `node --test` porque `node --test tests/` falla en Node 24 (§9, §10); se agrega `trust proxy` para producción detrás del proxy de Hostinger (§6, §12.2); la duración de la cookie debe coincidir con `JWT_EXPIRES_IN` (§7). **Precisión:** comportamiento de `app.listen` en Express 5, ya implementado (§8). **Formato del estándar:** encabezado, diagramas en Mermaid, decisiones de datos (§4.4), integraciones externas (§11), decisiones movidas a ADR (§13), trazabilidad RF → tablas → rutas (§14), preguntas abiertas (§15) | RNF-04, RNF-06, RNF-13 |
+| 1.3 | 2026-12-09 | Decisiones de Eduar (PA-01, PA-02, PA-04). **Datos:** columnas `uuid` y `estado` en `tareas`, `uuid` en `usuarios`, `actualizado_en` nulo hasta el primer cambio, llave foránea `ON DELETE RESTRICT`, nueva tabla `log_accesos`, decisiones de datos completas (§4). **API** según el estándar: `/api/v1`, formato `{ ok, mensaje, datos }`, `PATCH`, uuid, paginación (§5, ADR-011). **Estructura:** `src/helpers/` y las rutas de la etapa 2 (§3). ADR-010 a ADR-012. Nueva PA-13 (CSRF) | RF-12, RF-15, RF-16, RF-19, RNF-19 |
 
 ---
 
@@ -81,7 +82,7 @@ sequenceDiagram
     participant C as tareasController
     participant M as TareaModel
     participant D as MySQL
-    A->>X: POST /api/tareas (JSON + cookie)
+    A->>X: POST /api/v1/tareas (JSON + cookie)
     X->>X: express.json() y autenticar → req.usuario
     X->>V: revisa campos
     alt datos inválidos
@@ -89,20 +90,20 @@ sequenceDiagram
     end
     V->>C: crear(req, res)
     C->>M: crear(usuarioId, datos)
-    M->>D: INSERT … VALUES (?, ?, …)
+    M->>D: INSERT … (uuid, …, estado) VALUES (?, ?, …, 'activo')
     D-->>M: insertId
     M-->>C: tarea
-    C-->>A: 201 tarea
+    C-->>A: 201 { ok, mensaje, datos }
     A->>A: agrega la tarea a la lista reactiva
 ```
 
-1. En el navegador, el componente Alpine llama a `api.crearTarea(datos)`, que hace `fetch('POST /api/tareas', { body: JSON })` con la cookie de sesión.
+1. En el navegador, el componente Alpine llama a `api.crearTarea(datos)`, que hace `fetch('POST /api/v1/tareas', { body: JSON })` con la cookie de sesión.
 2. `express.json()` convierte el body en un objeto.
 3. El middleware `autenticar` verifica el JWT y añade `req.usuario`.
 4. El middleware `validar(tareaSchema)` revisa los campos; si fallan → 400.
 5. `tareasController.crear` llama a `TareaModel.crear(usuarioId, datos)`.
-6. El modelo ejecuta `INSERT ...` con parámetros `?`.
-7. El controlador responde `201` con la tarea creada.
+6. El modelo genera el `uuid` y ejecuta `INSERT ...` con parámetros `?` y `estado = 'activo'` explícito.
+7. El controlador responde `201` con `{ ok: true, mensaje: "Tarea creada.", datos: tarea }` usando `responderExito`.
 8. Alpine agrega la tarea a su lista reactiva y la interfaz se actualiza sola.
 9. Si algo lanza un error, Express 5 lo pasa automáticamente al middleware `manejarErrores`.
 
@@ -152,10 +153,13 @@ task-manager-web/
 │   ├── config/              # ⏳ 4 y 6
 │   │   ├── env.js           # Lee y valida variables de entorno
 │   │   └── db.js            # Pool de conexiones mysql2
-│   ├── routes/              # ⏳ 2 y 4
-│   │   ├── index.js
-│   │   ├── auth.routes.js
-│   │   └── tareas.routes.js
+│   ├── helpers/             # ✅ 2
+│   │   ├── respuestas.js    # responderExito / responderError (formato único)
+│   │   └── fechas.js        # Fechas ISO 8601 en hora de Colombia
+│   ├── routes/
+│   │   ├── index.js         # ✅ 2 — monta todo bajo /api/v1 + /salud
+│   │   ├── auth.routes.js   # ⏳ 7
+│   │   └── tareas.routes.js # ✅ 2 (en memoria) → se divide en controlador y modelo en la etapa 4
 │   ├── controllers/         # ⏳ 4
 │   │   ├── auth.controller.js
 │   │   └── tareas.controller.js
@@ -175,7 +179,7 @@ task-manager-web/
 ├── tests/                   # ⏳ 8
 │   ├── auth.test.js
 │   └── tareas.test.js
-├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, decisiones/, despliegues.md, plan
+├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
 ├── .env.example             # ✅ Plantilla sin secretos (sí se sube)
 ├── .gitignore               # ✅
@@ -190,124 +194,202 @@ Separar `app.js` (configuración) de `server.js` (arranque) permite que las prue
 
 ## 4. Modelo de datos
 
+Reglas aplicadas del estándar de base de datos: InnoDB y `utf8mb4_unicode_ci`; `estado` con CHECK e índice; `uuid` público en los recursos que van en una URL; llaves foráneas `ON DELETE RESTRICT`; `actualizado_en` nulo hasta el primer cambio. Excepción: no hay tabla `auditoria` (ADR-012).
+
 ### 4.1 Diagrama entidad-relación
 
 ```mermaid
 erDiagram
     usuarios ||--o{ tareas : "tiene"
+    usuarios ||--o{ log_accesos : "genera"
     usuarios {
         INT_UNSIGNED id PK
+        CHAR36 uuid UK
         VARCHAR nombre
         VARCHAR correo UK
         VARCHAR password_hash
+        VARCHAR estado
         DATETIME creado_en
+        DATETIME actualizado_en
     }
     tareas {
         INT_UNSIGNED id PK
+        CHAR36 uuid UK
         INT_UNSIGNED usuario_id FK
         VARCHAR titulo
         TEXT descripcion
         ENUM prioridad
         DATE fecha_limite
         TINYINT completada
+        VARCHAR estado
         DATETIME creado_en
         DATETIME actualizado_en
     }
+    log_accesos {
+        BIGINT_UNSIGNED id PK
+        INT_UNSIGNED usuario_id
+        VARCHAR usuario_intentado
+        VARCHAR evento
+        VARCHAR detalle
+        VARCHAR ip
+        VARCHAR navegador
+        DATETIME fecha_hora
+    }
 ```
-
-> El modelo puede cambiar según PA-01 (columna `estado` para eliminación lógica) y PA-04 (tablas `auditoria` y `log_accesos`).
 
 ### 4.2 Tablas
 
 **usuarios**
 | Columna | Tipo | Nulo | Defecto | Restricción | Descripción |
 |---|---|---|---|---|---|
-| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | Identificador |
+| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | Identificador interno (nunca sale en la API) |
+| uuid | CHAR(36) | No | — | UNIQUE | Identificador público (UUID v4, lo genera el backend) |
 | nombre | VARCHAR(100) | No | — | — | Nombre visible |
-| correo | VARCHAR(150) | No | — | UNIQUE | Correo de inicio de sesión (RN-02) |
+| correo | VARCHAR(150) | No | — | UNIQUE | Correo de inicio de sesión, en minúsculas (RN-02) |
 | password_hash | VARCHAR(255) | No | — | — | Hash bcrypt (RNF-01) |
+| estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Los usuarios no se inactivan en la v1; la columna se incluye por el estándar |
 | creado_en | DATETIME | No | CURRENT_TIMESTAMP | — | Fecha de registro |
+| actualizado_en | DATETIME | Sí | NULL, ON UPDATE CURRENT_TIMESTAMP | — | Último cambio |
 
 **tareas**
 | Columna | Tipo | Nulo | Defecto | Restricción | Descripción |
 |---|---|---|---|---|---|
-| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | Identificador |
-| usuario_id | INT UNSIGNED | No | — | FK → usuarios.id ON DELETE CASCADE | Dueño de la tarea (RN-01) |
+| id | INT UNSIGNED | No | AUTO_INCREMENT | PK | Identificador interno (nunca sale en la API) |
+| uuid | CHAR(36) | No | — | UNIQUE | Identificador público, el que va en la URL (ADR-011) |
+| usuario_id | INT UNSIGNED | No | — | FK → usuarios.id ON DELETE RESTRICT | Dueño de la tarea (RN-01) |
 | titulo | VARCHAR(150) | No | — | — | RF-20 |
 | descripcion | TEXT | Sí | NULL | — | Máx. 1000 caracteres, validado en la app (RF-21) |
 | prioridad | ENUM('baja','media','alta') | No | 'media' | — | RF-22 |
 | fecha_limite | DATE | Sí | NULL | — | RF-23 |
-| completada | TINYINT(1) | No | 0 | — | 0 = pendiente, 1 = completada |
+| completada | TINYINT(1) | No | 0 | — | 0 = pendiente, 1 = completada (no confundir con `estado`) |
+| estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Eliminación lógica (RN-04, ADR-010) |
 | creado_en | DATETIME | No | CURRENT_TIMESTAMP | — | — |
-| actualizado_en | DATETIME | No | CURRENT_TIMESTAMP ON UPDATE | — | — |
+| actualizado_en | DATETIME | Sí | NULL, ON UPDATE CURRENT_TIMESTAMP | — | Último cambio |
 
-Índice: `idx_tareas_usuario (usuario_id, completada)`.
+Índices: `idx_tareas_usuario (usuario_id, estado, completada)` para la lista del usuario.
 
-### 4.3 Script base (`database/schema.sql`)
+**log_accesos** (estándar de BD §4.1, ADR-012)
+| Columna | Tipo | Nulo | Defecto | Restricción | Descripción |
+|---|---|---|---|---|---|
+| id | BIGINT UNSIGNED | No | AUTO_INCREMENT | PK | — |
+| usuario_id | INT UNSIGNED | Sí | NULL | Índice | NULL si el correo no existe |
+| usuario_intentado | VARCHAR(150) | Sí | NULL | — | Correo escrito en un login fallido |
+| evento | VARCHAR(30) | No | — | Índice | `login_exitoso`, `login_fallido`, `logout`, `sesion_expirada`, `cuenta_bloqueada` |
+| detalle | VARCHAR(255) | Sí | NULL | — | — |
+| ip | VARCHAR(45) | Sí | NULL | — | IPv4 o IPv6 (requiere `trust proxy`, §6) |
+| navegador | VARCHAR(255) | Sí | NULL | — | User agent |
+| fecha_hora | DATETIME | No | CURRENT_TIMESTAMP | Índice | — |
+
+Solo recibe INSERT. Nunca guarda contraseñas. Retención de 12 meses (§4.4).
+
+### 4.3 Script base (`database/schema.sql`, etapa 6)
 
 ```sql
+SET time_zone = '-05:00';
+
 CREATE TABLE IF NOT EXISTS usuarios (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  uuid CHAR(36) NOT NULL,
   nombre VARCHAR(100) NOT NULL,
-  correo VARCHAR(150) NOT NULL UNIQUE,
+  correo VARCHAR(150) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  estado VARCHAR(8) NOT NULL DEFAULT 'activo',
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actualizado_en DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT uq_usuarios_uuid UNIQUE (uuid),
+  CONSTRAINT uq_usuarios_correo UNIQUE (correo),
+  CONSTRAINT chk_usuarios_estado CHECK (estado IN ('activo', 'inactivo')),
+  INDEX idx_usuarios_estado (estado)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tareas (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  uuid CHAR(36) NOT NULL,
   usuario_id INT UNSIGNED NOT NULL,
   titulo VARCHAR(150) NOT NULL,
   descripcion TEXT NULL,
   prioridad ENUM('baja','media','alta') NOT NULL DEFAULT 'media',
   fecha_limite DATE NULL,
   completada TINYINT(1) NOT NULL DEFAULT 0,
+  estado VARCHAR(8) NOT NULL DEFAULT 'activo',
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_tareas_usuario FOREIGN KEY (usuario_id)
-    REFERENCES usuarios(id) ON DELETE CASCADE,
-  INDEX idx_tareas_usuario (usuario_id, completada)
+  actualizado_en DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT uq_tareas_uuid UNIQUE (uuid),
+  CONSTRAINT fk_tareas_usuarios FOREIGN KEY (usuario_id)
+    REFERENCES usuarios(id) ON DELETE RESTRICT,
+  CONSTRAINT chk_tareas_estado CHECK (estado IN ('activo', 'inactivo')),
+  INDEX idx_tareas_usuario (usuario_id, estado, completada)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS log_accesos (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  usuario_id INT UNSIGNED NULL,
+  usuario_intentado VARCHAR(150) NULL,
+  evento VARCHAR(30) NOT NULL,
+  detalle VARCHAR(255) NULL,
+  ip VARCHAR(45) NULL,
+  navegador VARCHAR(255) NULL,
+  fecha_hora DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_log_accesos_usuario (usuario_id),
+  INDEX idx_log_accesos_evento (evento),
+  INDEX idx_log_accesos_fecha (fecha_hora)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-> En las etapas 2 a 5, los datos viven en un arreglo en memoria con la misma forma que la tabla `tareas`. En la etapa 6 se reemplaza solo el modelo: las rutas y los controladores no cambian. Esa es una de las lecciones de MVC.
+> MySQL aplica los `CHECK` desde la versión 8.0.16 y MariaDB desde la 10.2. En versiones anteriores se ignoran, y la validación del backend sigue siendo la protección principal.
+
+> En las etapas 2 a 5 los datos viven en un arreglo en memoria con la misma forma que la tabla `tareas` (incluidos `uuid` y `estado`). En la etapa 6 se reemplaza solo el modelo: las rutas y los controladores no cambian. Esa es una de las lecciones de MVC.
 
 ### 4.4 Decisiones de datos del proyecto
 
 | Tema | Decisión |
 |---|---|
-| Restauración de inactivos | Pendiente de PA-01 (hoy no hay inactivos: borrado físico) |
-| Registros hijos al inactivar | Pendiente de PA-01. Hoy: al borrar un usuario se borran sus tareas (`ON DELETE CASCADE`); no hay función para borrar usuarios en esta versión |
-| Duplicado con registro inactivo | No aplica mientras no haya usuarios inactivos. El correo es UNIQUE (RN-02) |
+| Restauración de inactivos | Nadie, en la versión 1 (ADR-010). Papelera en la versión 2 |
+| Registros hijos al inactivar | Las tareas no tienen hijos. Los usuarios no se inactivan en la v1; la llave foránea es `RESTRICT` |
+| Duplicado con registro inactivo | No aplica en la v1 (no hay usuarios inactivos). Si se agrega en el futuro: ofrecer reactivar (regla por defecto del estándar) |
 | Celular único | No aplica: el sistema no guarda celular |
-| Retención de `log_accesos` | Pendiente de PA-04 |
+| Retención de `log_accesos` | 12 meses; depuración automática con cron de Hostinger (etapa 9) |
+| Auditoría de cambios | No se implementa (excepción ADR-012) |
+| Zona horaria | `-05:00` en la conexión (`SET time_zone`) y en las fechas de la API |
 
 ## 5. Diseño de la API
 
-El detalle por endpoint (cuerpo, límites, respuestas y errores) está en **`api.md`**.
+Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoint (cuerpo, límites, respuestas y errores) está en **`api.md`**, y hay una colección de pruebas en **`api.http`**.
 
-**Formato de respuesta de éxito:** el recurso o la lista en JSON.
-**Formato de error (siempre igual):**
+**Éxito:**
 ```json
-{ "error": { "mensaje": "Datos inválidos", "detalles": { "titulo": "Es obligatorio" } } }
+{ "ok": true, "mensaje": "Tarea creada.", "datos": { "id": "3f2b9c1e-…", "titulo": "Pagar arriendo" } }
 ```
-> El estándar de APIs de Shonna Tech usa el prefijo `/api/v1` y el envoltorio `{ "ok", "mensaje", "datos" }`. Pendiente de decisión: **PA-02**.
+**Lista (siempre paginada):**
+```json
+{ "ok": true, "datos": [ … ], "meta": { "pagina": 1, "por_pagina": 20, "total": 35, "total_paginas": 2 } }
+```
+**Error de validación:**
+```json
+{ "ok": false, "mensaje": "Revisa los datos marcados.", "errores": { "titulo": "El título es obligatorio." } }
+```
+**Otro error:**
+```json
+{ "ok": false, "mensaje": "No encontramos esa tarea." }
+```
 
 | Método | Ruta | Body | Éxito | Errores |
 |---|---|---|---|---|
-| POST | `/api/auth/registro` | `{nombre, correo, password}` | 201 `{id, nombre, correo}` | 400, 409 |
-| POST | `/api/auth/login` | `{correo, password}` | 200 + cookie `token` | 400, 401, 429 |
-| POST | `/api/auth/logout` | — | 204 | 401 |
-| GET | `/api/auth/me` | — | 200 `{id, nombre, correo}` | 401 |
-| GET | `/api/tareas?estado=pendiente\|completada` | — | 200 `[tareas]` | 400, 401 |
-| GET | `/api/tareas/:id` | — | 200 `tarea` | 401, 404 |
-| POST | `/api/tareas` | `{titulo, descripcion?, prioridad?, fecha_limite?}` | 201 `tarea` | 400, 401 |
-| PUT | `/api/tareas/:id` | `{titulo, descripcion?, prioridad?, fecha_limite?}` | 200 `tarea` | 400, 401, 404 |
-| PATCH | `/api/tareas/:id/estado` | `{completada: true\|false}` | 200 `tarea` | 400, 401, 404 |
-| DELETE | `/api/tareas/:id` | — | 204 | 401, 404 |
-| GET | `/api/salud` | — | 200 `{estado:"ok", bd:"ok"}` | 503 |
+| POST | `/api/v1/auth/registro` | `{nombre, correo, password}` | 201 usuario | 400, 409, 429 |
+| POST | `/api/v1/auth/login` | `{correo, password}` | 200 usuario + cookie `token` | 400, 401, 429 |
+| POST | `/api/v1/auth/logout` | — | 200 | 401 |
+| GET | `/api/v1/auth/me` | — | 200 usuario | 401 |
+| GET | `/api/v1/tareas?completada=&pagina=&por_pagina=` | — | 200 lista + `meta` | 400, 401 |
+| GET | `/api/v1/tareas/{uuid}` | — | 200 tarea | 401, 404 |
+| POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_limite?}` | 201 tarea | 400, 401, 413 |
+| PATCH | `/api/v1/tareas/{uuid}` | Cualquiera de `{titulo, descripcion, prioridad, fecha_limite, completada}` | 200 tarea | 400, 401, 404 |
+| DELETE | `/api/v1/tareas/{uuid}` | — | 200 (inactiva la tarea) | 401, 404 |
+| GET | `/api/v1/salud` | — | 200 `{estado:"en_linea", version}` | 503 |
 
-**Regla de propiedad:** todas las consultas de tareas incluyen `WHERE id = ? AND usuario_id = ?`. Así, la tarea de otro usuario simplemente "no existe" (404). Por eso la API nunca responde 403 en esta versión.
+- **Regla de propiedad y de estado:** toda consulta de tareas incluye `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`. Así, la tarea de otro usuario, la inactiva y la inexistente responden igual: 404 con el mismo mensaje. Por eso la API nunca responde 403 en esta versión.
+- **Campos permitidos en la salida:** `id` (es el uuid), `titulo`, `descripcion`, `prioridad`, `fecha_limite`, `completada`, `creado_en`, `actualizado_en`. Nunca salen el id interno, `usuario_id` ni `estado`.
+- **Campos aceptados en la entrada:** solo los de la tabla anterior; el resto se ignora. El cliente nunca envía `estado`, `usuario_id` ni `id`.
+- **Hasta la etapa 7** no hay sesión: las rutas usan un usuario fijo de desarrollo (`USUARIO_DEMO_ID = 1`) para que la regla de propiedad exista desde la etapa 2.
 
 ## 6. Seguridad
 
@@ -316,8 +398,10 @@ El detalle por endpoint (cuerpo, límites, respuestas y errores) está en **`api
 | Robo de contraseñas | `bcrypt` con costo 12 |
 | Inyección SQL | Solo `pool.execute(sql, [params])`; nunca concatenar strings |
 | XSS / robo del token | JWT en cookie `httpOnly`; el texto del usuario se muestra con `x-text` (no `x-html`) |
-| CSRF | Cookie `sameSite: 'strict'` y API solo JSON |
-| Fuerza bruta | `express-rate-limit` en `/api/auth/login` (número de intentos y ventana de tiempo se fijan en la etapa 7) |
+| CSRF | Cookie `sameSite: 'strict'` y API solo JSON. El estándar de APIs §6 pide además un token CSRF en las peticiones que modifican datos: pendiente de PA-13 (etapa 7) |
+| Fuerza bruta | `express-rate-limit` en `/api/v1/auth/login` y `/registro` (número de intentos y ventana de tiempo se fijan en la etapa 7); el bloqueo se registra en `log_accesos` como `cuenta_bloqueada` |
+| Cuerpos enormes | `express.json({ limit: "1mb" })`: más grande responde 413 (aplicado en la etapa 2) |
+| Identificadores adivinables | Las URL usan `uuid`, no el id consecutivo (ADR-011); igual se verifica la propiedad |
 | IP real detrás de un proxy | En producción: `app.set('trust proxy', 1)`. Sin esto, detrás del proxy de Hostinger todas las peticiones parecen venir de la misma IP: el límite de intentos bloquearía a todos a la vez, y `express-rate-limit` avisa del error `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`. También permite que Express sepa que la conexión original es HTTPS (`req.secure`) |
 | Cabeceras inseguras | `helmet()` con su CSP activa |
 | Scripts externos | Alpine, fuentes e iconos alojados localmente; la CSP solo permite `'self'` (ADR-008) |
@@ -356,8 +440,9 @@ JWT_EXPIRES_IN=2h
 ## 8. Manejo de errores
 
 - Express 5 captura automáticamente los errores de funciones `async` en rutas y los envía al middleware de errores (en Express 4 había que hacerlo a mano).
-- `noEncontrado.js` responde 404 a rutas de API inexistentes; las rutas web inexistentes muestran `404.html`.
-- `manejarErrores.js` traduce errores conocidos (validación → 400, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500.
+- `noEncontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `404.html`.
+- `manejarErrores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
+- **Estado en la etapa 2 (se corrige en la etapa 3):** el JSON mal formado y las rutas inexistentes todavía responden con la página HTML de Express, que en desarrollo muestra el stack técnico.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
 - En el frontend, `api.js` convierte cualquier respuesta de error en un mensaje para el toast; un 401 redirige a `login.html`.
 
@@ -365,7 +450,7 @@ JWT_EXPIRES_IN=2h
 
 | Nivel | Herramienta | Qué se prueba |
 |---|---|---|
-| Manual | Thunder Client / Postman / curl | Cada endpoint mientras se desarrolla |
+| Manual | `docs/api.http` (extensión REST Client de VS Code), Thunder Client o curl | Cada endpoint mientras se desarrolla |
 | Integración | `node:test` + `supertest` | Registro, login, CRUD, propiedad de tareas, validaciones (criterios de aceptación de `02-srs.md`) |
 | Navegador | Pruebas manuales guiadas | Flujos completos de la interfaz frente a los mockups |
 | Accesibilidad | Checklist de la guía de diseño + Lighthouse (Chrome) | Contraste, teclado, foco, etiquetas |
@@ -421,8 +506,9 @@ Pasos previstos (se confirmarán en la etapa 9 contra el panel real):
 3. Configurar el comando de inicio (`npm start`) y las variables de entorno de producción (`NODE_ENV=production`, datos de BD, `JWT_SECRET` nuevo).
 4. Verificar que la app activa `trust proxy` en producción.
 5. Asignar dominio o subdominio (p. ej. `tareas.shonnatech.com`, por confirmar) y activar SSL.
-6. Verificar `GET /api/salud` y el flujo completo en el navegador.
-7. Registrar la subida en `despliegues.md` y crear la etiqueta Git de la versión.
+6. Verificar `GET /api/v1/salud` y el flujo completo en el navegador.
+7. Programar el cron de depuración de `log_accesos` (más de 12 meses, §4.4).
+8. Registrar la subida en `despliegues.md` y crear la etiqueta Git de la versión.
 
 ## 13. Decisiones de diseño registradas
 
@@ -439,23 +525,26 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-007](decisiones/ADR-007-sin-htmx-en-v1.md) | Sin HTMX en la versión 1 | Aceptada |
 | [ADR-008](decisiones/ADR-008-recursos-locales-sin-cdn.md) | Alpine, fuentes e iconos locales (sin CDN) | Aceptada |
 | [ADR-009](decisiones/ADR-009-logica-alpine-en-archivos-js.md) | Lógica de Alpine en `.js` con `Alpine.data()` | Aceptada |
+| [ADR-010](decisiones/ADR-010-eliminacion-logica-de-tareas.md) | Eliminación lógica de tareas, sin restaurar en la v1 | Aceptada (2026-12-09) |
+| [ADR-011](decisiones/ADR-011-api-segun-estandar-shonna.md) | La API sigue el estándar de APIs REST de Shonna Tech | Aceptada (2026-12-09) |
+| [ADR-012](decisiones/ADR-012-solo-registro-de-accesos.md) | Registro de accesos sí, auditoría de cambios no (excepción) | Aceptada (2026-12-09) |
 
 ## 14. Trazabilidad
 
 | RF | Módulo | Tablas | Rutas / endpoints |
 |---|---|---|---|
-| RF-01 a RF-03 | AUTH | usuarios | POST `/api/auth/registro` |
-| RF-04 a RF-06 | AUTH | usuarios | POST `/api/auth/login` |
-| RF-07 | AUTH | — | POST `/api/auth/logout` |
-| RF-08 | AUTH | usuarios | GET `/api/auth/me` |
-| RF-10 | TAREAS | tareas | POST `/api/tareas` |
-| RF-11, RF-12, RF-18 | TAREAS | tareas | GET `/api/tareas?estado=` |
-| RF-13 | TAREAS | tareas | GET `/api/tareas/:id` |
-| RF-14 | TAREAS | tareas | PUT `/api/tareas/:id` |
-| RF-15 | TAREAS | tareas | PATCH `/api/tareas/:id/estado` |
-| RF-16 | TAREAS | tareas | DELETE `/api/tareas/:id` |
-| RF-17 | TAREAS | tareas | Todas las rutas con `:id` (`WHERE id = ? AND usuario_id = ?`) |
-| RF-20 a RF-24 | VAL | — | POST y PUT `/api/tareas`, POST `/api/auth/*` (`validators/`) |
+| RF-01 a RF-03 | AUTH | usuarios | POST `/api/v1/auth/registro` |
+| RF-04 a RF-06 | AUTH | usuarios, log_accesos | POST `/api/v1/auth/login` |
+| RF-07 | AUTH | log_accesos | POST `/api/v1/auth/logout` |
+| RF-08 | AUTH | usuarios | GET `/api/v1/auth/me` |
+| RF-10 | TAREAS | tareas | POST `/api/v1/tareas` |
+| RF-11, RF-12, RF-18, RF-19 | TAREAS | tareas | GET `/api/v1/tareas?completada=&pagina=&por_pagina=` |
+| RF-13 | TAREAS | tareas | GET `/api/v1/tareas/{uuid}` |
+| RF-14, RF-15 | TAREAS | tareas | PATCH `/api/v1/tareas/{uuid}` |
+| RF-16 | TAREAS | tareas (`estado`) | DELETE `/api/v1/tareas/{uuid}` |
+| RF-17 | TAREAS | tareas | Todas las rutas con `{uuid}` (`WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`) |
+| RF-20 a RF-24 | VAL | — | POST y PATCH `/api/v1/tareas`, POST `/api/v1/auth/*` (`validators/`) |
+| RNF-19 | AUTH | log_accesos | Login, logout, middleware `autenticar` |
 | RF-30 | UI | — | `login.html`, `registro.html` |
 | RF-31 a RF-34 | UI | — | `index.html` + `js/componentes/` |
 | RF-35 | UI | — | `js/api.js` (401 → `login.html`) |
@@ -464,7 +553,8 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 
 | ID | Pregunta | Opciones | Afecta |
 |---|---|---|---|
-| PA-02 | **Formato de la API.** El SDD usa `/api/...` y errores `{ "error": { "mensaje", "detalles" } }`. El estándar de APIs de Shonna Tech usa `/api/v1/...` y `{ "ok", "mensaje", "datos" }` también en las respuestas de éxito. ¿Cuál se usa? | **A.** Adoptar el estándar (`/api/v1` + envoltorio); cambian §5, `api.md`, `02-srs.md` §7.1 y el frontend `api.js`. **B.** Mantener el formato actual y registrar la excepción como ADR. **C.** Solo el prefijo `/api/v1`, sin envoltorio | §5, `api.md`, etapa 2 |
+| ~~PA-02~~ | ~~Formato de la API~~ | **Resuelta (2026-12-09):** estándar de APIs completo → ADR-011 | §5 |
 | PA-05 | ¿La Web App de Hostinger ofrece Node.js 24? | — | §12.2, R-06 |
+| PA-13 | **Token CSRF.** El estándar de APIs §6 pide un token CSRF en las peticiones que modifican datos cuando la sesión va en una cookie. El SDD confía en `SameSite=Strict` + API solo JSON, que ya bloquea CSRF en los navegadores actuales. ¿Se agrega el token? | **A.** Agregar el token CSRF (cumple el estándar; un poco más de código en `api.js` y un middleware). **B.** Solo `SameSite=Strict` y registrar la excepción como ADR | §6, etapa 7 |
 
-PA-01 y PA-04 (eliminación lógica y auditoría, que cambian §4) están en `02-srs.md` §9.
+PA-01 y PA-04 (resueltas → ADR-010 y ADR-012) están en `02-srs.md` §9.

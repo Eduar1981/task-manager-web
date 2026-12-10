@@ -11,7 +11,8 @@ Node.js 24, Express 5 (ES Modules), MySQL/MariaDB con `mysql2` (SQL directo, sin
 - `npm test` — pruebas (`node --test`, busca `*.test.js`)
 
 ## Estructura
-- `src/app.js` configura Express (sin `listen`); `src/server.js` arranca el servidor.
+- `src/app.js` configura Express (sin `listen`); `src/server.js` arranca el servidor; `src/routes/index.js` monta la API en `/api/v1`.
+- Respuestas siempre con `responderExito` / `responderError` (`src/helpers/respuestas.js`): `{ ok, mensaje, datos, meta, errores }`. Tareas por `uuid`; eliminación lógica (`estado`).
 - MVC previsto en `docs/03-sdd.md` §3: `routes/`, `controllers/`, `models/`, `middlewares/`, `validators/`, `config/`; frontend en `public/`.
 
 ## Reglas del proyecto

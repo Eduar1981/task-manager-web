@@ -1,6 +1,6 @@
 {
   "name": "task-manager-web",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Aplicación web de gestión de tareas personales con Node.js, Express, MySQL y Alpine.js (proyecto de aprendizaje)",
   "main": "src/server.js",
   "type": "module",
