@@ -10,6 +10,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - **Script de pruebas del SDD que fallaba en Node 24.** `node --test tests/` ya no acepta carpetas (comprobado). Se cambió a `node --test`, que busca solo los archivos `*.test.js`. SDD §9 y §10.
 
 ### Agregado
+- Repositorio público en GitHub: github.com/Eduar1981/task-manager-web, con la rama `main` conectada a `origin`. Cierra la etapa 1. RNF-14.
 - Repositorio Git en la rama `main`, con `core.ignorecase false` (estándar de arquitectura §3). Etapa 1.
 - `.gitignore`: excluye `node_modules/` y `.env` (el repo será público). RNF-03.
 - `.gitattributes`: finales de línea LF, porque producción es Linux.
