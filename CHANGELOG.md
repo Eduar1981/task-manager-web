@@ -5,6 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Diseño — mockups móviles aprobados (2026-12-09)
+
+#### Cambiado
+- **Guía de diseño 1.5:** mockups móviles de P-01 a P-08 aprobados (§7.1). Están en el lienzo de diseño de Claude "Wireframes task-manager-web", sección "Mockups móvil · terracota". Falta la versión de escritorio de P-01 a P-03.
+- **Plan de aprendizaje:** estado de la etapa 5A y bitácora.
+
 ### Etapa 2 — API de tareas en memoria (versión 0.2.0, 2026-12-09)
 
 #### Decisiones (de Eduar)

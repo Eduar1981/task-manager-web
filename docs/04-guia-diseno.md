@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.4 | 2026-12-09 | En revisión (estructura, color y logo aprobados; faltan mockups) | Eduar Corrales — Shonna Tech |
+| 1.5 | 2026-12-09 | Aprobada (guía, wireframes y mockups móviles; falta escritorio de P-01 a P-03) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -14,6 +14,7 @@
 | 1.0–1.1 | 2026-12-05 | Versión inicial: identidad, paleta índigo, tipografía, tokens, componentes, pantallas P-01 a P-08 | RF-30 a RF-35, RNF-09, RNF-10, RNF-15 |
 | 1.2–1.3 | 2026-12-09 | Base de neutros cálidos y acento terracota `#B23A1E` (G-02); logo "T con check" (G-08); "por Shonna Tech" (G-04); error carmesí `#BE123C` + icono de papelera (G-07); wireframes móviles aprobados | RNF-15, RNF-16 |
 | 1.4 | 2026-12-09 | Formato del estándar de documentación (encabezado, control de versiones, preguntas abiertas §12). Nombres de archivo actualizados. Los 20 contrastes declarados en §2 se recalcularon con la fórmula WCAG y coinciden. Sin cambios de diseño | — |
+| 1.5 | 2026-12-09 | Mockups móviles P-01 a P-08 aprobados (§7.1), hechos en el lienzo de diseño de Claude | RNF-15, RNF-16 |
 
 ---
 
@@ -323,7 +324,7 @@ El formulario de tarea tiene 4 campos, así que no requiere pasos (el estándar 
 
 ### 7.1 Proceso
 1. **Wireframes** (baja fidelidad) de P-01 a P-08 → se aprueba la estructura. ✓ **Aprobados el 9 dic 2026** (versión móvil, en el lienzo de diseño de Claude "Wireframes task-manager-web"). Falta la versión de escritorio de P-01 a P-03.
-2. **Mockups** (alta fidelidad) aplicando esta guía → se aprueba el aspecto.
+2. **Mockups** (alta fidelidad) aplicando esta guía → se aprueba el aspecto. ✓ **Aprobados el 9 dic 2026** (versión móvil de P-01 a P-08, en el mismo lienzo, sección "Mockups móvil · terracota"). Falta la versión de escritorio de P-01 a P-03.
 3. **Prototipo** navegable (opcional) → se valida el flujo.
 4. Construcción en HTML + CSS + Alpine.js (Etapa 5B).
 
