@@ -37,7 +37,7 @@ Abrir <http://localhost:3000>.
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Arranca con `node --watch`: se reinicia solo al guardar cambios |
+| `npm run dev` | Arranca con `node --watch-path=src`: se reinicia solo al guardar cambios en `src/` |
 | `npm start` | Arranca en modo normal (el que usa producción) |
 | `npm test` | Ejecuta las pruebas automáticas (`*.test.js`) |
 

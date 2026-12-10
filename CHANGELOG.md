@@ -5,6 +5,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Repaso de la etapa 2 (2026-12-10)
+
+#### Corregido
+- `npm run dev` reiniciaba el servidor con el primer POST y borraba las tareas en memoria: `node --watch` vigila todos los módulos cargados, incluido `node_modules`, y en Windows detectaba como cambio la carga de `iconv-lite/encodings/dbcs-data.js`. Ahora usa `node --watch-path=src`, que solo vigila el código del proyecto. Reportado por Eduar. SDD 1.5, README y CLAUDE.md actualizados.
+
+#### Verificado
+- Etapa 2 verificada por Eduar: 13 pruebas en Git Bash correctas.
+
 ### Etapa 3 — Validaciones y errores (versión 0.3.0, 2026-12-09)
 
 #### Decisiones (de Eduar)

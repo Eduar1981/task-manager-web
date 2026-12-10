@@ -6,7 +6,7 @@ Proyecto de **aprendizaje** de Node.js de Eduar Corrales (Shonna Tech). Aplicaci
 Node.js 24, Express 5 (ES Modules), MySQL/MariaDB con `mysql2` (SQL directo, sin ORM), frontend HTML + CSS + Alpine.js (versión CSP) + Fetch servido por `express.static`, pruebas con `node:test` + `supertest`. Producción: Hostinger, Web App Node.js.
 
 ## Comandos
-- `npm run dev` — desarrollo con `node --watch`
+- `npm run dev` — desarrollo con `node --watch-path=src` (solo vigila `src/`)
 - `npm start` — producción
 - `npm test` — pruebas (`node --test`, busca `*.test.js`)
 

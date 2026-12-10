@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.4 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.5 | 2026-12-10 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -15,6 +15,7 @@
 | 1.2 | 2026-12-09 | **Correcciones:** el script `test` pasa a `node --test` porque `node --test tests/` falla en Node 24 (§9, §10); se agrega `trust proxy` para producción detrás del proxy de Hostinger (§6, §12.2); la duración de la cookie debe coincidir con `JWT_EXPIRES_IN` (§7). **Precisión:** comportamiento de `app.listen` en Express 5, ya implementado (§8). **Formato del estándar:** encabezado, diagramas en Mermaid, decisiones de datos (§4.4), integraciones externas (§11), decisiones movidas a ADR (§13), trazabilidad RF → tablas → rutas (§14), preguntas abiertas (§15) | RNF-04, RNF-06, RNF-13 |
 | 1.3 | 2026-12-09 | Decisiones de Eduar (PA-01, PA-02, PA-04). **Datos:** columnas `uuid` y `estado` en `tareas`, `uuid` en `usuarios`, `actualizado_en` nulo hasta el primer cambio, llave foránea `ON DELETE RESTRICT`, nueva tabla `log_accesos`, decisiones de datos completas (§4). **API** según el estándar: `/api/v1`, formato `{ ok, mensaje, datos }`, `PATCH`, uuid, paginación (§5, ADR-011). **Estructura:** `src/helpers/` y las rutas de la etapa 2 (§3). ADR-010 a ADR-012. Nueva PA-13 (CSRF) | RF-12, RF-15, RF-16, RF-19, RNF-19 |
 | 1.4 | 2026-12-09 | **Etapa 3 implementada:** validadores, middlewares de errores, 404/405/415 en JSON y log de errores en `storage/logs/` (§3, §8). **Fechas de la tarea** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en`, campo calculado `vencida` (§4, §5). **Token CSRF** (ADR-014, §6, §7). PA-13 resuelta | RF-15, RF-18, RF-23, RN-05, RN-06, RNF-07, RNF-20 |
+| 1.5 | 2026-12-10 | **Corrección:** el script `dev` pasa a `node --watch-path=src` porque `node --watch` reiniciaba el servidor con el primer POST al detectar `node_modules` (§2, §10) | — |
 
 ---
 
@@ -34,7 +35,7 @@
 | Frontend | HTML + CSS (design tokens) + **Alpine.js 3** + Fetch | La API JSON queda intacta; se practica Fetch/async-await; Alpine evita manipular el DOM a mano; herramienta ya conocida |
 | Iconos y fuente | Lucide (SVG) + Inter (`.woff2` local) | Definidos en la guía de diseño |
 | Pruebas | `node:test` (integrado en Node) + `supertest` | Sin instalar frameworks de pruebas pesados |
-| Desarrollo | `node --watch` | Reinicio automático sin instalar nodemon |
+| Desarrollo | `node --watch-path=src` | Reinicio automático sin instalar nodemon; solo vigila `src/` |
 | Versionado | Git + GitHub (repo público) | Portafolio y despliegue |
 | Producción | Hostinger (Web App Node.js) | Cuenta de hosting existente; plan confirmado |
 
@@ -483,7 +484,7 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
   "type": "module",
   "main": "src/server.js",
   "scripts": {
-    "dev": "node --watch src/server.js",
+    "dev": "node --watch-path=src src/server.js",
     "start": "node src/server.js",
     "test": "node --test"
   }

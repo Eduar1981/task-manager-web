@@ -89,7 +89,7 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - Regla de propiedad (usuario fijo de desarrollo) y eliminación lógica desde el principio.
 - Helpers `respuestas.js` y `fechas.js`; límite de 1 MB; colección `docs/api.http`.
 
-**Criterio de salida:** ✅ cada ruta probada con curl (25 pruebas).
+**Criterio de salida:** ✅ cada ruta probada con curl (25 pruebas). **Verificada por Eduar el 2026-12-10** (repaso: 13 pruebas en Git Bash, todas correctas).
 
 ---
 
