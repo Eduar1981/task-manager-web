@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.5 | 2026-12-09 | Aprobada (guía, wireframes y mockups móviles; falta escritorio de P-01 a P-03) | Eduar Corrales — Shonna Tech |
+| 1.6 | 2026-12-09 | Aprobada (guía, wireframes y mockups móviles; falta escritorio de P-01 a P-03 y ajustar las fechas de P-03, P-05 y P-06 por ADR-013) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -15,6 +15,7 @@
 | 1.2–1.3 | 2026-12-09 | Base de neutros cálidos y acento terracota `#B23A1E` (G-02); logo "T con check" (G-08); "por Shonna Tech" (G-04); error carmesí `#BE123C` + icono de papelera (G-07); wireframes móviles aprobados | RNF-15, RNF-16 |
 | 1.4 | 2026-12-09 | Formato del estándar de documentación (encabezado, control de versiones, preguntas abiertas §12). Nombres de archivo actualizados. Los 20 contrastes declarados en §2 se recalcularon con la fórmula WCAG y coinciden. Sin cambios de diseño | — |
 | 1.5 | 2026-12-09 | Mockups móviles P-01 a P-08 aprobados (§7.1), hechos en el lienzo de diseño de Claude | RNF-15, RNF-16 |
+| 1.6 | 2026-12-09 | **Fechas de la tarea (ADR-013):** la "fecha límite" pasa a ser **fecha fin estimada**; se agregan la **fecha de inicio** (obligatoria, el formulario la trae con la fecha de hoy) y la **fecha de cierre** (se muestra en las tareas completadas). El formulario pasa de 4 a 5 campos. Los mockups P-03, P-05 y P-06 deben ajustarse (§7.1). PA-09 resuelta: la página 403 sí se usa (token CSRF, ADR-014) | RF-10, RF-14, RF-15, RF-23, RN-05, RN-06 |
 
 ---
 
@@ -131,7 +132,7 @@ Candidatos que se compararon en el lienzo de diseño (P-03 y P-01 en cada color)
 | Token | Hex | Fondo suave | Contraste texto/fondo suave | Uso |
 |---|---|---|---|---|
 | `--color-exito` | `#047857` | `#ECFDF5` | 5.21:1 | Tarea completada y confirmaciones |
-| `--color-advertencia` | `#B45309` | `#FFFBEB` | 4.84:1 | Fecha límite próxima o vencida |
+| `--color-advertencia` | `#B45309` | `#FFFBEB` | 4.84:1 | Fecha fin estimada próxima o vencida |
 | `--color-error` | `#BE123C` (carmesí) | `#FFF1F2` | 5.72:1 | Errores y botón eliminar (con icono de papelera). Sobre blanco 6.29:1, sobre fondo 5.93:1 |
 | `--color-info` | `#1D4ED8` | `#EFF6FF` | 6.16:1 | Mensajes informativos |
 
@@ -149,7 +150,8 @@ Una persona que no distinga colores igual identifica la prioridad por la **palab
 |---|---|
 | Pendiente | Casilla vacía (cuadrado con borde) + título en texto normal |
 | Completada | Casilla con ✓ + título **tachado** + etiqueta de texto "Completada" + opacidad del título al 70 % |
-| Vencida | Icono de reloj con signo de exclamación + texto "Vencida" junto a la fecha |
+| Vencida | Icono de reloj con signo de exclamación + texto "Vencida" junto a la fecha fin estimada. El dato viene calculado de la API (`vencida`, RN-05) |
+| Completada (cierre) | Además de lo anterior: "Cerrada el 9 dic 2026" (fecha real de cierre, `completada_en`, RN-06) en texto secundario |
 
 ---
 
@@ -229,7 +231,7 @@ Sin scroll horizontal en ningún ancho (probado desde 320 px).
 | **Campo de texto** | Normal, enfocado, con error, deshabilitado | Siempre con `<label>` visible y help text debajo. Error: borde de error + icono de alerta + mensaje que explica cómo corregir |
 | **Select de prioridad** | — | Opciones con texto "Alta / Media / Baja"; por defecto "Media" |
 | **Casilla de completar** | Vacía / marcada | Área clicable de 44×44 px |
-| **Tarjeta de tarea** | Pendiente / Completada / Vencida | Título, descripción (máx. 2 líneas), etiqueta de prioridad, fecha límite y menú ⋮ (Más detalles, Editar, Eliminar). Toda la tarjeta abre "Más detalles" |
+| **Tarjeta de tarea** | Pendiente / Completada / Vencida | Título, descripción (máx. 2 líneas), etiqueta de prioridad, fechas ("9 dic → 12 dic": inicio → fin estimada; si no hay fin: "Desde 9 dic") y menú ⋮ (Más detalles, Editar, Eliminar). Toda la tarjeta abre "Más detalles", que también muestra la fecha de cierre real |
 | **Etiqueta (pill)** | Prioridad, estado | Icono + texto, nunca solo color |
 | **Spinner** | En botón / en línea | Para acciones cortas; siempre con texto |
 | **Skeleton** | Tarjeta de tarea | Mientras carga la lista; bloques grises con la forma de la tarjeta y texto oculto "Cargando tareas…" para lectores de pantalla |
@@ -318,13 +320,22 @@ Regla: en `estilos.css` **no se escriben colores ni medidas sueltas**; siempre s
 | P-05 | Crear y editar tarea | Modal con help text, contador y errores de validación | RF-10, RF-14, RF-20 a RF-24 |
 | P-06 | Más detalles y confirmar eliminación | Modales | RF-13, RF-16, RF-32 |
 | P-07 | Mensajes | Toasts de éxito y de error | RF-34 |
-| P-08 | Páginas de error | 404, 401 (sesión expirada), 403, 500, 503 (mantenimiento) y sin conexión | — (la API no devuelve 403: ver PA-09) |
+| P-08 | Páginas de error | 404, 401 (sesión expirada), 403 (token CSRF no válido: "Tu sesión no es válida. Recarga la página."), 500, 503 (mantenimiento) y sin conexión | RNF-20 |
 
-El formulario de tarea tiene 4 campos, así que no requiere pasos (el estándar los exige a partir de ~6 campos o varios grupos). El registro tampoco.
+El formulario de tarea tiene 5 campos (título, descripción, prioridad, fecha de inicio y fecha fin estimada), así que no requiere pasos (el estándar los exige a partir de ~6 campos o varios grupos). El registro tampoco.
+
+**Campos de fecha del formulario (P-05, ADR-013):**
+
+| Campo | Etiqueta visible | Valor inicial | Help text | Error |
+|---|---|---|---|---|
+| `fecha_inicio` | "Fecha de inicio" | Hoy | "Cuándo empiezas la tarea." | "La fecha de inicio es obligatoria." |
+| `fecha_fin_estimada` | "Fecha fin aproximada (opcional)" | Vacío | "Cuándo crees que la terminarás. El cierre real es cuando la marcas como completada." | "No puede ser anterior a la fecha de inicio." |
+
+El campo de fin usa `min` igual a la fecha de inicio, para que el calendario no deje elegir una anterior.
 
 ### 7.1 Proceso
 1. **Wireframes** (baja fidelidad) de P-01 a P-08 → se aprueba la estructura. ✓ **Aprobados el 9 dic 2026** (versión móvil, en el lienzo de diseño de Claude "Wireframes task-manager-web"). Falta la versión de escritorio de P-01 a P-03.
-2. **Mockups** (alta fidelidad) aplicando esta guía → se aprueba el aspecto. ✓ **Aprobados el 9 dic 2026** (versión móvil de P-01 a P-08, en el mismo lienzo, sección "Mockups móvil · terracota"). Falta la versión de escritorio de P-01 a P-03.
+2. **Mockups** (alta fidelidad) aplicando esta guía → se aprueba el aspecto. ✓ **Aprobados el 9 dic 2026** (versión móvil de P-01 a P-08, en el mismo lienzo, sección "Mockups móvil · terracota"). Falta la versión de escritorio de P-01 a P-03. **Ajuste pendiente (ADR-013):** P-03 (tarjeta con inicio → fin estimada), P-05 (dos campos de fecha) y P-06 (fecha de cierre en "Más detalles").
 3. **Prototipo** navegable (opcional) → se valida el flujo.
 4. Construcción en HTML + CSS + Alpine.js (Etapa 5B).
 
@@ -403,7 +414,7 @@ Este proyecto aplica completo el estándar **`estandares-ui-ux-shonna`**:
 | ID | Pregunta | Opciones | Afecta |
 |---|---|---|---|
 | PA-03 | **Tarjetas o tabla.** La §11 dice que se aplica completo el estándar, incluidas las tablas de 4 a 5 columnas, pero la lista de tareas está diseñada como tarjetas (y así se aprobaron los wireframes). ¿Cómo se registra? | **A.** Tarjetas en todos los tamaños, registradas como excepción en §11.1 (cada tarea tiene título, descripción, prioridad y fecha: se lee mejor como tarjeta). **B.** Tarjetas en móvil y tabla desde 1024 px, como pide el estándar | §5, P-03, §11.1 |
-| PA-09 | **Página 403 en P-08.** La API nunca responde 403 (la tarea de otro usuario da 404, RN-01). ¿Se diseña igual la página 403 por consistencia con el estándar, o se quita de P-08? | Mantenerla (es barata y queda lista para la versión 2) o quitarla | P-08 |
+| ~~PA-09~~ | ~~Página 403 en P-08~~ | **Resuelta (2026-12-09):** se mantiene; la API responde 403 cuando el token CSRF no es válido (ADR-014) | P-08 |
 | PA-10 | **Mismo ámbar para "Media" y "Vencida".** La prioridad Media y el aviso de tarea vencida usan `--color-advertencia`. Se distinguen por el icono y el texto, pero en una misma tarjeta pueden verse iguales. ¿Se revisa en los mockups? | Revisar en el mockup de P-03 o dejarlo así | §2.3, §2.4 |
 | G-01 | Nombre visible del producto: ¿se aprueba "Tareas"? | — | §1.1 |
 | G-03 | Fuente: ¿se aprueba Inter alojada localmente? | — | §3.1 |

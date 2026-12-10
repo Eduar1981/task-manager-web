@@ -14,3 +14,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Logs de errores del servidor (estándar de backend §9)
+storage/logs/

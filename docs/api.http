@@ -5,22 +5,24 @@
 
 @base = http://localhost:3000/api/v1
 
-### Salud del servicio
+### ───────────── Salud ─────────────
 GET {{base}}/salud
 
-### Listar tareas (página 1, 20 por página)
+### ───────────── Listar ─────────────
+### Página 1, 20 por página
 GET {{base}}/tareas
 
-### Listar solo pendientes, 5 por página
+### Solo pendientes, 5 por página
 GET {{base}}/tareas?completada=false&por_pagina=5
 
-### Listar solo completadas
+### Solo completadas
 GET {{base}}/tareas?completada=true
 
 ### Filtro inválido → 400 con errores por parámetro
 GET {{base}}/tareas?completada=quizas&estado=x
 
-### Crear tarea solo con título → 201
+### ───────────── Crear ─────────────
+### Solo título → 201 (fecha_inicio = hoy)
 # @name crear
 POST {{base}}/tareas
 Content-Type: application/json
@@ -29,7 +31,7 @@ Content-Type: application/json
   "titulo": "Pagar arriendo"
 }
 
-### Crear tarea completa → 201
+### Completa → 201
 POST {{base}}/tareas
 Content-Type: application/json
 
@@ -37,30 +39,77 @@ Content-Type: application/json
   "titulo": "Estudiar Express",
   "descripcion": "Routers y middlewares",
   "prioridad": "alta",
-  "fecha_limite": "2026-12-12"
+  "fecha_inicio": "2026-12-09",
+  "fecha_fin_estimada": "2026-12-12"
 }
 
-### Crear sin título → 400
+### Con fin estimada en el pasado → 201 con "vencida": true
 POST {{base}}/tareas
 Content-Type: application/json
 
 {
-  "descripcion": "Sin título"
+  "titulo": "Renovar SOAT",
+  "fecha_inicio": "2026-11-01",
+  "fecha_fin_estimada": "2026-11-15"
 }
 
+### ───────────── Validación (etapa 3) → 400 ─────────────
+### Varios errores a la vez
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "titulo": "",
+  "prioridad": "urgente",
+  "fecha_inicio": "05/12/2026"
+}
+
+### Fecha que no existe
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "titulo": "x",
+  "fecha_fin_estimada": "2026-02-30"
+}
+
+### Fin estimada antes del inicio
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "titulo": "x",
+  "fecha_inicio": "2026-12-10",
+  "fecha_fin_estimada": "2026-12-01"
+}
+
+### JSON mal formado → 400 en JSON, sin detalles técnicos
+POST {{base}}/tareas
+Content-Type: application/json
+
+{titulo:
+
+### Cuerpo que no es JSON → 415
+POST {{base}}/tareas
+Content-Type: application/x-www-form-urlencoded
+
+titulo=x
+
+### ───────────── Ver, editar, completar ─────────────
 ### Ver detalle de la tarea creada
 GET {{base}}/tareas/{{crear.response.body.datos.id}}
 
-### Editar título y prioridad (PATCH: solo los campos que cambian)
+### Editar título, prioridad y fin estimada (PATCH: solo los campos que cambian)
 PATCH {{base}}/tareas/{{crear.response.body.datos.id}}
 Content-Type: application/json
 
 {
   "titulo": "Pagar arriendo de diciembre",
-  "prioridad": "alta"
+  "prioridad": "alta",
+  "fecha_fin_estimada": "2026-12-15"
 }
 
-### Completar
+### Completar → completada_en con la fecha y hora real de cierre
 PATCH {{base}}/tareas/{{crear.response.body.datos.id}}
 Content-Type: application/json
 
@@ -68,7 +117,7 @@ Content-Type: application/json
   "completada": true
 }
 
-### Reabrir
+### Reabrir → completada_en vuelve a null
 PATCH {{base}}/tareas/{{crear.response.body.datos.id}}
 Content-Type: application/json
 
@@ -76,8 +125,19 @@ Content-Type: application/json
   "completada": false
 }
 
+### ───────────── Eliminar ─────────────
 ### Eliminar (lógico) → 200
 DELETE {{base}}/tareas/{{crear.response.body.datos.id}}
 
 ### Ver la tarea eliminada → 404
 GET {{base}}/tareas/{{crear.response.body.datos.id}}
+
+### ───────────── Rutas y métodos ─────────────
+### Ruta inexistente → 404 en JSON
+GET {{base}}/nada
+
+### Método no permitido → 405 con cabecera Allow
+PUT {{base}}/tareas
+Content-Type: application/json
+
+{}

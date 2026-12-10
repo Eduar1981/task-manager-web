@@ -6,7 +6,7 @@
 El estándar de base de datos de Shonna Tech pide dos tablas: `auditoria` (quién cambió qué dato, con su valor anterior y nuevo) y `log_accesos` (inicios de sesión, salidas, intentos fallidos).
 
 ## Decisión
-- **Sí `log_accesos`** (etapa 7), con la estructura del estándar §4.1. Eventos que aplican en este proyecto: `login_exitoso`, `login_fallido`, `logout`, `sesion_expirada` y `cuenta_bloqueada` (cuando se supera el límite de intentos). No aplican `acceso_denegado` (no hay roles ni 403), `cambio_contrasena` ni `recuperar_contrasena` (fuera de alcance en la versión 1).
+- **Sí `log_accesos`** (etapa 7), con la estructura del estándar §4.1. Eventos que aplican en este proyecto: `login_exitoso`, `login_fallido`, `logout`, `sesion_expirada` y `cuenta_bloqueada` (cuando se supera el límite de intentos). También `acceso_denegado`, cuando el token CSRF falta o no es válido (403, agregado el 2026-12-09 por ADR-014). No aplican `cambio_contrasena` ni `recuperar_contrasena` (fuera de alcance en la versión 1).
 - Retención: 12 meses (valor por defecto del estándar). La depuración automática con cron de Hostinger se configura en la etapa 9.
 - **No `auditoria`:** es una **excepción** al estándar.
 

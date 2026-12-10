@@ -45,7 +45,7 @@ Aprender a trabajar con Node.js construyendo un proyecto real, `task-manager-web
 | 0 | Diagnóstico | Revisar `src/app.js`, `package.json` y la salida de la terminal | Se identifica por qué el navegador no muestra la respuesta | ✅ Completada (2026-12-09) |
 | 1 | Servidor funcionando + Git | Corregir `app.listen` con manejo de error, `node --watch`, scripts npm, `git init`, `.gitignore`, crear repo público en GitHub | `http://localhost:3000` responde en el navegador; primer commit visible en GitHub | ✅ Completada (2026-12-09) |
 | 2 | API CRUD en memoria | `express.json()`, rutas GET/POST/PATCH/DELETE en `/api/v1/tareas` (estándar de APIs, ADR-011), parámetros, paginación y códigos de estado | Cada ruta probada con Thunder Client/Postman, curl o `docs/api.http` | ✅ Completada (2026-12-09) |
-| 3 | Validaciones y errores | Validar entradas, respuestas 400/404, middleware de errores centralizado | Datos inválidos devuelven el error correcto sin tumbar el servidor | Pendiente |
+| 3 | Validaciones y errores | Validar entradas, respuestas 400/404, middleware de errores centralizado | Datos inválidos devuelven el error correcto sin tumbar el servidor | ✅ Completada (2026-12-09) |
 | 4 | Arquitectura MVC | Separar `routes/`, `controllers/`, `models/`, `middlewares/`, `config/` | Todo sigue funcionando igual tras reorganizar | Pendiente |
 | 5A | Diseño UI | Aprobar la guía de diseño (`04-guia-diseno.md`), wireframes y mockups de las pantallas P-01 a P-08 | Guía y mockups aprobados | 🔶 En curso (adelantada): guía, wireframes y mockups móviles aprobados (2026-12-09); falta la versión de escritorio de P-01 a P-03 |
 | 5B | Frontend | HTML + CSS (tokens) + Alpine.js servidos con `express.static`; Fetch con async/await; Alpine compatible con la CSP de `helmet` | Crear, editar, completar y borrar tareas desde la interfaz, igual a los mockups | Pendiente |
@@ -63,6 +63,7 @@ Todos en `docs/`, con los nombres del estándar de documentación de Shonna Tech
 - `02-srs.md` — Requisitos funcionales y no funcionales, con criterios de aceptación.
 - `03-sdd.md` — Diseño técnico: arquitectura, BD, API, seguridad, despliegue.
 - `04-guia-diseno.md` — Guía de estilo UI: identidad, colores, tipografía, componentes, tokens y mockups.
+- `iteraciones.md` — **Qué se hizo y qué falta en cada etapa**, con fecha de inicio, fecha fin estimada y fecha de cierre.
 - `api.md` — Detalle de cada endpoint.
 - `decisiones/` — ADR: una decisión importante por archivo.
 - `despliegues.md` — Registro de subidas a producción.
@@ -90,3 +91,5 @@ Confirmado (5 dic 2026): el plan de Hostinger de Eduar admite aplicaciones Node.
 | 2026-12-09 | Decisiones | PA-01: eliminación lógica sin restaurar (ADR-010). PA-02: API según el estándar de Shonna (ADR-011). PA-04: solo `log_accesos` (ADR-012) |
 | 2026-12-09 | 2 | ✅ **API de tareas en memoria** en `/api/v1/tareas`: listar (paginado y filtrado), ver, crear, editar, completar y eliminar (lógico). Helpers de respuesta y fechas; regla de propiedad con un usuario fijo de desarrollo. 25 pruebas con curl correctas. **Concepto clave:** el arreglo en memoria sobrevive entre peticiones porque el proceso de Node no muere (en PHP se perdería), pero se borra al reiniciar el servidor; por eso la etapa 6 lo cambia por MySQL. Pendiente para la etapa 3: JSON mal formado, rutas inexistentes y validación completa |
 | 2026-12-09 | 5A | Mockups móviles P-01 a P-08 aprobados: terracota, logo "T", error carmesí con papelera y "por Shonna Tech" (guía 1.5) |
+| 2026-12-09 | Decisiones | PA-11: fecha de inicio obligatoria, fecha fin estimada y cierre real al completar (ADR-013). PA-13: token CSRF (ADR-014). PA-12: contraseña de 8 a 72 caracteres (estándar de backend) |
+| 2026-12-09 | 3 | ✅ **Validaciones y errores:** validador de tareas, middlewares `validar`, `exigirJson` (415), `noEncontrado` (404/405) y `manejarErrores` (400/413/500 sin detalles técnicos), log de errores en `storage/logs/`. Fechas nuevas (ADR-013). 59 comprobaciones con curl en verde, más la prueba del error 500. **Concepto clave:** un middleware de errores en Express se reconoce porque recibe 4 parámetros `(error, req, res, next)` y va al final; en Express 5 los errores de rutas `async` llegan solos (en PHP sería un `try/catch` global o `set_exception_handler`). Se crea `iteraciones.md` |

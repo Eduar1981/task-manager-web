@@ -1,0 +1,267 @@
+# Iteraciones — task-manager-web
+
+| Versión | Fecha | Estado | Autor |
+|---|---|---|---|
+| 1.0 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+
+## Control de versiones
+
+| Versión | Fecha | Cambios | Requisitos afectados |
+|---|---|---|---|
+| 1.0 | 2026-12-09 | Versión inicial: estado de las etapas 0 a 10 del plan con lo hecho, lo pendiente, los requisitos y las decisiones de cada una. Cierre de la etapa 3 | — |
+
+---
+
+## Cómo se usa este documento
+
+- Una **iteración** es una etapa del [plan de aprendizaje](plan-de-aprendizaje.md). Aquí se detalla **qué se creó y qué falta** en cada una, tomado del SRS, el SDD, la guía de diseño y los ADR.
+- **Fechas** (el mismo patrón de las tareas, ADR-013):
+  - **Inicio:** cuándo empezó la iteración.
+  - **Fin estimada:** aproximada; se ajusta cuando haga falta.
+  - **Cierre:** la fecha real en que se cumplió el criterio de salida.
+- Se actualiza **al cerrar cada iteración**, en el mismo commit que el código, junto con el `CHANGELOG.md` y la bitácora del plan.
+- Estados: ✅ Cerrada · 🔶 En curso · ⏳ Pendiente.
+
+## Resumen
+
+| # | Iteración | Estado | Inicio | Fin estimada | Cierre | Versión |
+|---|---|---|---|---|---|---|
+| 0 | Diagnóstico | ✅ | 2026-12-01 | — | 2026-12-09 | — |
+| 1 | Servidor funcionando + Git | ✅ | 2026-12-09 | — | 2026-12-09 | 0.1.0 |
+| 2 | API CRUD en memoria | ✅ | 2026-12-09 | — | 2026-12-09 | 0.2.0 |
+| 3 | Validaciones y errores | ✅ | 2026-12-09 | — | 2026-12-09 | 0.3.0 |
+| 4 | Arquitectura MVC | ⏳ | — | Por definir (PA-06) | — | 0.4.0 |
+| 5A | Diseño UI | 🔶 (adelantada) | 2026-12-05 | Por definir (PA-06) | — | — |
+| 5B | Frontend | ⏳ | — | Por definir (PA-06) | — | 0.5.0 |
+| 6 | Base de datos | ⏳ | — | Por definir (PA-06) | — | 0.6.0 |
+| 7 | Autenticación y seguridad | ⏳ | — | Por definir (PA-06) | — | 0.7.0 |
+| 8 | Pruebas automáticas | ⏳ | — | Por definir (PA-06) | — | 0.8.0 |
+| 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
+| 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
+
+**Avance:** 4 de 11 iteraciones cerradas; 5A en curso.
+
+Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
+
+---
+
+## ✅ Iteración 0 — Diagnóstico
+
+**Objetivo:** entender por qué el navegador no mostraba la respuesta del servidor.
+
+**Hecho**
+- Causa encontrada: el **puerto 3000 estaba ocupado**. En Express 5, `app.listen` llama a su función de aviso también cuando falla, así que se imprimía "Servidor funcionando" y el proceso terminaba en silencio. Comprobado ocupando el puerto a propósito.
+- Informe de análisis de la documentación (errores técnicos y brechas con los estándares).
+
+**Criterio de salida:** ✅ se identificó la causa.
+
+---
+
+## ✅ Iteración 1 — Servidor funcionando + Git
+
+**Objetivo:** que el servidor arranque bien, avise cuando no puede y quede versionado en GitHub.
+
+**Requisitos:** RNF-03, RNF-12, RNF-14.
+
+**Hecho**
+- `src/server.js` revisa el error de `listen` y explica `EADDRINUSE`; el puerto sale de `PORT`.
+- `src/app.js` separado de `server.js`; ES Modules (ADR-001).
+- Scripts `dev` (`node --watch`), `start` y `test` (`node --test`).
+- `git init` en `main`, `core.ignorecase false`; `.gitignore`, `.gitattributes` y `.env.example`.
+- `README.md`, `CHANGELOG.md` y `CLAUDE.md`.
+- Documentación adaptada al estándar de Shonna: nombres, encabezados, criterios de aceptación, ADR-001 a ADR-009, `api.md` y `despliegues.md`.
+- Repositorio público: github.com/Eduar1981/task-manager-web.
+
+**Criterio de salida:** ✅ `localhost:3000` responde; el primer commit está en GitHub.
+
+---
+
+## ✅ Iteración 2 — API CRUD en memoria
+
+**Objetivo:** el CRUD de tareas con Express, con los datos en un arreglo.
+
+**Requisitos:** RF-10 a RF-19.
+**Decisiones:** ADR-010 (eliminación lógica), ADR-011 (API según el estándar), ADR-012 (solo `log_accesos`).
+
+**Hecho**
+- `GET/POST /api/v1/tareas` y `GET/PATCH/DELETE /api/v1/tareas/{uuid}`, más `GET /api/v1/salud`.
+- Paginación (20 por defecto, máximo 100), filtro `completada`, orden de RF-18.
+- Regla de propiedad (usuario fijo de desarrollo) y eliminación lógica desde el principio.
+- Helpers `respuestas.js` y `fechas.js`; límite de 1 MB; colección `docs/api.http`.
+
+**Criterio de salida:** ✅ cada ruta probada con curl (25 pruebas).
+
+---
+
+## ✅ Iteración 3 — Validaciones y errores
+
+**Objetivo:** que ningún dato inválido entre y que ningún error muestre detalles técnicos.
+
+**Requisitos:** RF-20 a RF-24, RNF-07; fechas de ADR-013.
+**Decisiones:** ADR-013 (fecha de inicio, fecha fin estimada, cierre real), ADR-014 (token CSRF, se implementa en la iteración 7). PA-12 resuelta por el estándar: contraseña de 8 a 72 caracteres.
+
+**Hecho**
+- `src/validators/tarea.validator.js`: título de 1 a 150, descripción hasta 1000, prioridad permitida, fechas reales `AAAA-MM-DD`, fin ≥ inicio, `completada` booleano, cuerpo debe ser un objeto. Errores por campo con un mensaje que explica cómo corregir.
+- `src/middlewares/validar.js`, `exigirJson.js` (415), `noEncontrado.js` (404 y 405 con la cabecera `Allow`) y `manejarErrores.js` (400 por JSON mal formado, 413, 500 genérico).
+- `src/helpers/registrarError.js`: detalle técnico en `storage/logs/errores-AAAA-MM-DD.log` (fuera de git).
+- Tareas con `fecha_inicio` (obligatoria, por defecto hoy), `fecha_fin_estimada`, `completada_en` (cierre real) y `vencida` (calculado).
+- Sin la cabecera `X-Powered-By`.
+
+**Criterio de salida:** ✅ 59 comprobaciones automáticas con curl en verde, más la prueba del error 500 (mensaje genérico al usuario, stack solo en el log).
+
+---
+
+## ⏳ Iteración 4 — Arquitectura MVC
+
+**Objetivo:** reorganizar sin cambiar el comportamiento. La lección: cambiar la estructura sin romper nada.
+
+**Requisitos:** RNF-11.
+
+**Pendiente**
+- [ ] `src/models/tarea.model.js`: el arreglo en memoria y las funciones `listar`, `buscar`, `crear`, `actualizar` e `inactivar` (las únicas que tocan los datos).
+- [ ] `src/controllers/tareas.controller.js`: leer la petición, llamar al modelo y responder.
+- [ ] `src/routes/tareas.routes.js`: solo método + URL + middlewares + controlador.
+- [ ] `src/config/env.js`: leer y validar `PORT` y `NODE_ENV` (las variables de BD se agregan en la iteración 6).
+- [ ] Actualizar SDD §3, README y CLAUDE.md.
+
+**Criterio de salida:** las mismas 59 comprobaciones siguen en verde.
+
+---
+
+## 🔶 Iteración 5A — Diseño UI (adelantada)
+
+**Objetivo:** aprobar la guía de diseño, los wireframes y los mockups de P-01 a P-08.
+
+**Requisitos:** RNF-15, RNF-16.
+
+**Hecho**
+- Guía de diseño 1.6: identidad, paleta cálida con acento terracota `#B23A1E` (G-02), logo "T con check" (G-08), "por Shonna Tech" (G-04), error carmesí con papelera (G-07), tokens y componentes. Contrastes WCAG verificados.
+- Wireframes y mockups **móviles** de P-01 a P-08 aprobados (lienzo de diseño de Claude).
+
+**Pendiente**
+- [ ] Wireframes y mockups de **escritorio** de P-01 a P-03.
+- [ ] **Ajustar los mockups por ADR-013:** P-03 (tarjeta con "inicio → fin estimada"), P-05 (dos campos de fecha) y P-06 (fecha de cierre en "Más detalles").
+- [ ] PA-03: ¿tarjetas en todos los tamaños o tabla desde 1024 px?
+- [ ] PA-10: el mismo ámbar para "Media" y "Vencida".
+- [ ] G-01 (nombre "Tareas") y G-03 (fuente Inter): aprobar.
+- [ ] Prototipo navegable (opcional).
+
+**Criterio de salida:** guía y mockups (móvil y escritorio) aprobados.
+
+---
+
+## ⏳ Iteración 5B — Frontend
+
+**Objetivo:** la interfaz real, igual a los mockups, consumiendo la API con Fetch.
+
+**Requisitos:** RF-30 a RF-34, RNF-09, RNF-10, RNF-15 a RNF-18.
+
+**Pendiente**
+- [ ] `public/`: `index.html`, `login.html`, `registro.html` y las páginas de error de P-08 (404, 401, 403, 500, 503, sin conexión).
+- [ ] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores ni medidas sueltas.
+- [ ] Recursos locales: Inter `.woff2`, iconos Lucide SVG, `logo.svg`, Alpine **versión CSP** en `vendor/` (ADR-008).
+- [ ] `js/api.js` (lee `ok`, `mensaje`, `datos` y `errores`; un 401 lleva a login) y los componentes `tareas.js`, `auth.js` y `toast.js` con `Alpine.data()` (ADR-009).
+- [ ] Formulario P-05 con los límites del validador (`maxlength` 150 y 1000; `min` de la fecha fin = fecha de inicio) y validación en tiempo real.
+- [ ] `express.static` y `helmet` con su CSP; **ADR de Alpine y CSP** (SDD §6.1).
+- [ ] Checklist de accesibilidad de la guía §8 y Lighthouse ≥ 90.
+
+**Criterio de salida:** crear, editar, completar y eliminar tareas desde la interfaz, igual a los mockups.
+
+---
+
+## ⏳ Iteración 6 — Base de datos
+
+**Objetivo:** que las tareas sobrevivan al reinicio del servidor.
+
+**Requisitos:** RNF-02, RNF-03, RNF-12; SDD §4.
+
+**Pendiente**
+- [ ] `database/schema.sql` con `usuarios`, `tareas` y `log_accesos` (SDD §4.3).
+- [ ] `mysql2` y `dotenv`; `config/env.js` (variables de BD) y `config/db.js` (pool con `time_zone = '-05:00'`).
+- [ ] `tarea.model.js` con SQL preparado: `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`, sin `SELECT *`.
+- [ ] `manejarErrores`: `ER_DUP_ENTRY` → 409.
+- [ ] `GET /salud` verifica la BD (503 si no responde).
+- [ ] BD de pruebas `task_manager_test`.
+
+**Criterio de salida:** las tareas persisten tras reiniciar; las 59 comprobaciones siguen en verde.
+
+---
+
+## ⏳ Iteración 7 — Autenticación y seguridad
+
+**Objetivo:** cuentas de usuario, y que cada usuario solo vea y modifique sus tareas.
+
+**Requisitos:** RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20.
+**Decisiones:** ADR-004 (JWT en cookie), ADR-012 (`log_accesos`), ADR-014 (CSRF).
+
+**Pendiente**
+- [ ] `auth.validator.js`: nombre, correo (en minúsculas) y contraseña de 8 a 72 caracteres.
+- [ ] Registro, login, logout y `/me`; `bcrypt` con costo 12; mensaje genérico en login.
+- [ ] JWT en cookie `HttpOnly; SameSite=Strict` (`Secure` en producción); `maxAge` = `JWT_EXPIRES_IN`.
+- [ ] Middleware `autenticar`: reemplaza `USUARIO_DEMO_ID` por el usuario de la sesión.
+- [ ] Token CSRF (ADR-014): cookie `csrf_token`, cabecera `X-CSRF-Token`, middleware `verificarCsrf` y `CSRF_SECRET`.
+- [ ] `express-rate-limit` en login y registro (429 con `Retry-After`); `trust proxy` en producción.
+- [ ] `log_accesos`: `login_exitoso`, `login_fallido`, `logout`, `sesion_expirada`, `cuenta_bloqueada` y `acceso_denegado`.
+- [ ] RF-35: sin sesión, la pantalla principal redirige a login.
+
+**Criterio de salida:** dos usuarios no pueden ver ni modificar las tareas del otro.
+
+---
+
+## ⏳ Iteración 8 — Pruebas automáticas
+
+**Objetivo:** `npm test` en verde, sin depender de pruebas manuales.
+
+**Requisitos:** RNF-13; criterios de aceptación de `02-srs.md`.
+
+**Pendiente**
+- [ ] `supertest`; `tests/tareas.test.js` y `tests/auth.test.js` con `node:test`.
+- [ ] Pasar a pruebas automáticas las 59 comprobaciones con curl de las iteraciones 2 y 3, más las de autenticación, propiedad y CSRF.
+- [ ] Al menos una prueba por endpoint y por criterio de aceptación de prioridad Alta.
+- [ ] `npm audit` sin vulnerabilidades altas.
+
+**Criterio de salida:** `npm test` pasa en verde.
+
+---
+
+## ⏳ Iteración 9 — Producción en Hostinger
+
+**Objetivo:** la app funcionando en la URL pública con HTTPS.
+
+**Requisitos:** RNF-05; SDD §12.2.
+
+**Pendiente**
+- [ ] PA-05: confirmar que la Web App ofrece Node.js 24.
+- [ ] BD de producción y `schema.sql`; Web App conectada al repositorio; variables de producción (secretos nuevos).
+- [ ] `trust proxy`, dominio o subdominio y SSL.
+- [ ] Cron de depuración de `log_accesos` (12 meses).
+- [ ] Respaldo, registro en `despliegues.md` y etiqueta `v1.0.0`.
+
+**Criterio de salida:** la app funciona en la URL pública.
+
+---
+
+## ⏳ Iteración 10 — Cierre y documentación
+
+**Objetivo:** el repositorio listo como portafolio.
+
+**Pendiente**
+- [ ] README completo, con capturas.
+- [ ] SRS, SDD y guía en estado "Aprobado" (PA-07).
+- [ ] Informe final: tiempo estimado frente al real por iteración (con las fechas de este documento).
+
+**Criterio de salida:** repositorio listo como portafolio.
+
+---
+
+## Preguntas abiertas por iteración
+
+| ID | Pregunta | Documento | Antes de la iteración |
+|---|---|---|---|
+| PA-03 | ¿Tarjetas en todos los tamaños o tabla desde 1024 px? | `04-guia-diseno.md` | 5A |
+| PA-10 | El mismo ámbar para "Media" y "Vencida" | `04-guia-diseno.md` | 5A |
+| G-01, G-03 | Nombre visible y fuente | `04-guia-diseno.md` | 5A |
+| PA-08 | ¿Meta de disponibilidad? | `02-srs.md` | 9 |
+| PA-05 | ¿Hostinger ofrece Node.js 24? | `01-ambito.md`, `03-sdd.md` | 9 |
+| PA-06 | Fechas fin estimadas de las iteraciones | `01-ambito.md` | Ahora (opcional) |
+| PA-07 | ¿Se aprueban el Ámbito, el SRS y el SDD? | `01-ambito.md` | 10 |

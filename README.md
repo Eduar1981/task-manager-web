@@ -3,7 +3,7 @@
 Aplicación web para gestionar tareas personales: crear, listar, editar, completar y eliminar tareas, cada usuario con su cuenta.
 Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de Eduar Corrales (Shonna Tech).
 
-> **Estado:** etapa 2 de 10 completada (ver el [plan de aprendizaje](docs/plan-de-aprendizaje.md)). La API de tareas funciona **en memoria** en `/api/v1/tareas` (los datos se pierden al reiniciar). La base de datos, el login y la interfaz llegan en las siguientes etapas.
+> **Estado:** etapa 3 de 10 completada (ver [iteraciones](docs/iteraciones.md)). La API de tareas funciona **en memoria** en `/api/v1/tareas`, con validación completa y errores en JSON (los datos se pierden al reiniciar). La base de datos, el login y la interfaz llegan en las siguientes etapas.
 
 ## Stack
 
@@ -59,11 +59,20 @@ src/
   app.js              Configura Express (sin abrir puerto)
   server.js           Arranca el servidor — punto de entrada
   routes/
-    index.js          Monta la API en /api/v1 (+ /salud)
+    index.js          Monta la API en /api/v1 (+ /salud, 404 en JSON)
     tareas.routes.js  CRUD de tareas (en memoria hasta la etapa 6)
+  validators/
+    tarea.validator.js  Reglas de entrada (límites, prioridad, fechas)
+  middlewares/
+    validar.js        Ejecuta un validador → 400 con errores por campo
+    exigirJson.js     415 si el cuerpo no es JSON
+    noEncontrado.js   404 y 405 en JSON
+    manejarErrores.js Errores sin detalles técnicos (RNF-07)
   helpers/
     respuestas.js     Formato único { ok, mensaje, datos }
     fechas.js         Fechas en hora de Colombia
+    registrarError.js Detalle técnico → storage/logs/
+storage/logs/         Log de errores por día (no se sube a git)
 ```
 
 ## Probar la API
@@ -88,6 +97,7 @@ La estructura completa prevista está en [docs/03-sdd.md](docs/03-sdd.md) §3.
 | Documento | Contenido |
 |---|---|
 | [Plan de aprendizaje](docs/plan-de-aprendizaje.md) | Etapas, reglas de trabajo y bitácora |
+| [Iteraciones](docs/iteraciones.md) | Qué se hizo y qué falta en cada etapa, con fechas |
 | [01 · Ámbito](docs/01-ambito.md) | Qué incluye y qué no |
 | [02 · SRS](docs/02-srs.md) | Requisitos funcionales y no funcionales |
 | [03 · SDD](docs/03-sdd.md) | Arquitectura, base de datos, seguridad, despliegue |

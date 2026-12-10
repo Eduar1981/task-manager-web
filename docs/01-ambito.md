@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.3 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.4 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -12,6 +12,7 @@
 | 1.1 | 2026-12-05 | Frontend con Alpine.js + Fetch (HTMX pasa a la versión 2); plan de Hostinger confirmado; se agrega la guía de diseño | Alcance de Frontend y Diseño; riesgo de Hostinger resuelto |
 | 1.2 | 2026-12-09 | Formato del estándar de documentación: encabezado, control de versiones, sección de usuarios y roles, riesgos con ID y probabilidad, fases enlazadas al plan, preguntas abiertas. Nuevo riesgo R-06 (versión de Node en Hostinger). Nombres de archivo actualizados | R-01 a R-06 |
 | 1.3 | 2026-12-09 | API bajo `/api/v1` según el estándar (ADR-011); eliminación lógica (ADR-010) y registro de accesos (ADR-012) incluidos en el alcance; el objetivo 2 indica el número real de endpoints | Alcance: API, Tareas, Seguridad |
+| 1.4 | 2026-12-09 | Fechas de la tarea (ADR-013): inicio obligatorio, fin estimada y cierre real. Token CSRF en seguridad (ADR-014). Se agrega el documento de iteraciones (`iteraciones.md`) | Alcance: Organización, Seguridad, Documentación |
 
 ---
 
@@ -54,15 +55,15 @@ No hay rol de administrador en esta versión.
 |---|---|
 | AUTH — Usuarios | Registro, inicio de sesión, cierre de sesión, usuario actual |
 | TAREAS | Crear, listar (paginado), ver detalle, editar, marcar completada/pendiente, eliminar (eliminación lógica, ADR-010) |
-| TAREAS — Organización | Prioridad (baja, media, alta), fecha límite opcional, filtro por estado |
+| TAREAS — Organización | Prioridad (baja, media, alta), **fecha de inicio** obligatoria, **fecha fin estimada** opcional, **fecha real de cierre** al completar, aviso de tarea vencida, filtro por estado (ADR-013) |
 | API | API REST JSON bajo `/api/v1`, con el formato del estándar de APIs de Shonna Tech (ADR-011) |
 | Diseño | Guía de estilo UI (identidad, colores, tipografía, componentes, design tokens) y mockups de las pantallas |
 | UI — Frontend | Interfaz web responsiva en HTML + CSS + Alpine.js + Fetch, servida por el mismo servidor Express |
 | Base de datos | MySQL/MariaDB (local en XAMPP, remota en Hostinger) |
 | Calidad | Validaciones, manejo centralizado de errores, pruebas automáticas |
-| Seguridad | Contraseñas con hash, JWT en cookie httpOnly, variables de entorno, consultas preparadas, registro de accesos (ADR-012) |
+| Seguridad | Contraseñas con hash, JWT en cookie httpOnly, variables de entorno, consultas preparadas, registro de accesos (ADR-012), token CSRF (ADR-014) |
 | Entornos | Desarrollo (local) y producción (Hostinger) |
-| Documentación | README, CHANGELOG, Plan, Ámbito, SRS, SDD, Guía de diseño, API, decisiones (ADR) y registro de despliegues |
+| Documentación | README, CHANGELOG, Plan, **Iteraciones** (hecho y pendiente por etapa), Ámbito, SRS, SDD, Guía de diseño, API, decisiones (ADR) y registro de despliegues |
 
 ## 5. Fuera de alcance (qué NO incluye en esta versión)
 
@@ -150,4 +151,4 @@ Entregables finales:
 | PA-06 | ¿Hay fechas objetivo para cada fase, o el avance es libre según el ritmo de aprendizaje? | §6 |
 | PA-07 | ¿El Ámbito, el SRS y el SDD se consideran **aprobados** (para marcarlos como "Aprobado") o siguen en revisión? | Estado de todos los documentos |
 
-Las demás preguntas están en su documento: PA-08 y PA-11 en `02-srs.md` (PA-01 y PA-04 resueltas); PA-13 en `03-sdd.md` (PA-02 resuelta); PA-03, PA-09 y PA-10 en `04-guia-diseno.md`; PA-12 en `api.md`.
+Las demás preguntas abiertas están en su documento: PA-08 en `02-srs.md`; PA-03 y PA-10 en `04-guia-diseno.md`. Resueltas: PA-01 (ADR-010), PA-02 (ADR-011), PA-04 (ADR-012), PA-09 (ADR-014), PA-11 (ADR-013), PA-12 (RF-03) y PA-13 (ADR-014). La lista completa por etapa está en `iteraciones.md`.

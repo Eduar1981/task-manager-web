@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.3 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.4 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -14,6 +14,7 @@
 | 1.1 | 2026-12-05 | Frontend con Alpine.js + Fetch (§2.4); Alpine y CSP (§6.1); Hostinger confirmado (§12.2); decisiones D-07 a D-09 | RNF-15 a RNF-17 |
 | 1.2 | 2026-12-09 | **Correcciones:** el script `test` pasa a `node --test` porque `node --test tests/` falla en Node 24 (§9, §10); se agrega `trust proxy` para producción detrás del proxy de Hostinger (§6, §12.2); la duración de la cookie debe coincidir con `JWT_EXPIRES_IN` (§7). **Precisión:** comportamiento de `app.listen` en Express 5, ya implementado (§8). **Formato del estándar:** encabezado, diagramas en Mermaid, decisiones de datos (§4.4), integraciones externas (§11), decisiones movidas a ADR (§13), trazabilidad RF → tablas → rutas (§14), preguntas abiertas (§15) | RNF-04, RNF-06, RNF-13 |
 | 1.3 | 2026-12-09 | Decisiones de Eduar (PA-01, PA-02, PA-04). **Datos:** columnas `uuid` y `estado` en `tareas`, `uuid` en `usuarios`, `actualizado_en` nulo hasta el primer cambio, llave foránea `ON DELETE RESTRICT`, nueva tabla `log_accesos`, decisiones de datos completas (§4). **API** según el estándar: `/api/v1`, formato `{ ok, mensaje, datos }`, `PATCH`, uuid, paginación (§5, ADR-011). **Estructura:** `src/helpers/` y las rutas de la etapa 2 (§3). ADR-010 a ADR-012. Nueva PA-13 (CSRF) | RF-12, RF-15, RF-16, RF-19, RNF-19 |
+| 1.4 | 2026-12-09 | **Etapa 3 implementada:** validadores, middlewares de errores, 404/405/415 en JSON y log de errores en `storage/logs/` (§3, §8). **Fechas de la tarea** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en`, campo calculado `vencida` (§4, §5). **Token CSRF** (ADR-014, §6, §7). PA-13 resuelta | RF-15, RF-18, RF-23, RN-05, RN-06, RNF-07, RNF-20 |
 
 ---
 
@@ -153,9 +154,10 @@ task-manager-web/
 │   ├── config/              # ⏳ 4 y 6
 │   │   ├── env.js           # Lee y valida variables de entorno
 │   │   └── db.js            # Pool de conexiones mysql2
-│   ├── helpers/             # ✅ 2
+│   ├── helpers/             # ✅ 2–3
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
-│   │   └── fechas.js        # Fechas ISO 8601 en hora de Colombia
+│   │   ├── fechas.js        # Fechas en hora de Colombia; validar AAAA-MM-DD
+│   │   └── registrarError.js # Detalle técnico → storage/logs/errores-AAAA-MM-DD.log
 │   ├── routes/
 │   │   ├── index.js         # ✅ 2 — monta todo bajo /api/v1 + /salud
 │   │   ├── auth.routes.js   # ⏳ 7
@@ -166,16 +168,19 @@ task-manager-web/
 │   ├── models/              # ⏳ 4 y 6
 │   │   ├── usuario.model.js
 │   │   └── tarea.model.js
-│   ├── middlewares/         # ⏳ 3 y 7
-│   │   ├── autenticar.js
-│   │   ├── validar.js
-│   │   ├── noEncontrado.js
-│   │   └── manejarErrores.js
-│   └── validators/          # ⏳ 3
-│       ├── auth.validator.js
-│       └── tarea.validator.js
+│   ├── middlewares/
+│   │   ├── autenticar.js    # ⏳ 7
+│   │   ├── verificarCsrf.js # ⏳ 7 (ADR-014)
+│   │   ├── validar.js       # ✅ 3 — ejecuta un validador; 400 con errores por campo
+│   │   ├── exigirJson.js    # ✅ 3 — 415 si el cuerpo no es JSON
+│   │   ├── noEncontrado.js  # ✅ 3 — 404 y 405 en JSON
+│   │   └── manejarErrores.js # ✅ 3 — JSON mal formado 400, >1 MB 413, resto 500 sin detalles
+│   └── validators/
+│       ├── auth.validator.js  # ⏳ 7
+│       └── tarea.validator.js # ✅ 3 — RF-20 a RF-24 y fechas (ADR-013)
 ├── database/
 │   └── schema.sql           # ⏳ 6 — Creación de tablas
+├── storage/logs/            # ✅ 3 — errores técnicos, uno por día (en .gitignore)
 ├── tests/                   # ⏳ 8
 │   ├── auth.test.js
 │   └── tareas.test.js
@@ -219,8 +224,10 @@ erDiagram
         VARCHAR titulo
         TEXT descripcion
         ENUM prioridad
-        DATE fecha_limite
+        DATE fecha_inicio
+        DATE fecha_fin_estimada
         TINYINT completada
+        DATETIME completada_en
         VARCHAR estado
         DATETIME creado_en
         DATETIME actualizado_en
@@ -260,13 +267,17 @@ erDiagram
 | titulo | VARCHAR(150) | No | — | — | RF-20 |
 | descripcion | TEXT | Sí | NULL | — | Máx. 1000 caracteres, validado en la app (RF-21) |
 | prioridad | ENUM('baja','media','alta') | No | 'media' | — | RF-22 |
-| fecha_limite | DATE | Sí | NULL | — | RF-23 |
+| fecha_inicio | DATE | No | — | — | Obligatoria; si no se envía, hoy (ADR-013, RF-23) |
+| fecha_fin_estimada | DATE | Sí | NULL | CHECK ≥ fecha_inicio | Fin aproximado (ADR-013) |
 | completada | TINYINT(1) | No | 0 | — | 0 = pendiente, 1 = completada (no confundir con `estado`) |
+| completada_en | DATETIME | Sí | NULL | — | Cierre real: lo pone el servidor al completar; se borra al reabrir (RN-06) |
 | estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Eliminación lógica (RN-04, ADR-010) |
 | creado_en | DATETIME | No | CURRENT_TIMESTAMP | — | — |
 | actualizado_en | DATETIME | Sí | NULL, ON UPDATE CURRENT_TIMESTAMP | — | Último cambio |
 
-Índices: `idx_tareas_usuario (usuario_id, estado, completada)` para la lista del usuario.
+Índices: `idx_tareas_usuario (usuario_id, estado, completada, fecha_fin_estimada)` para la lista y el orden del usuario (RF-18).
+
+`vencida` **no es una columna**: se calcula al responder (pendiente y `fecha_fin_estimada` < hoy en Colombia, RN-05).
 
 **log_accesos** (estándar de BD §4.1, ADR-012)
 | Columna | Tipo | Nulo | Defecto | Restricción | Descripción |
@@ -309,8 +320,10 @@ CREATE TABLE IF NOT EXISTS tareas (
   titulo VARCHAR(150) NOT NULL,
   descripcion TEXT NULL,
   prioridad ENUM('baja','media','alta') NOT NULL DEFAULT 'media',
-  fecha_limite DATE NULL,
+  fecha_inicio DATE NOT NULL,
+  fecha_fin_estimada DATE NULL,
   completada TINYINT(1) NOT NULL DEFAULT 0,
+  completada_en DATETIME NULL,
   estado VARCHAR(8) NOT NULL DEFAULT 'activo',
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   actualizado_en DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
@@ -318,7 +331,8 @@ CREATE TABLE IF NOT EXISTS tareas (
   CONSTRAINT fk_tareas_usuarios FOREIGN KEY (usuario_id)
     REFERENCES usuarios(id) ON DELETE RESTRICT,
   CONSTRAINT chk_tareas_estado CHECK (estado IN ('activo', 'inactivo')),
-  INDEX idx_tareas_usuario (usuario_id, estado, completada)
+  CONSTRAINT chk_tareas_fechas CHECK (fecha_fin_estimada IS NULL OR fecha_fin_estimada >= fecha_inicio),
+  INDEX idx_tareas_usuario (usuario_id, estado, completada, fecha_fin_estimada)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS log_accesos (
@@ -381,14 +395,15 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | GET | `/api/v1/auth/me` | — | 200 usuario | 401 |
 | GET | `/api/v1/tareas?completada=&pagina=&por_pagina=` | — | 200 lista + `meta` | 400, 401 |
 | GET | `/api/v1/tareas/{uuid}` | — | 200 tarea | 401, 404 |
-| POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_limite?}` | 201 tarea | 400, 401, 413 |
-| PATCH | `/api/v1/tareas/{uuid}` | Cualquiera de `{titulo, descripcion, prioridad, fecha_limite, completada}` | 200 tarea | 400, 401, 404 |
-| DELETE | `/api/v1/tareas/{uuid}` | — | 200 (inactiva la tarea) | 401, 404 |
+| POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_inicio?, fecha_fin_estimada?}` | 201 tarea | 400, 401, 403, 413, 415 |
+| PATCH | `/api/v1/tareas/{uuid}` | Cualquiera de `{titulo, descripcion, prioridad, fecha_inicio, fecha_fin_estimada, completada}` | 200 tarea | 400, 401, 403, 404, 415 |
+| DELETE | `/api/v1/tareas/{uuid}` | — | 200 (inactiva la tarea) | 401, 403, 404 |
 | GET | `/api/v1/salud` | — | 200 `{estado:"en_linea", version}` | 503 |
 
 - **Regla de propiedad y de estado:** toda consulta de tareas incluye `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`. Así, la tarea de otro usuario, la inactiva y la inexistente responden igual: 404 con el mismo mensaje. Por eso la API nunca responde 403 en esta versión.
-- **Campos permitidos en la salida:** `id` (es el uuid), `titulo`, `descripcion`, `prioridad`, `fecha_limite`, `completada`, `creado_en`, `actualizado_en`. Nunca salen el id interno, `usuario_id` ni `estado`.
-- **Campos aceptados en la entrada:** solo los de la tabla anterior; el resto se ignora. El cliente nunca envía `estado`, `usuario_id` ni `id`.
+- **Campos permitidos en la salida:** `id` (es el uuid), `titulo`, `descripcion`, `prioridad`, `fecha_inicio`, `fecha_fin_estimada`, `completada`, `completada_en`, `vencida` (calculado), `creado_en`, `actualizado_en`. Nunca salen el id interno, `usuario_id` ni `estado`.
+- **Campos aceptados en la entrada:** solo los de la tabla anterior; el resto se ignora. El cliente nunca envía `estado`, `usuario_id`, `id` ni `completada_en`.
+- **Todas las rutas** responden 405 (con la cabecera `Allow`) si el método no está permitido, y 404 en JSON si la ruta no existe. 403 aparece en la etapa 7 con el token CSRF (ADR-014).
 - **Hasta la etapa 7** no hay sesión: las rutas usan un usuario fijo de desarrollo (`USUARIO_DEMO_ID = 1`) para que la regla de propiedad exista desde la etapa 2.
 
 ## 6. Seguridad
@@ -398,9 +413,11 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | Robo de contraseñas | `bcrypt` con costo 12 |
 | Inyección SQL | Solo `pool.execute(sql, [params])`; nunca concatenar strings |
 | XSS / robo del token | JWT en cookie `httpOnly`; el texto del usuario se muestra con `x-text` (no `x-html`) |
-| CSRF | Cookie `sameSite: 'strict'` y API solo JSON. El estándar de APIs §6 pide además un token CSRF en las peticiones que modifican datos: pendiente de PA-13 (etapa 7) |
+| CSRF | Cookie `sameSite: 'strict'` + API solo JSON (415 a otros formatos) + **token CSRF** firmado en la cabecera `X-CSRF-Token` en `POST`/`PATCH`/`DELETE` (ADR-014, etapa 7). El token cubre el caso de subdominios hermanos, que `SameSite` no protege. Sin token válido → 403 |
 | Fuerza bruta | `express-rate-limit` en `/api/v1/auth/login` y `/registro` (número de intentos y ventana de tiempo se fijan en la etapa 7); el bloqueo se registra en `log_accesos` como `cuenta_bloqueada` |
-| Cuerpos enormes | `express.json({ limit: "1mb" })`: más grande responde 413 (aplicado en la etapa 2) |
+| Cuerpos enormes | `express.json({ limit: "1mb" })`: más grande responde 413 (aplicado en la etapa 2, con mensaje JSON desde la etapa 3) |
+| Huella del servidor | `app.disable("x-powered-by")` (etapa 3); el resto de cabeceras con `helmet` en la etapa 7 |
+| Datos inválidos | Validación en el servidor con lista blanca de campos y rechazo, no "limpieza" (estándar de backend §1, etapa 3) |
 | Identificadores adivinables | Las URL usan `uuid`, no el id consecutivo (ADR-011); igual se verifica la propiedad |
 | IP real detrás de un proxy | En producción: `app.set('trust proxy', 1)`. Sin esto, detrás del proxy de Hostinger todas las peticiones parecen venir de la misma IP: el límite de intentos bloquearía a todos a la vez, y `express-rate-limit` avisa del error `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`. También permite que Express sepa que la conexión original es HTTPS (`req.secure`) |
 | Cabeceras inseguras | `helmet()` con su CSP activa |
@@ -432,6 +449,7 @@ DB_PASSWORD=
 DB_NAME=task_manager
 JWT_SECRET=cambiar_por_una_cadena_larga_y_aleatoria
 JWT_EXPIRES_IN=2h
+CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 ```
 
 - `src/config/env.js` lee estas variables y detiene la app con un mensaje claro si falta alguna obligatoria.
@@ -442,7 +460,7 @@ JWT_EXPIRES_IN=2h
 - Express 5 captura automáticamente los errores de funciones `async` en rutas y los envía al middleware de errores (en Express 4 había que hacerlo a mano).
 - `noEncontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `404.html`.
 - `manejarErrores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
-- **Estado en la etapa 2 (se corrige en la etapa 3):** el JSON mal formado y las rutas inexistentes todavía responden con la página HTML de Express, que en desarrollo muestra el stack técnico.
+- **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
 - En el frontend, `api.js` convierte cualquier respuesta de error en un mensaje para el toast; un 401 redirige a `login.html`.
 
@@ -528,6 +546,8 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-010](decisiones/ADR-010-eliminacion-logica-de-tareas.md) | Eliminación lógica de tareas, sin restaurar en la v1 | Aceptada (2026-12-09) |
 | [ADR-011](decisiones/ADR-011-api-segun-estandar-shonna.md) | La API sigue el estándar de APIs REST de Shonna Tech | Aceptada (2026-12-09) |
 | [ADR-012](decisiones/ADR-012-solo-registro-de-accesos.md) | Registro de accesos sí, auditoría de cambios no (excepción) | Aceptada (2026-12-09) |
+| [ADR-013](decisiones/ADR-013-fechas-de-la-tarea.md) | Fecha de inicio obligatoria, fecha fin estimada y fecha real de cierre | Aceptada (2026-12-09) |
+| [ADR-014](decisiones/ADR-014-token-csrf.md) | Token CSRF además de la cookie SameSite=Strict | Aceptada (2026-12-09), se implementa en la etapa 7 |
 
 ## 14. Trazabilidad
 
@@ -555,6 +575,6 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 |---|---|---|---|
 | ~~PA-02~~ | ~~Formato de la API~~ | **Resuelta (2026-12-09):** estándar de APIs completo → ADR-011 | §5 |
 | PA-05 | ¿La Web App de Hostinger ofrece Node.js 24? | — | §12.2, R-06 |
-| PA-13 | **Token CSRF.** El estándar de APIs §6 pide un token CSRF en las peticiones que modifican datos cuando la sesión va en una cookie. El SDD confía en `SameSite=Strict` + API solo JSON, que ya bloquea CSRF en los navegadores actuales. ¿Se agrega el token? | **A.** Agregar el token CSRF (cumple el estándar; un poco más de código en `api.js` y un middleware). **B.** Solo `SameSite=Strict` y registrar la excepción como ADR | §6, etapa 7 |
+| ~~PA-13~~ | ~~Token CSRF~~ → **Resuelta (2026-12-09):** sí, token firmado (ADR-014). Texto original: **Token CSRF.** El estándar de APIs §6 pide un token CSRF en las peticiones que modifican datos cuando la sesión va en una cookie. El SDD confía en `SameSite=Strict` + API solo JSON, que ya bloquea CSRF en los navegadores actuales. ¿Se agrega el token? | **A.** Agregar el token CSRF (cumple el estándar; un poco más de código en `api.js` y un middleware). **B.** Solo `SameSite=Strict` y registrar la excepción como ADR | §6, etapa 7 |
 
 PA-01 y PA-04 (resueltas → ADR-010 y ADR-012) están en `02-srs.md` §9.

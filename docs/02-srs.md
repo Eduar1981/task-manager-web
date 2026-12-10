@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.3 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.4 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -14,6 +14,7 @@
 | 1.1 | 2026-12-05 | Frontend con Alpine.js + Fetch; requisitos de diseño, accesibilidad y CSP | RNF-15, RNF-16, RNF-17 |
 | 1.2 | 2026-12-09 | Formato del estándar: columnas Rol y Criterios de aceptación en los RF, columna "Cómo se verifica" en los RNF, reglas del negocio (RN), matriz de roles y permisos, preguntas abiertas. Nuevo RNF-18 (cero CDN), que ya estaba decidido en el SDD (ADR-008) y la guía de diseño. Sin cambios en el texto de los requisitos existentes | RNF-18 (nuevo); RF-01 a RF-35 y RNF-01 a RNF-17 (solo formato) |
 | 1.3 | 2026-12-09 | Decisiones de Eduar: **eliminación lógica** sin restaurar en la v1 (PA-01, ADR-010); **API según el estándar** Shonna (PA-02, ADR-011); **solo registro de accesos** (PA-04, ADR-012). Se modifican RF-16 (texto y criterio), RF-12 y RF-15 (criterios con las rutas nuevas), RN-02 (correo en minúsculas) y RN-04 (decidida). Nuevos RF-19 (paginación) y RNF-19 (registro de accesos). Nueva PA-13 (token CSRF) | RF-12, RF-15, RF-16, RF-19, RN-02, RN-04, RNF-19 |
+| 1.4 | 2026-12-09 | Decisiones de Eduar: **fechas de la tarea** (PA-11, ADR-013): fecha de inicio obligatoria, fecha fin estimada opcional (reemplaza a la fecha límite) y fecha real de cierre al completar; **token CSRF** (PA-13, ADR-014). PA-12 resuelta por el estándar de backend §4 (contraseña de 8 a 72 caracteres). Se modifican RF-03, RF-10, RF-14, RF-15, RF-18, RF-23 y RN-05; nuevos RN-06 y RNF-20 | RF-03, RF-10, RF-14, RF-15, RF-18, RF-23, RN-05, RN-06, RNF-20 |
 
 ---
 
@@ -28,14 +29,15 @@ Aplicación web de gestión de tareas personales con autenticación de usuarios,
 ### 1.3 Definiciones
 | Término | Significado |
 |---|---|
-| Tarea | Actividad registrada por un usuario, con título, descripción, prioridad, fecha límite y estado |
+| Tarea | Actividad registrada por un usuario, con título, descripción, prioridad, fecha de inicio, fecha fin estimada y estado (pendiente/completada) |
 | API REST | Interfaz HTTP que intercambia datos en JSON |
 | CRUD | Crear, Leer, Actualizar, Eliminar |
 | JWT | JSON Web Token, credencial firmada que identifica la sesión |
 | Middleware | Función de Express que se ejecuta entre la petición y la respuesta |
 | Alpine.js | Librería ligera de JavaScript que da interactividad al HTML mediante atributos (`x-data`, `x-for`, `x-model`) |
 | Design tokens | Valores de diseño (colores, tamaños, espacios) definidos como variables CSS |
-| Tarea vencida | Tarea pendiente cuya fecha límite ya pasó (ver RN-05) |
+| Fecha fin estimada | Fecha aproximada en que se espera terminar la tarea (opcional). El fin **real** es cuando se marca como completada (ADR-013) |
+| Tarea vencida | Tarea pendiente cuya fecha fin estimada ya pasó (ver RN-05) |
 
 ## 2. Descripción general
 
@@ -64,7 +66,7 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 |---|---|---|---|---|
 | RF-01 | El sistema debe permitir registrarse con nombre, correo y contraseña | Visitante | Alta | Dado un visitante, cuando envía nombre, correo y contraseña válidos, entonces recibe 201 con `{id, nombre, correo}` y la respuesta **no** incluye la contraseña ni su hash |
 | RF-02 | El correo debe ser único; si ya existe se responde con error 409 | Visitante | Alta | Dado un correo ya registrado, cuando alguien intenta registrarse con él, entonces recibe 409 y no se crea una segunda cuenta |
-| RF-03 | La contraseña debe tener mínimo 8 caracteres | Visitante | Alta | Dada una contraseña de 7 caracteres, cuando se envía el registro, entonces recibe 400 con error en el campo `password` |
+| RF-03 | La contraseña debe tener entre 8 y 72 caracteres *(máximo agregado en v1.4: bcrypt solo usa los primeros 72 bytes, estándar de backend §4)* | Visitante | Alta | Dada una contraseña de 7 o de 73 caracteres, cuando se envía el registro, entonces recibe 400 con error en el campo `password` |
 | RF-04 | El sistema debe permitir iniciar sesión con correo y contraseña | Visitante | Alta | Dado un usuario registrado, cuando envía su correo y contraseña correctos, entonces recibe 200 y queda con sesión iniciada |
 | RF-05 | Si las credenciales son incorrectas se responde 401 con un mensaje genérico (sin revelar cuál dato falló) | Visitante | Alta | Dado un correo inexistente **o** una contraseña errónea, cuando se intenta iniciar sesión, entonces en ambos casos recibe 401 con **el mismo** mensaje |
 | RF-06 | Al iniciar sesión se crea una sesión mediante JWT en cookie httpOnly | Visitante | Alta | Dado un inicio de sesión correcto, entonces la respuesta trae la cabecera `Set-Cookie: token=…; HttpOnly` y el JWT no aparece en el cuerpo |
@@ -75,15 +77,15 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 
 | ID | Requisito | Rol | Prioridad | Criterio de aceptación |
 |---|---|---|---|---|
-| RF-10 | El usuario autenticado puede crear una tarea con título (obligatorio), descripción, prioridad y fecha límite (opcionales) | Usuario registrado | Alta | Dado un usuario con sesión, cuando crea una tarea enviando solo el título, entonces recibe 201 con la tarea creada, prioridad `media` y estado pendiente |
+| RF-10 | El usuario autenticado puede crear una tarea con título y fecha de inicio (obligatorios; si no envía la fecha de inicio se usa la de hoy), y descripción, prioridad y fecha fin estimada (opcionales) *(modificado en v1.4)* | Usuario registrado | Alta | Dado un usuario con sesión, cuando crea una tarea enviando solo el título, entonces recibe 201 con la tarea creada, prioridad `media`, estado pendiente y `fecha_inicio` igual a la fecha de hoy en Colombia |
 | RF-11 | El usuario puede listar sus tareas | Usuario registrado | Alta | Dados dos usuarios con tareas, cuando uno lista sus tareas, entonces recibe 200 con **solo** las suyas |
 | RF-12 | El usuario puede filtrar sus tareas por estado (pendiente / completada) | Usuario registrado | Media | Dado un usuario con tareas en ambos estados, cuando lista con `?completada=true`, entonces recibe solo las completadas (con `false`, solo las pendientes); con un valor no válido (`?completada=x`) o un filtro que no existe recibe 400 |
 | RF-13 | El usuario puede ver el detalle de una tarea suya | Usuario registrado | Alta | Dada una tarea del usuario, cuando consulta su id, entonces recibe 200 con todos sus campos |
-| RF-14 | El usuario puede editar título, descripción, prioridad y fecha límite de una tarea suya | Usuario registrado | Alta | Dada una tarea del usuario, cuando la edita con datos válidos, entonces recibe 200 con la tarea actualizada y los cambios persisten |
-| RF-15 | El usuario puede marcar una tarea como completada o pendiente | Usuario registrado | Alta | Dada una tarea pendiente, cuando envía `PATCH` con `{"completada": true}`, entonces recibe 200 con la tarea completada; con `false` vuelve a pendiente |
+| RF-14 | El usuario puede editar título, descripción, prioridad, fecha de inicio y fecha fin estimada de una tarea suya *(modificado en v1.4)* | Usuario registrado | Alta | Dada una tarea del usuario, cuando la edita con datos válidos, entonces recibe 200 con la tarea actualizada y los cambios persisten; los campos que no envía no cambian |
+| RF-15 | El usuario puede marcar una tarea como completada o pendiente. Al completarla se registra automáticamente la fecha y hora real de cierre; al reabrirla se borra *(modificado en v1.4)* | Usuario registrado | Alta | Dada una tarea pendiente, cuando envía `PATCH` con `{"completada": true}`, entonces recibe 200 con `completada: true` y `completada_en` con la fecha y hora actual; con `false` vuelve a pendiente y `completada_en` queda en `null` |
 | RF-16 | El usuario puede eliminar una tarea suya. La eliminación es **lógica**: la tarea pasa a estado inactivo, deja de mostrarse y no se puede restaurar desde la aplicación en la versión 1 *(modificado en v1.3)* | Usuario registrado | Alta | Dada una tarea del usuario, cuando la elimina, entonces recibe 200, la tarea deja de aparecer en la lista y en los conteos, y verla, editarla o eliminarla de nuevo responde 404. En la base de datos el registro sigue existiendo con `estado = 'inactivo'` (RN-04) |
 | RF-17 | Si la tarea no existe o pertenece a otro usuario se responde 404 | Usuario registrado | Alta | Dada una tarea de otro usuario (o un id inexistente), cuando se intenta ver, editar, completar o eliminar, entonces se recibe 404 y la tarea no cambia |
-| RF-18 | Las tareas se listan ordenadas: pendientes primero, luego por fecha límite | Usuario registrado | Baja | Dada una lista con tareas pendientes y completadas, cuando se lista, entonces las pendientes aparecen primero y, dentro de cada grupo, por fecha límite ascendente (falta definir dónde van las tareas sin fecha: PA-11) |
+| RF-18 | Las tareas se listan ordenadas: pendientes primero, luego por fecha fin estimada (las que no tienen van al final de su grupo), luego por fecha de inicio *(modificado en v1.4)* | Usuario registrado | Baja | Dada una lista con tareas pendientes y completadas, con y sin fecha fin estimada, cuando se lista, entonces las pendientes aparecen primero; dentro de cada grupo, por fecha fin estimada ascendente, y las que no tienen fecha fin, al final ordenadas por fecha de inicio |
 | RF-19 | La lista de tareas se entrega paginada: 20 por página por defecto y máximo 100 *(nuevo en v1.3, estándar de APIs §5)* | Usuario registrado | Media | Dadas 25 tareas, cuando se lista sin parámetros, entonces se reciben 20 y `meta` indica `total: 25` y `total_paginas: 2`; con `?pagina=2` se reciben las 5 restantes; con `?por_pagina=500` se usan 100 |
 
 ### 3.3 Validaciones (módulo VAL)
@@ -93,7 +95,7 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RF-20 | El título es obligatorio, de 1 a 150 caracteres | Usuario registrado | Alta | Dado un título vacío o de 151 caracteres, cuando se crea o edita la tarea, entonces se recibe 400 con error en `titulo` |
 | RF-21 | La descripción admite máximo 1000 caracteres | Usuario registrado | Media | Dada una descripción de 1001 caracteres, cuando se guarda, entonces se recibe 400 con error en `descripcion` |
 | RF-22 | La prioridad solo admite: `baja`, `media`, `alta` (por defecto `media`) | Usuario registrado | Alta | Dada la prioridad `urgente`, cuando se guarda, entonces se recibe 400; si no se envía prioridad, la tarea queda en `media` |
-| RF-23 | La fecha límite, si se envía, debe tener formato `AAAA-MM-DD` | Usuario registrado | Media | Dada la fecha `05/12/2026` (o una fecha inexistente como `2026-02-30`), cuando se guarda, entonces se recibe 400 con error en `fecha_limite` |
+| RF-23 | La fecha de inicio (obligatoria) y la fecha fin estimada (opcional) deben tener formato `AAAA-MM-DD` y ser fechas reales; la fecha fin estimada no puede ser anterior a la de inicio *(modificado en v1.4)* | Usuario registrado | Media | Dada la fecha `05/12/2026`, una fecha inexistente como `2026-02-30`, una fecha de inicio vacía (`null`) o una fecha fin anterior a la de inicio, cuando se guarda, entonces se recibe 400 con el error en el campo correspondiente |
 | RF-24 | Ante datos inválidos se responde 400 indicando los campos con error | Usuario registrado / Visitante | Alta | Dado un envío con dos campos inválidos, entonces la respuesta 400 detalla **ambos** campos con un mensaje que explica cómo corregirlos |
 
 ### 3.4 Interfaz web (módulo UI)
@@ -115,7 +117,8 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RN-02 | Un correo solo puede tener una cuenta (RF-02). El correo se guarda **en minúsculas y sin espacios**, para que `Ana@Correo.com` y `ana@correo.com` se detecten como el mismo (estándar de BD §1.1). El formulario de registro avisa en tiempo real si el formato es inválido; la unicidad se confirma al enviarlo |
 | RN-03 | Toda tarea nueva se crea **pendiente** y, si no se indica prioridad, con prioridad **media** (RF-10, RF-22) |
 | RN-04 | Eliminación **lógica** de tareas (RF-16, ADR-010): "eliminar" cambia `estado` a `inactivo`. Las tareas inactivas no aparecen en ninguna consulta del usuario y responden 404. **Nadie puede restaurarlas** desde la aplicación en la versión 1 |
-| RN-05 | Una tarea es **vencida** si está pendiente y su fecha límite es anterior a la fecha de hoy. Una tarea sin fecha límite nunca vence (por confirmar en PA-11) |
+| RN-05 | Una tarea es **vencida** si está pendiente y su fecha fin estimada es anterior a la fecha de hoy en Colombia. Una tarea sin fecha fin estimada nunca vence. Una tarea con fecha fin **hoy** todavía no está vencida. La API lo calcula y lo entrega en el campo `vencida` *(modificada en v1.4, ADR-013)* |
+| RN-06 | El **cierre real** de una tarea es el momento en que se marca como completada: el servidor guarda esa fecha y hora en `completada_en` (el cliente no puede enviarla). Si la tarea se reabre, el cierre se borra *(nueva en v1.4, ADR-013)* |
 
 ## 5. Requisitos no funcionales
 
@@ -140,6 +143,7 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RNF-17 | Seguridad | La política de seguridad de contenido (CSP) de `helmet` se mantiene activa y es compatible con Alpine.js | La respuesta trae la cabecera `Content-Security-Policy` y la consola del navegador no muestra errores de CSP |
 | RNF-18 | Señal débil / disponibilidad | Cero CDN: librerías, fuentes e iconos se sirven desde el propio servidor | La pestaña Red de DevTools no muestra peticiones a otros dominios; en local la app funciona sin internet |
 | RNF-19 | Auditoría y registro de accesos | Se registran en `log_accesos` los inicios de sesión exitosos y fallidos, los cierres de sesión, las sesiones expiradas y los bloqueos por exceso de intentos, con IP, navegador y fecha. Nunca se guarda la contraseña escrita. Se conservan 12 meses. No se audita cada cambio de las tareas (excepción ADR-012) *(nuevo en v1.3)* | Tras un login fallido, `log_accesos` tiene una fila `login_fallido` con el correo intentado y sin contraseña |
+| RNF-20 | Seguridad | Las peticiones que modifican datos (`POST`, `PATCH`, `DELETE`) llevan un token CSRF en la cabecera `X-CSRF-Token`, además de la cookie `SameSite=Strict` (ADR-014) *(nuevo en v1.4)* | Un `PATCH` sin la cabecera o con un token alterado responde 403 y se registra `acceso_denegado` en `log_accesos` |
 
 Falta una categoría mínima del estándar, que queda como pregunta: **disponibilidad** con una meta medible (PA-08).
 
@@ -184,12 +188,12 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | Requisitos | Etapa |
 |---|---|
 | RF-10 a RF-19 (en memoria) | 2 |
-| RF-20 a RF-24, RNF-07 | 3 |
+| RF-20 a RF-24, RNF-07 (y fechas de ADR-013) | 3 |
 | RNF-11 | 4 |
 | RNF-15, RNF-16 (diseño y mockups) | 5A |
 | RF-30 a RF-34, RNF-09, RNF-10, RNF-15 a RNF-18 (construcción) | 5B |
 | RNF-02, RNF-03, RNF-12 (persistencia) | 6 |
-| RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19 | 7 |
+| RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 | 7 |
 | RNF-13 | 8 |
 | RNF-05, despliegue | 9 |
 | RNF-14 | 1 y 10 |
@@ -203,6 +207,6 @@ La trazabilidad hacia tablas y rutas está en `03-sdd.md` §14.
 | ~~PA-01~~ | ~~Eliminación de tareas~~ | **Resuelta (2026-12-09):** eliminación lógica, sin restaurar en la v1 → ADR-010 | RF-16, RN-04 |
 | ~~PA-04~~ | ~~Auditoría y registro de accesos~~ | **Resuelta (2026-12-09):** solo `log_accesos`; `auditoria` como excepción → ADR-012 | RNF-19 |
 | PA-08 | **Disponibilidad.** ¿Hay una meta (p. ej. "la app responde el 99 % del mes") o basta con lo que dé el plan de Hostinger? | Meta medible o "sin compromiso, proyecto de portafolio" | Nuevo RNF |
-| PA-11 | **Orden y vencimiento.** En RF-18, ¿las tareas sin fecha límite van al final de su grupo? ¿Una tarea con fecha límite **hoy** ya está vencida, o vence al terminar el día? | Propuesta: sin fecha al final; vence al día siguiente de la fecha límite. **La API de la etapa 2 ya ordena con esta propuesta** (es fácil de cambiar) | RF-18, RN-05 |
+| ~~PA-11~~ | ~~Orden y vencimiento~~ | **Resuelta (2026-12-09):** fecha de inicio obligatoria, fecha fin estimada opcional y cierre real al completar → ADR-013 | RF-18, RN-05, RN-06 |
 
-PA-02 (formato de la API, resuelta → ADR-011) y PA-13 (token CSRF) están en `03-sdd.md` §15.
+PA-02 (resuelta → ADR-011) y PA-13 (resuelta → ADR-014) están en `03-sdd.md` §15. PA-12 (longitud máxima de la contraseña) se resolvió con el estándar de backend §4: RF-03.

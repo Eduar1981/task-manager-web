@@ -5,6 +5,42 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Etapa 3 — Validaciones y errores (versión 0.3.0, 2026-12-09)
+
+#### Decisiones (de Eduar)
+- **PA-11 → ADR-013:** toda tarea tiene **fecha de inicio** obligatoria (por defecto hoy); la "fecha límite" pasa a ser **fecha fin estimada** (opcional, aproximada, ≥ inicio); el **cierre real** es cuando se completa (`completada_en`, lo pone el servidor).
+- **PA-13 → ADR-014:** **token CSRF** firmado en la cabecera `X-CSRF-Token`, además de `SameSite=Strict`, porque `SameSite` no protege entre subdominios del mismo dominio. Se implementa en la etapa 7.
+- **PA-12:** contraseña de 8 a 72 caracteres, por el estándar de backend §4 (bcrypt solo usa 72 bytes).
+
+#### Agregado
+- `src/validators/tarea.validator.js` (RF-20 a RF-24): título de 1 a 150, descripción hasta 1000 (en blanco → `null`), prioridad permitida, fechas reales `AAAA-MM-DD` (rechaza `2026-02-30`), fin ≥ inicio, `completada` booleano y cuerpo que debe ser un objeto. Cada error explica cómo corregirlo.
+- Middlewares: `validar.js` (400 con `errores` por campo), `exigirJson.js` (415), `noEncontrado.js` (404 y 405 con la cabecera `Allow`) y `manejarErrores.js` (400 por JSON mal formado, 413, 415 y 500 genérico).
+- `src/helpers/registrarError.js`: el detalle técnico de un 500 va a `storage/logs/errores-AAAA-MM-DD.log` (sin el cuerpo de la petición); `storage/logs/` en `.gitignore`.
+- `fechas.js`: `hoyColombia()` y `esFechaValida()`.
+- Tareas: `fecha_inicio`, `fecha_fin_estimada`, `completada_en` y `vencida` (calculado por el servidor, RN-05).
+- `docs/iteraciones.md`: lo hecho y lo pendiente por etapa, con fechas de inicio, fin estimada y cierre.
+- ADR-013 y ADR-014. Nuevos RN-06 y RNF-20.
+
+#### Cambiado
+- `fecha_limite` → `fecha_fin_estimada` en la API, el modelo y la documentación.
+- Orden de la lista (RF-18): pendientes; por fin estimada (sin fin al final); por inicio.
+- `app.js`: orden explícito de los middlewares, manejador de errores al final, `/api` sin versión → 404, `x-powered-by` desactivado.
+- Rutas con `router.route()` y `.all(metodoNoPermitido)`.
+- `package.json`: versión 0.3.0.
+- **SRS 1.4** (RF-03, RF-10, RF-14, RF-15, RF-18, RF-23, RN-05, RN-06, RNF-20), **SDD 1.4** (tabla `tareas`, CHECK de fechas, índice, §5, §6 CSRF, §7 `CSRF_SECRET`, §8), **api.md 1.2**, **guía 1.6** (campos de fecha de P-05, tarjeta, P-08 con 403; PA-09 resuelta), **Ámbito 1.4**, ADR-012 (evento `acceso_denegado`), `api.http`, plan, README y CLAUDE.md.
+
+#### Corregido
+- El JSON mal formado ya no devuelve la página HTML de Express con el stack técnico: responde 400 en JSON (RNF-07).
+- Las rutas inexistentes y los métodos no permitidos responden en JSON (404/405), no en HTML.
+- La prioridad, los límites de texto y las fechas ahora se validan (antes se aceptaba `"prioridad": "urgente"`).
+
+#### Verificado
+- 59 comprobaciones automáticas con curl (regresión de la etapa 2 + validación + errores), todas en verde.
+- Prueba del error 500 con el manejador real: el usuario recibe un mensaje genérico; el log guarda el método, la ruta, el mensaje y el stack.
+
+#### Pendiente
+- Ajustar los mockups P-03, P-05 y P-06 por las fechas nuevas (guía §7.1).
+
 ### Diseño — mockups móviles aprobados (2026-12-09)
 
 #### Cambiado
