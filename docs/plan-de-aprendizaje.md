@@ -42,12 +42,12 @@ Aprender a trabajar con Node.js construyendo un proyecto real, `task-manager-web
 
 | # | Etapa | Qué se hace | Verificación (criterio de salida) | Estado |
 |---|---|---|---|---|
-| 0 | Diagnóstico | Revisar `src/app.js`, `package.json` y la salida de la terminal | Se identifica por qué el navegador no muestra la respuesta | Pendiente |
-| 1 | Servidor funcionando + Git | Corregir `app.listen` con manejo de error, `node --watch`, scripts npm, `git init`, `.gitignore`, crear repo público en GitHub | `http://localhost:3000` responde en el navegador; primer commit visible en GitHub | Pendiente |
+| 0 | Diagnóstico | Revisar `src/app.js`, `package.json` y la salida de la terminal | Se identifica por qué el navegador no muestra la respuesta | ✅ Completada (2026-12-09) |
+| 1 | Servidor funcionando + Git | Corregir `app.listen` con manejo de error, `node --watch`, scripts npm, `git init`, `.gitignore`, crear repo público en GitHub | `http://localhost:3000` responde en el navegador; primer commit visible en GitHub | 🔶 En curso: todo hecho en local; falta crear el repo en GitHub y hacer `git push` |
 | 2 | API CRUD en memoria | `express.json()`, rutas GET/POST/PUT/PATCH/DELETE en `/api/tareas`, parámetros y códigos de estado | Cada ruta probada con Thunder Client/Postman o curl | Pendiente |
 | 3 | Validaciones y errores | Validar entradas, respuestas 400/404, middleware de errores centralizado | Datos inválidos devuelven el error correcto sin tumbar el servidor | Pendiente |
 | 4 | Arquitectura MVC | Separar `routes/`, `controllers/`, `models/`, `middlewares/`, `config/` | Todo sigue funcionando igual tras reorganizar | Pendiente |
-| 5A | Diseño UI | Aprobar la guía de diseño (`05-guia-de-diseno.md`), wireframes y mockups de las pantallas P-01 a P-08 | Guía y mockups aprobados | Pendiente |
+| 5A | Diseño UI | Aprobar la guía de diseño (`04-guia-diseno.md`), wireframes y mockups de las pantallas P-01 a P-08 | Guía y mockups aprobados | 🔶 En curso (adelantada): wireframes móviles, color y logo aprobados; faltan los wireframes de escritorio y los mockups |
 | 5B | Frontend | HTML + CSS (tokens) + Alpine.js servidos con `express.static`; Fetch con async/await; Alpine compatible con la CSP de `helmet` | Crear, editar, completar y borrar tareas desde la interfaz, igual a los mockups | Pendiente |
 | 6 | Base de datos | MySQL/MariaDB con `mysql2`, consultas preparadas, variables de entorno (`.env`) | Las tareas persisten tras reiniciar el servidor | Pendiente |
 | 7 | Autenticación y seguridad | Registro/login, `bcrypt`, JWT en cookie httpOnly, rutas protegidas, cabeceras de seguridad | Cada usuario solo ve y modifica sus tareas | Pendiente |
@@ -57,14 +57,22 @@ Aprender a trabajar con Node.js construyendo un proyecto real, `task-manager-web
 
 ## 5. Documentos del proyecto
 
-- `02-ambito.md` — Alcance: qué entra y qué no.
-- `03-SRS.md` — Requisitos funcionales y no funcionales.
-- `04-SDD.md` — Diseño técnico: arquitectura, BD, API, despliegue.
-- `05-guia-de-diseno.md` — Guía de estilo UI: identidad, colores, tipografía, componentes, tokens y mockups.
+Todos en `docs/`, con los nombres del estándar de documentación de Shonna Tech (renombrados el 2026-12-09):
+
+- `01-ambito.md` — Alcance: qué entra y qué no.
+- `02-srs.md` — Requisitos funcionales y no funcionales, con criterios de aceptación.
+- `03-sdd.md` — Diseño técnico: arquitectura, BD, API, seguridad, despliegue.
+- `04-guia-diseno.md` — Guía de estilo UI: identidad, colores, tipografía, componentes, tokens y mockups.
+- `api.md` — Detalle de cada endpoint.
+- `decisiones/` — ADR: una decisión importante por archivo.
+- `despliegues.md` — Registro de subidas a producción.
+- En la raíz: `README.md`, `CHANGELOG.md` (todo cambio, mejora o refinamiento) y `CLAUDE.md`.
+
+Las preguntas pendientes de decisión (PA-xx) están al final de cada documento.
 
 ## 6. Producción en Hostinger
 
-Confirmado (5 dic 2026): el plan de Hostinger de Eduar admite aplicaciones Node.js. Se desplegará como **Web App** desde hPanel, conectada al repositorio de GitHub. Los pasos están en `04-SDD.md`, sección 12.2.
+Confirmado (5 dic 2026): el plan de Hostinger de Eduar admite aplicaciones Node.js. Se desplegará como **Web App** desde hPanel, conectada al repositorio de GitHub. Los pasos están en `03-sdd.md`, sección 12.2.
 
 ## 7. Bitácora de avance
 
@@ -75,3 +83,6 @@ Confirmado (5 dic 2026): el plan de Hostinger de Eduar admite aplicaciones Node.
 | 2026-12-05 | Plan | Se retoma con Claude; se crean Plan, Ámbito, SRS y SDD |
 | 2026-12-05 | Decisiones | Frontend con Alpine.js + Fetch (sin HTMX en v1); plan de Hostinger confirmado; se crea la Guía de diseño |
 | 2026-12-09 | 5A (adelantada) | Documentación copiada a `docs/fuentes/`; wireframes móviles P-01 a P-08 aprobados; base de color cálida aprobada; acento terracota `#B23A1E` (G-02) y logo "T con check" aprobados; G-04 ("por Shonna Tech") y G-07 (error carmesí `#BE123C` + papelera) aprobados. Guía de diseño completa |
+| 2026-12-09 | 0 | **Diagnóstico resuelto.** El código respondía bien; el problema era el **puerto 3000 ocupado**. En Express 5, `app.listen` llama a su función de aviso también cuando falla, así que se imprimía "Servidor funcionando" y el proceso terminaba en silencio. Comprobado ocupando el puerto a propósito |
+| 2026-12-09 | 1 (local) | `server.js` revisa el error de `listen` y explica la causa; `app.js` separado de `server.js`; ES Modules; scripts `dev`/`start`/`test`; puerto desde `PORT`; `git init` en `main` con `.gitignore`, `.gitattributes` y `.env.example`; README, CHANGELOG y CLAUDE.md. Falta el repo en GitHub |
+| 2026-12-09 | Documentación | Documentos renombrados y adaptados al estándar de documentación (encabezados, control de versiones, criterios de aceptación, RN, matriz de permisos, Mermaid, ADR-001 a 009, `api.md`, `despliegues.md`, preguntas abiertas). Corregidos en el SDD: script `test` (fallaba en Node 24) y `trust proxy` para Hostinger. Detalle en `CHANGELOG.md` |

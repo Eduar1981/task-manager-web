@@ -1,10 +1,19 @@
 # Guía de Diseño UI (Guía de estilo + Design Tokens) — task-manager-web
 
-**Versión:** 1.3 (estructura, color y logo aprobados)
-**Fecha:** 9 de diciembre de 2026
-**Autor:** Eduar Corrales
-**Relacionado con:** `03-SRS.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15) y `04-SDD.md`
+| Versión | Fecha | Estado | Autor |
+|---|---|---|---|
+| 1.4 | 2026-12-09 | En revisión (estructura, color y logo aprobados; faltan mockups) | Eduar Corrales — Shonna Tech |
+
+**Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
+
+## Control de versiones
+
+| Versión | Fecha | Cambios | Requisitos afectados |
+|---|---|---|---|
+| 1.0–1.1 | 2026-12-05 | Versión inicial: identidad, paleta índigo, tipografía, tokens, componentes, pantallas P-01 a P-08 | RF-30 a RF-35, RNF-09, RNF-10, RNF-15 |
+| 1.2–1.3 | 2026-12-09 | Base de neutros cálidos y acento terracota `#B23A1E` (G-02); logo "T con check" (G-08); "por Shonna Tech" (G-04); error carmesí `#BE123C` + icono de papelera (G-07); wireframes móviles aprobados | RNF-15, RNF-16 |
+| 1.4 | 2026-12-09 | Formato del estándar de documentación (encabezado, control de versiones, preguntas abiertas §12). Nombres de archivo actualizados. Los 20 contrastes declarados en §2 se recalcularon con la fórmula WCAG y coinciden. Sin cambios de diseño | — |
 
 ---
 
@@ -308,7 +317,7 @@ Regla: en `estilos.css` **no se escriben colores ni medidas sueltas**; siempre s
 | P-05 | Crear y editar tarea | Modal con help text, contador y errores de validación | RF-10, RF-14, RF-20 a RF-24 |
 | P-06 | Más detalles y confirmar eliminación | Modales | RF-13, RF-16, RF-32 |
 | P-07 | Mensajes | Toasts de éxito y de error | RF-34 |
-| P-08 | Páginas de error | 404, 401 (sesión expirada), 403, 500, 503 (mantenimiento) y sin conexión | — |
+| P-08 | Páginas de error | 404, 401 (sesión expirada), 403, 500, 503 (mantenimiento) y sin conexión | — (la API no devuelve 403: ver PA-09) |
 
 El formulario de tarea tiene 4 campos, así que no requiere pasos (el estándar los exige a partir de ~6 campos o varios grupos). El registro tampoco.
 
@@ -369,7 +378,7 @@ El formulario de tarea tiene 4 campos, así que no requiere pasos (el estándar 
 
 Este proyecto aplica completo el estándar **`estandares-ui-ux-shonna`**:
 - Mobile-first.
-- Tablas de 4 a 5 columnas con "Opciones" ⋮ y "Más detalles", y la fila entera clicable.
+- Tablas de 4 a 5 columnas con "Opciones" ⋮ y "Más detalles", y la fila entera clicable. *En este proyecto la lista de tareas se diseñó como **tarjetas** con menú ⋮ y la tarjeta entera clicable (§5): ver PA-03.*
 - Help text y validación en tiempo real con `pattern`, MIN y MAX.
 - Formularios por pasos cuando son largos, sin perder datos.
 - Estados de cargando, vacío y error.
@@ -385,3 +394,15 @@ Este proyecto aplica completo el estándar **`estandares-ui-ux-shonna`**:
 | # | Qué se cambió | Quién lo pidió | Fecha | Motivo |
 |---|---|---|---|---|
 | — | Ninguna por ahora | — | — | — |
+
+---
+
+## 12. Preguntas abiertas
+
+| ID | Pregunta | Opciones | Afecta |
+|---|---|---|---|
+| PA-03 | **Tarjetas o tabla.** La §11 dice que se aplica completo el estándar, incluidas las tablas de 4 a 5 columnas, pero la lista de tareas está diseñada como tarjetas (y así se aprobaron los wireframes). ¿Cómo se registra? | **A.** Tarjetas en todos los tamaños, registradas como excepción en §11.1 (cada tarea tiene título, descripción, prioridad y fecha: se lee mejor como tarjeta). **B.** Tarjetas en móvil y tabla desde 1024 px, como pide el estándar | §5, P-03, §11.1 |
+| PA-09 | **Página 403 en P-08.** La API nunca responde 403 (la tarea de otro usuario da 404, RN-01). ¿Se diseña igual la página 403 por consistencia con el estándar, o se quita de P-08? | Mantenerla (es barata y queda lista para la versión 2) o quitarla | P-08 |
+| PA-10 | **Mismo ámbar para "Media" y "Vencida".** La prioridad Media y el aviso de tarea vencida usan `--color-advertencia`. Se distinguen por el icono y el texto, pero en una misma tarjeta pueden verse iguales. ¿Se revisa en los mockups? | Revisar en el mockup de P-03 o dejarlo así | §2.3, §2.4 |
+| G-01 | Nombre visible del producto: ¿se aprueba "Tareas"? | — | §1.1 |
+| G-03 | Fuente: ¿se aprueba Inter alojada localmente? | — | §3.1 |
