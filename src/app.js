@@ -1,22 +1,14 @@
+// app.js — Crea y configura la aplicación Express.
+// No abre ningún puerto: eso lo hace server.js. Así las pruebas (etapa 8)
+// pueden usar la app sin arrancar un servidor real.
 
-const express = require("express");
+import express from "express";
 
-// Crear la aplicación
 const app = express();
 
-// Definir el puerto
-const PORT = 3000;
-
-// Crear nuestra primera ruta
+// Primera ruta de prueba
 app.get("/", (req, res) => {
-
     res.send("¡Hola! Mi primer servidor con Node.js y Express");
-
 });
 
-// Iniciar el servidor
-app.listen(PORT, () => {
-
-    console.log(`Servidor funcionando en http://localhost:${PORT}`);
-
-});
+export default app;

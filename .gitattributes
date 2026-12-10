@@ -1,0 +1,6 @@
+# Finales de línea LF en el repositorio (producción en Hostinger es Linux)
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.ico binary
