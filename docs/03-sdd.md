@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.5 | 2026-12-10 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.6 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -16,6 +16,7 @@
 | 1.3 | 2026-12-09 | Decisiones de Eduar (PA-01, PA-02, PA-04). **Datos:** columnas `uuid` y `estado` en `tareas`, `uuid` en `usuarios`, `actualizado_en` nulo hasta el primer cambio, llave foránea `ON DELETE RESTRICT`, nueva tabla `log_accesos`, decisiones de datos completas (§4). **API** según el estándar: `/api/v1`, formato `{ ok, mensaje, datos }`, `PATCH`, uuid, paginación (§5, ADR-011). **Estructura:** `src/helpers/` y las rutas de la etapa 2 (§3). ADR-010 a ADR-012. Nueva PA-13 (CSRF) | RF-12, RF-15, RF-16, RF-19, RNF-19 |
 | 1.4 | 2026-12-09 | **Etapa 3 implementada:** validadores, middlewares de errores, 404/405/415 en JSON y log de errores en `storage/logs/` (§3, §8). **Fechas de la tarea** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en`, campo calculado `vencida` (§4, §5). **Token CSRF** (ADR-014, §6, §7). PA-13 resuelta | RF-15, RF-18, RF-23, RN-05, RN-06, RNF-07, RNF-20 |
 | 1.5 | 2026-12-10 | **Corrección:** el script `dev` pasa a `node --watch-path=src` porque `node --watch` reiniciaba el servidor con el primer POST al detectar `node_modules` (§2, §10) | — |
+| 1.6 | 2026-12-15 | **Etapa 4 implementada:** `tareas.routes.js` dividido en `controllers/tareas.controller.js` y `models/tarea.model.js`; `config/env.js` valida `PORT` y `NODE_ENV`. El modelo es asíncrono desde ya y devuelve copias, para que en la etapa 6 solo cambie el modelo (§2.2, §3) | RNF-11 |
 
 ---
 
@@ -67,8 +68,8 @@ flowchart TD
 | Capa | Carpeta | Responsabilidad |
 |---|---|---|
 | Rutas | `src/routes/` | Asocian método + URL con un controlador y sus middlewares |
-| Controladores | `src/controllers/` | Leen la petición, llaman al modelo y arman la respuesta HTTP |
-| Modelos | `src/models/` | Únicos que hablan con la base de datos (SQL) |
+| Controladores | `src/controllers/` | Leen la petición, llaman al modelo y arman la respuesta HTTP (incluida la forma pública del registro: qué campos ve el cliente) |
+| Modelos | `src/models/` | Únicos que tocan los datos (hoy un arreglo en memoria; SQL desde la etapa 6). Funciones `async` que devuelven copias |
 | Middlewares | `src/middlewares/` | Autenticación, validación, manejo de errores, 404 |
 | Validadores | `src/validators/` | Reglas de validación de datos de entrada |
 | Configuración | `src/config/` | Lectura de variables de entorno y pool de conexión |
@@ -152,9 +153,9 @@ task-manager-web/
 ├── src/
 │   ├── app.js               # ✅ Crea y configura la app Express (sin listen)
 │   ├── server.js            # ✅ Arranca el servidor (listen) — punto de entrada
-│   ├── config/              # ⏳ 4 y 6
-│   │   ├── env.js           # Lee y valida variables de entorno
-│   │   └── db.js            # Pool de conexiones mysql2
+│   ├── config/
+│   │   ├── env.js           # ✅ 4 — Lee y valida PORT y NODE_ENV (BD en la etapa 6)
+│   │   └── db.js            # ⏳ 6 — Pool de conexiones mysql2
 │   ├── helpers/             # ✅ 2–3
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
 │   │   ├── fechas.js        # Fechas en hora de Colombia; validar AAAA-MM-DD
@@ -162,13 +163,13 @@ task-manager-web/
 │   ├── routes/
 │   │   ├── index.js         # ✅ 2 — monta todo bajo /api/v1 + /salud
 │   │   ├── auth.routes.js   # ⏳ 7
-│   │   └── tareas.routes.js # ✅ 2 (en memoria) → se divide en controlador y modelo en la etapa 4
-│   ├── controllers/         # ⏳ 4
-│   │   ├── auth.controller.js
-│   │   └── tareas.controller.js
-│   ├── models/              # ⏳ 4 y 6
-│   │   ├── usuario.model.js
-│   │   └── tarea.model.js
+│   │   └── tareas.routes.js # ✅ 4 — solo método + URL + middlewares + controlador
+│   ├── controllers/
+│   │   ├── auth.controller.js   # ⏳ 7
+│   │   └── tareas.controller.js # ✅ 4 — lee la petición, llama al modelo, responde
+│   ├── models/
+│   │   ├── usuario.model.js # ⏳ 7
+│   │   └── tarea.model.js   # ✅ 4 (en memoria) → SQL en la etapa 6
 │   ├── middlewares/
 │   │   ├── autenticar.js    # ⏳ 7
 │   │   ├── verificarCsrf.js # ⏳ 7 (ADR-014)

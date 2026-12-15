@@ -1,0 +1,114 @@
+// tareas.controller.js — CONTROLADOR de tareas (etapa 4).
+//
+// Cada función hace tres cosas y nada más:
+//   1. lee la petición (req.params, req.datosValidados),
+//   2. le pide al modelo lo que necesita (con await),
+//   3. responde con responderExito / responderError.
+// No toca el arreglo de datos (eso es del modelo) ni valida formatos
+// (eso ya lo hizo el middleware validar() antes de llegar aquí).
+//
+// Comparación con PHP: es el `TareaController` con métodos `index`, `show`,
+// `store`, `update` y `destroy`. En Express 5, si una función `async` lanza
+// un error, llega solo a manejarErrores (en PHP haría falta un try/catch).
+//
+// Pendiente: etapa 7 → el usuario sale de la sesión (req.usuario.id).
+
+import * as Tarea from "../models/tarea.model.js";
+import { responderExito, responderError } from "../helpers/respuestas.js";
+import { fechaHoraColombia, hoyColombia } from "../helpers/fechas.js";
+import { revisarRangoFechas } from "../validators/tarea.validator.js";
+
+// Hasta la etapa 7 no hay login: todas las tareas son de este usuario.
+// Ya se filtra por usuario para que la regla de propiedad (RN-01) exista desde hoy.
+const USUARIO_DEMO_ID = 1;
+
+const NO_ENCONTRADA = "No encontramos esa tarea.";
+
+/** RN-05: vencida = pendiente y ya pasó la fecha fin estimada (en hora de Colombia). */
+function estaVencida(tarea, hoy = hoyColombia()) {
+    return !tarea.completada && tarea.fecha_fin_estimada !== null && tarea.fecha_fin_estimada < hoy;
+}
+
+/**
+ * La "vista" de la API: decide qué campos ve el cliente y en qué formato.
+ * Nunca se exponen el id interno, usuario_id ni estado.
+ */
+function aRespuesta(tarea) {
+    return {
+        id: tarea.uuid,
+        titulo: tarea.titulo,
+        descripcion: tarea.descripcion,
+        prioridad: tarea.prioridad,
+        fecha_inicio: tarea.fecha_inicio,
+        fecha_fin_estimada: tarea.fecha_fin_estimada,
+        completada: tarea.completada,
+        completada_en: tarea.completada_en ? fechaHoraColombia(tarea.completada_en) : null,
+        vencida: estaVencida(tarea),
+        creado_en: fechaHoraColombia(tarea.creado_en),
+        actualizado_en: tarea.actualizado_en ? fechaHoraColombia(tarea.actualizado_en) : null,
+    };
+}
+
+// GET /api/v1/tareas?completada=true|false&pagina=1&por_pagina=20 — Listar (RF-11, RF-12, RF-18, RF-19)
+export async function listar(req, res) {
+    const { completada, pagina, porPagina } = req.datosValidados;
+    const { tareas, total } = await Tarea.listar(USUARIO_DEMO_ID, { completada, pagina, porPagina });
+
+    return responderExito(res, {
+        datos: tareas.map(aRespuesta),
+        meta: { pagina, por_pagina: porPagina, total, total_paginas: Math.ceil(total / porPagina) },
+    });
+}
+
+// GET /api/v1/tareas/:uuid — Ver detalle (RF-13, RF-17)
+export async function verDetalle(req, res) {
+    const tarea = await Tarea.buscar(req.params.uuid, USUARIO_DEMO_ID);
+    if (!tarea) return responderError(res, 404, NO_ENCONTRADA);
+    return responderExito(res, { datos: aRespuesta(tarea) });
+}
+
+// POST /api/v1/tareas — Crear (RF-10, RF-20 a RF-24)
+export async function crear(req, res) {
+    // Solo campos validados: el cliente nunca envía id, usuario_id, estado ni completada.
+    const tarea = await Tarea.crear(USUARIO_DEMO_ID, req.datosValidados);
+    return responderExito(res, { status: 201, mensaje: "Tarea creada.", datos: aRespuesta(tarea) });
+}
+
+// PATCH /api/v1/tareas/:uuid — Editar, completar o reabrir (RF-14, RF-15, RF-17)
+export async function editar(req, res) {
+    const { uuid } = req.params;
+    const cambios = req.datosValidados;
+
+    const actual = await Tarea.buscar(uuid, USUARIO_DEMO_ID);
+    if (!actual) return responderError(res, 404, NO_ENCONTRADA);
+
+    // El rango se revisa con los valores que quedarían después del cambio:
+    // por eso va aquí y no en el validador, que no conoce la tarea guardada.
+    const inicio = cambios.fecha_inicio ?? actual.fecha_inicio;
+    const fin = "fecha_fin_estimada" in cambios ? cambios.fecha_fin_estimada : actual.fecha_fin_estimada;
+    const errorRango = revisarRangoFechas(inicio, fin);
+    if (errorRango) {
+        const campo = "fecha_fin_estimada" in cambios ? "fecha_fin_estimada" : "fecha_inicio";
+        const texto = campo === "fecha_inicio"
+            ? `No puede ser posterior a la fecha fin estimada (${fin}).`
+            : errorRango;
+        return responderError(res, 400, "Revisa los datos marcados.", { [campo]: texto });
+    }
+
+    const tarea = await Tarea.actualizar(uuid, USUARIO_DEMO_ID, cambios);
+    if (!tarea) return responderError(res, 404, NO_ENCONTRADA);
+
+    const campos = Object.keys(cambios);
+    let mensaje = "Tarea actualizada.";
+    if (campos.length === 1 && campos[0] === "completada") {
+        mensaje = tarea.completada ? "Tarea completada." : "Tarea marcada como pendiente.";
+    }
+    return responderExito(res, { mensaje, datos: aRespuesta(tarea) });
+}
+
+// DELETE /api/v1/tareas/:uuid — Eliminar (RF-16): eliminación LÓGICA (ADR-010).
+export async function eliminar(req, res) {
+    const eliminada = await Tarea.inactivar(req.params.uuid, USUARIO_DEMO_ID);
+    if (!eliminada) return responderError(res, 404, NO_ENCONTRADA);
+    return responderExito(res, { mensaje: "Tarea eliminada." });
+}

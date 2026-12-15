@@ -2,13 +2,14 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.0 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.1 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
 | Versión | Fecha | Cambios | Requisitos afectados |
 |---|---|---|---|
 | 1.0 | 2026-12-09 | Versión inicial: estado de las etapas 0 a 10 del plan con lo hecho, lo pendiente, los requisitos y las decisiones de cada una. Cierre de la etapa 3 | — |
+| 1.1 | 2026-12-15 | Cierre de la iteración 4 (MVC) | RNF-11 |
 
 ---
 
@@ -30,7 +31,7 @@
 | 1 | Servidor funcionando + Git | ✅ | 2026-12-09 | — | 2026-12-09 | 0.1.0 |
 | 2 | API CRUD en memoria | ✅ | 2026-12-09 | — | 2026-12-09 | 0.2.0 |
 | 3 | Validaciones y errores | ✅ | 2026-12-09 | — | 2026-12-09 | 0.3.0 |
-| 4 | Arquitectura MVC | ⏳ | — | Por definir (PA-06) | — | 0.4.0 |
+| 4 | Arquitectura MVC | ✅ | 2026-12-15 | — | 2026-12-15 | 0.4.0 |
 | 5A | Diseño UI | 🔶 (adelantada) | 2026-12-05 | Por definir (PA-06) | — | — |
 | 5B | Frontend | ⏳ | — | Por definir (PA-06) | — | 0.5.0 |
 | 6 | Base de datos | ⏳ | — | Por definir (PA-06) | — | 0.6.0 |
@@ -39,7 +40,7 @@
 | 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
 
-**Avance:** 4 de 11 iteraciones cerradas; 5A en curso.
+**Avance:** 5 de 11 iteraciones cerradas; 5A en curso.
 
 Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
 
@@ -111,20 +112,20 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## ⏳ Iteración 4 — Arquitectura MVC
+## ✅ Iteración 4 — Arquitectura MVC
 
 **Objetivo:** reorganizar sin cambiar el comportamiento. La lección: cambiar la estructura sin romper nada.
 
 **Requisitos:** RNF-11.
 
-**Pendiente**
-- [ ] `src/models/tarea.model.js`: el arreglo en memoria y las funciones `listar`, `buscar`, `crear`, `actualizar` e `inactivar` (las únicas que tocan los datos).
-- [ ] `src/controllers/tareas.controller.js`: leer la petición, llamar al modelo y responder.
-- [ ] `src/routes/tareas.routes.js`: solo método + URL + middlewares + controlador.
-- [ ] `src/config/env.js`: leer y validar `PORT` y `NODE_ENV` (las variables de BD se agregan en la iteración 6).
-- [ ] Actualizar SDD §3, README y CLAUDE.md.
+**Hecho**
+- [x] `src/models/tarea.model.js`: el arreglo en memoria y las funciones `listar`, `buscar`, `crear`, `actualizar` e `inactivar` (las únicas que tocan los datos). `async` desde ya y devuelven copias, como haría MySQL.
+- [x] `src/controllers/tareas.controller.js`: leer la petición, llamar al modelo y responder.
+- [x] `src/routes/tareas.routes.js`: solo método + URL + middlewares + controlador.
+- [x] `src/config/env.js`: leer y validar `PORT` y `NODE_ENV` (las variables de BD se agregan en la iteración 6).
+- [x] Actualizar SDD §3 (1.6), README y CLAUDE.md.
 
-**Criterio de salida:** las mismas 59 comprobaciones siguen en verde.
+**Criterio de salida:** ✅ la API responde igual. Como las 59 comprobaciones con curl de la iteración 3 no quedaron guardadas en el repositorio, se usó una **comparación antes/después** de 48 peticiones con los mismos casos (estado, cabeceras y cuerpo idénticos). Pasarlas a `npm test` sigue siendo tarea de la iteración 8. **Verificada por Eduar el 2026-12-15:** servidor arrancando con `npm run dev`, `/salud` en 0.4.0, CRUD correcto y `PORT=abc` detenido con el mensaje claro.
 
 ---
 

@@ -58,9 +58,15 @@ docs/                 Documentación (ámbito, SRS, SDD, guía de diseño, API, 
 src/
   app.js              Configura Express (sin abrir puerto)
   server.js           Arranca el servidor — punto de entrada
+  config/
+    env.js            Lee y valida PORT y NODE_ENV
   routes/
     index.js          Monta la API en /api/v1 (+ /salud, 404 en JSON)
-    tareas.routes.js  CRUD de tareas (en memoria hasta la etapa 6)
+    tareas.routes.js  Método + URL + middlewares + controlador
+  controllers/
+    tareas.controller.js  Lee la petición, llama al modelo, responde
+  models/
+    tarea.model.js    Único que toca los datos (en memoria hasta la etapa 6)
   validators/
     tarea.validator.js  Reglas de entrada (límites, prioridad, fechas)
   middlewares/

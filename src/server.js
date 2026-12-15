@@ -2,11 +2,12 @@
 // En PHP, Apache ya está escuchando; en Node la propia app es el servidor
 // y se queda corriendo hasta que se detiene el proceso.
 
+import { env } from "./config/env.js";
 import app from "./app.js";
 
-// El puerto sale de una variable de entorno (Hostinger asigna el suyo);
-// si no existe, se usa 3000 en local.
-const PORT = Number(process.env.PORT) || 3000;
+// El puerto sale de la variable de entorno PORT (Hostinger asigna el suyo);
+// si no existe, se usa 3000 en local. config/env.js ya lo validó.
+const { PORT } = env;
 
 // En Express 5, app.listen llama a esta función TAMBIÉN cuando falla
 // (por ejemplo, puerto ocupado) y le pasa el error como primer argumento.

@@ -5,6 +5,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Etapa 4 — Arquitectura MVC (versión 0.4.0, 2026-12-15)
+
+#### Cambiado
+- `src/routes/tareas.routes.js` se dividió en tres capas, **sin cambiar el comportamiento de la API**:
+  - `src/models/tarea.model.js`: el arreglo en memoria y las funciones `listar`, `buscar`, `crear`, `actualizar` e `inactivar` (las únicas que tocan los datos). Son `async` y devuelven copias, para que en la etapa 6 solo se reescriba el modelo.
+  - `src/controllers/tareas.controller.js`: lee la petición, llama al modelo con `await` y responde; decide qué campos ve el cliente (`aRespuesta`, `vencida`).
+  - `src/routes/tareas.routes.js`: solo método + URL + middlewares + controlador.
+- `server.js` y `registrarError.js` leen la configuración de `config/env.js` en vez de `process.env`.
+- `package.json`: versión 0.4.0. **SDD 1.6** (§2.2, §3), README y CLAUDE.md.
+
+#### Agregado
+- `src/config/env.js`: lee y valida `PORT` (entero de 1 a 65535; vacío → 3000) y `NODE_ENV` (`development`, `production` o `test`). Si algo está mal, el servidor no arranca y dice qué corregir, sin stack.
+
+#### Verificado
+- Regresión por comparación: 48 peticiones (CRUD, paginación, filtros, validación, 400/404/405/413/415, eliminación lógica, propiedad) respondieron **idéntico** antes y después del cambio (estado, cabeceras `Allow` y `X-Powered-By`, y cuerpo).
+- `PORT=abc` y `NODE_ENV=prod` detienen el arranque con mensaje claro (código de salida 1); el servidor real arranca y `/salud` responde.
+- Etapa 4 verificada por Eduar en Git Bash: `npm run dev`, `/salud`, CRUD y `PORT=abc`.
+
 ### Repaso de la etapa 2 (2026-12-10)
 
 #### Corregido

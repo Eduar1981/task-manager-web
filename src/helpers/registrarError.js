@@ -6,6 +6,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fechaHoraColombia, hoyColombia } from "./fechas.js";
+import { env } from "../config/env.js";
 
 const CARPETA_LOGS = path.join(import.meta.dirname, "..", "..", "storage", "logs");
 
@@ -18,7 +19,7 @@ export async function registrarError(error, req) {
         stack: error?.stack,
     };
 
-    if (process.env.NODE_ENV !== "production") {
+    if (!env.esProduccion) {
         console.error("[error]", entrada.metodo, entrada.ruta, "→", entrada.mensaje);
     }
 
