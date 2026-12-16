@@ -49,10 +49,10 @@ function aRespuesta(tarea) {
     };
 }
 
-// GET /api/v1/tareas?completada=true|false&pagina=1&por_pagina=20 — Listar (RF-11, RF-12, RF-18, RF-19)
+// GET /api/v1/tareas?completada=&buscar=&orden=&dir=&pagina=&por_pagina= — Listar (RF-11, RF-12, RF-18, RF-19, RF-25, RF-26)
 export async function listar(req, res) {
-    const { completada, pagina, porPagina } = req.datosValidados;
-    const { tareas, total } = await Tarea.listar(USUARIO_DEMO_ID, { completada, pagina, porPagina });
+    const { completada, buscar, orden, dir, pagina, porPagina } = req.datosValidados;
+    const { tareas, total } = await Tarea.listar(USUARIO_DEMO_ID, { completada, buscar, orden, dir, pagina, porPagina });
 
     return responderExito(res, {
         datos: tareas.map(aRespuesta),

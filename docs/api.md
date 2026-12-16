@@ -11,7 +11,7 @@
 | 1.0 | 2026-12-09 | Versión inicial, tomada de `03-sdd.md` §5 y `02-srs.md` §3. Ningún endpoint implementado | RF-01 a RF-24 |
 | 1.1 | 2026-12-09 | Formato del estándar de APIs Shonna (ADR-011): `/api/v1`, `{ ok, mensaje, datos, meta, errores }`, `uuid`, `PATCH` para editar y completar, paginación, `DELETE` lógico con 200 (ADR-010). Endpoints de tareas y salud implementados en memoria (etapa 2) | RF-10 a RF-19 |
 | 1.2 | 2026-12-09 | **Etapa 3:** validación completa (límites, prioridad, fechas reales), 404/405/415 en JSON, errores sin detalles técnicos. **Fechas** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en` y `vencida`. **CSRF** (ADR-014): cabecera `X-CSRF-Token` desde la etapa 7. Contraseña de 8 a 72 caracteres (PA-12) | RF-03, RF-10, RF-14, RF-15, RF-18, RF-20 a RF-24, RNF-07, RNF-20 |
-| 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5). **Diseñados, aún sin implementar** (iteración 5B) | RF-25, RF-26 |
+| 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5), implementados en memoria al iniciar la iteración 5B. Textos dañados (`�`) → 400 | RF-25, RF-26, RF-24 |
 
 ---
 
@@ -21,7 +21,7 @@
 |---|---|
 | `GET /api/v1/salud` | ✅ Etapa 2 |
 | `GET/POST /api/v1/tareas`, `GET/PATCH/DELETE /api/v1/tareas/{uuid}` | ✅ Etapas 2 y 3: validación completa y errores en JSON. Datos **en memoria** (se pierden al reiniciar) y con un usuario fijo de desarrollo hasta la etapa 7 |
-| `buscar`, `orden` y `dir` en `GET /api/v1/tareas` | ⏳ Iteración 5B (hoy responden 400 porque son parámetros desconocidos) |
+| `buscar`, `orden` y `dir` en `GET /api/v1/tareas` | ✅ Iteración 5B, en memoria (en SQL en la etapa 6) |
 | `/api/v1/auth/*` y el token CSRF | ⏳ Etapa 7 |
 
 Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o curl.
@@ -34,6 +34,7 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 - Propiedad y estado: una tarea de otro usuario, eliminada (inactiva) o inexistente responde **404** con el mismo mensaje (RN-01, RN-04).
 - Fechas solas como `AAAA-MM-DD`; fechas con hora en ISO 8601 con la zona de Colombia (`2026-12-09T21:03:20-05:00`).
 - Tamaño máximo del cuerpo: 1 MB.
+- Textos en **UTF-8**. Si el título, la descripción o `buscar` traen caracteres que no se pudieron leer (`�`, U+FFFD, lo que deja un texto enviado en otra codificación) → **400** con "El texto tiene caracteres que no se pudieron leer. Envíalo con codificación UTF-8.". Al probar con curl en Git Bash (Windows), escribe las tildes como `\u00f3` dentro del JSON: curl de Windows daña la "ó" escrita directamente en el argumento.
 
 **Formato de respuesta** (siempre con `responderExito` / `responderError`):
 

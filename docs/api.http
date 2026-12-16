@@ -21,6 +21,21 @@ GET {{base}}/tareas?completada=true
 ### Filtro inválido → 400 con errores por parámetro
 GET {{base}}/tareas?completada=quizas&estado=x
 
+### Buscar sin mayúsculas ni tildes (RF-25): "toner" encuentra "Comprar tóner"
+GET {{base}}/tareas?buscar=toner
+
+### Ordenar por prioridad, alta primero (RF-26)
+GET {{base}}/tareas?orden=prioridad&dir=desc
+
+### Buscar + filtro + orden + paginación, todo junto
+GET {{base}}/tareas?buscar=a&completada=false&orden=titulo&pagina=1&por_pagina=10
+
+### Orden fuera de la lista blanca → 400
+GET {{base}}/tareas?orden=estado
+
+### dir sin orden → 400
+GET {{base}}/tareas?dir=desc
+
 ### ───────────── Crear ─────────────
 ### Solo título → 201 (fecha_inicio = hoy)
 # @name crear

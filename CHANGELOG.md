@@ -5,6 +5,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Etapa 5B — Frontend (en curso desde 2026-12-15)
+
+#### Agregado
+- **Buscar y ordenar la lista** (RF-25, RF-26) en `GET /api/v1/tareas`, en memoria:
+  - `buscar`: texto en el título o la descripción, sin distinguir mayúsculas ni tildes (`normalize("NFD")`); vacío = sin búsqueda; más de 100 caracteres o repetido → 400.
+  - `orden` (`titulo`, `prioridad`, `fecha_fin_estimada`) y `dir` (`asc`, `desc`): solo valores de una **lista blanca** del validador; prioridad por importancia; sin fecha fin siempre al final; empates con el orden de RF-18. `dir` sin `orden` → 400.
+- `docs/api.http`: ejemplos de búsqueda y orden.
+
+#### Seguridad
+- **Textos dañados rechazados:** si el título, la descripción o `buscar` llegan con `�` (bytes que no eran UTF-8 y `express.json` reemplazó en silencio), la API responde 400 en vez de guardar el texto roto. Se descubrió cuando Eduar probó con curl en Git Bash: Windows convertía la "ó" del argumento y se guardaba "t�ner".
+
+#### Verificado
+- Foto antes/después: 48 de 48 respuestas antiguas idénticas (nada se rompió).
+- 20 comprobaciones de los criterios de aceptación de RF-25 y RF-26, todas correctas.
+- 7 comprobaciones de textos dañados (POST, PATCH y `buscar`), todas correctas.
+- Eduar verificó en Git Bash: `buscar=TONER` encuentra "Comprar tóner" y `orden=estado` responde 400.
+
 ### Etapa 5A — Diseño UI (cerrada el 2026-12-15)
 
 #### Decisiones (de Eduar)

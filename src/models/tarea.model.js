@@ -46,15 +46,60 @@ function compararTareas(a, b) {
 }
 
 /**
- * Lista paginada de las tareas activas del usuario (RF-11, RF-12, RF-18, RF-19).
- * En SQL: SELECT … WHERE usuario_id = ? AND estado = 'activo' [AND completada = ?] ORDER BY … LIMIT ? OFFSET ?
+ * Texto para comparar sin mayúsculas ni tildes: "Tóner" → "toner".
+ * normalize("NFD") separa la letra de su tilde ("ó" → "o" + "´") y el replace
+ * borra las tildes sueltas. En MySQL lo hará la intercalación utf8mb4_unicode_ci.
+ */
+const sinTildes = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** RF-25: el texto aparece en el título o en la descripción. */
+function coincide(tarea, buscar) {
+    const texto = sinTildes(buscar);
+    return sinTildes(tarea.titulo).includes(texto) || sinTildes(tarea.descripcion ?? "").includes(texto);
+}
+
+// Prioridad por importancia, no alfabética ("alta" < "baja" < "media" sería absurdo).
+// En SQL: FIELD(prioridad, 'baja', 'media', 'alta').
+const PESO_PRIORIDAD = { baja: 1, media: 2, alta: 3 };
+
+/**
+ * RF-26: un comparador por columna de la lista blanca del validador.
+ * Cada uno devuelve negativo, 0 o positivo en orden ASCENDENTE.
+ */
+const COMPARADORES = {
+    titulo: (a, b) => a.titulo.localeCompare(b.titulo, "es", { sensitivity: "base" }),
+    prioridad: (a, b) => PESO_PRIORIDAD[a.prioridad] - PESO_PRIORIDAD[b.prioridad],
+    fecha_fin_estimada: (a, b) => (a.fecha_fin_estimada < b.fecha_fin_estimada ? -1 : a.fecha_fin_estimada > b.fecha_fin_estimada ? 1 : 0),
+};
+
+/**
+ * Comparador final: la columna elegida (si hay) y, en los empates, RF-18.
+ * Las tareas sin fecha fin van al final en las DOS direcciones, por eso se
+ * revisan antes de invertir con `desc`.
+ */
+function crearComparador(orden, dir) {
+    if (!orden) return compararTareas;
+    const signo = dir === "desc" ? -1 : 1;
+    return (a, b) => {
+        if (orden === "fecha_fin_estimada" && (a.fecha_fin_estimada === null) !== (b.fecha_fin_estimada === null)) {
+            return a.fecha_fin_estimada === null ? 1 : -1;
+        }
+        return signo * COMPARADORES[orden](a, b) || compararTareas(a, b);
+    };
+}
+
+/**
+ * Lista paginada de las tareas activas del usuario (RF-11, RF-12, RF-18, RF-19, RF-25, RF-26).
+ * En SQL: SELECT … WHERE usuario_id = ? AND estado = 'activo' [AND completada = ?]
+ *         [AND (titulo LIKE ? OR descripcion LIKE ?)] ORDER BY … LIMIT ? OFFSET ?
  * @returns {Promise<{tareas: Tarea[], total: number}>}
  */
-export async function listar(usuarioId, { completada, pagina, porPagina }) {
+export async function listar(usuarioId, { completada, buscar, orden, dir, pagina, porPagina }) {
     const delUsuario = tareas
         .filter((t) => t.usuario_id === usuarioId && t.estado === "activo")
         .filter((t) => completada === undefined || t.completada === completada)
-        .sort(compararTareas);
+        .filter((t) => buscar === undefined || coincide(t, buscar))
+        .sort(crearComparador(orden, dir));
 
     const inicio = (pagina - 1) * porPagina;
     return {

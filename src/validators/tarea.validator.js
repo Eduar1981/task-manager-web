@@ -15,6 +15,11 @@ export const LIMITES = {
     prioridades: ["baja", "media", "alta"],
     porPaginaDefecto: 20,
     porPaginaMaximo: 100,
+    buscar: { max: 100 },
+    // Lista blanca de columnas para ordenar (RF-26). En SQL no se puede usar `?`
+    // en ORDER BY, así que SOLO estos valores pueden llegar al modelo.
+    ordenes: ["titulo", "prioridad", "fecha_fin_estimada"],
+    direcciones: ["asc", "desc"],
 };
 
 const esObjeto = (valor) => valor !== null && typeof valor === "object" && !Array.isArray(valor);
@@ -22,8 +27,15 @@ const hayErrores = (errores) => (Object.keys(errores).length > 0 ? errores : nul
 
 // ---------- Reglas por campo (devuelven el mensaje de error o undefined) ----------
 
+// Cuando llegan bytes que no son UTF-8 válido (ej. una "ó" enviada en Windows-1252),
+// express.json los cambia en silencio por "�" (U+FFFD). Se rechaza en vez de guardar
+// un texto dañado: validar y rechazar, no limpiar a escondidas.
+const TEXTO_DANADO = "El texto tiene caracteres que no se pudieron leer. Envíalo con codificación UTF-8.";
+const estaDanado = (texto) => texto.includes("�");
+
 function revisarTitulo(valor) {
     if (typeof valor !== "string" || valor.trim() === "") return "El título es obligatorio.";
+    if (estaDanado(valor)) return TEXTO_DANADO;
     if (valor.trim().length > LIMITES.titulo.max) {
         return `El título admite máximo ${LIMITES.titulo.max} caracteres (tiene ${valor.trim().length}).`;
     }
@@ -32,6 +44,7 @@ function revisarTitulo(valor) {
 function revisarDescripcion(valor) {
     if (valor === null) return;
     if (typeof valor !== "string") return "La descripción debe ser texto.";
+    if (estaDanado(valor)) return TEXTO_DANADO;
     if (valor.trim().length > LIMITES.descripcion.max) {
         return `La descripción admite máximo ${LIMITES.descripcion.max} caracteres (tiene ${valor.trim().length}).`;
     }
@@ -139,7 +152,7 @@ export function validarEditar(cuerpo) {
     return { datos, errores: null };
 }
 
-const PARAMETROS_LISTA = ["completada", "pagina", "por_pagina"];
+const PARAMETROS_LISTA = ["completada", "buscar", "orden", "dir", "pagina", "por_pagina"];
 
 function enteroPositivo(valor) {
     if (typeof valor !== "string" || !/^\d+$/.test(valor)) return null;
@@ -147,14 +160,43 @@ function enteroPositivo(valor) {
     return numero >= 1 ? numero : null;
 }
 
-/** GET /tareas — filtros y paginación (RF-12, RF-19). Un parámetro desconocido es un error. */
+/**
+ * GET /tareas — filtros, búsqueda, orden y paginación (RF-12, RF-19, RF-25, RF-26).
+ * Un parámetro desconocido es un error.
+ */
 export function validarFiltrosLista(query) {
     const errores = {};
     for (const nombre of Object.keys(query)) {
         if (!PARAMETROS_LISTA.includes(nombre)) errores[nombre] = "Este filtro no existe.";
     }
 
-    const datos = { completada: undefined, pagina: 1, porPagina: LIMITES.porPaginaDefecto };
+    const datos = {
+        completada: undefined,
+        buscar: undefined, // sin búsqueda
+        orden: undefined, // sin orden elegido = orden por defecto (RF-18)
+        dir: "asc",
+        pagina: 1,
+        porPagina: LIMITES.porPaginaDefecto,
+    };
+
+    // RF-25. `?buscar=a&buscar=b` llega como arreglo: se rechaza, solo se acepta un texto.
+    if (query.buscar !== undefined) {
+        if (typeof query.buscar !== "string") errores.buscar = "Envía un solo texto de búsqueda.";
+        else if (estaDanado(query.buscar)) errores.buscar = TEXTO_DANADO;
+        else if (query.buscar.trim().length > LIMITES.buscar.max) {
+            errores.buscar = `La búsqueda admite máximo ${LIMITES.buscar.max} caracteres.`;
+        } else if (query.buscar.trim() !== "") datos.buscar = query.buscar.trim(); // vacío = sin búsqueda
+    }
+    // RF-26: solo valores de la lista blanca.
+    if (query.orden !== undefined) {
+        if (LIMITES.ordenes.includes(query.orden)) datos.orden = query.orden;
+        else errores.orden = `Ordena por una de estas columnas: ${LIMITES.ordenes.join(", ")}.`;
+    }
+    if (query.dir !== undefined) {
+        if (query.orden === undefined) errores.dir = "Usa dir junto con orden (ej. ?orden=prioridad&dir=desc).";
+        else if (LIMITES.direcciones.includes(query.dir)) datos.dir = query.dir;
+        else errores.dir = "Usa asc (ascendente) o desc (descendente).";
+    }
 
     if (query.completada !== undefined) {
         if (query.completada === "true") datos.completada = true;

@@ -35,7 +35,7 @@
 | 3 | Validaciones y errores | ✅ | 2026-12-09 | — | 2026-12-09 | 0.3.0 |
 | 4 | Arquitectura MVC | ✅ | 2026-12-15 | — | 2026-12-15 | 0.4.0 |
 | 5A | Diseño UI | ✅ | 2026-12-05 | — | 2026-12-15 | — |
-| 5B | Frontend | ⏳ | — | Por definir (PA-06) | — | 0.5.0 |
+| 5B | Frontend | 🔶 | 2026-12-15 | Por definir (PA-06) | — | 0.5.0 |
 | 6 | Base de datos | ⏳ | — | Por definir (PA-06) | — | 0.6.0 |
 | 7 | Autenticación y seguridad | ⏳ | — | Por definir (PA-06) | — | 0.7.0 |
 | 8 | Pruebas automáticas | ⏳ | — | Por definir (PA-06) | — | 0.8.0 |
@@ -155,14 +155,14 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## ⏳ Iteración 5B — Frontend
+## 🔶 Iteración 5B — Frontend
 
 **Objetivo:** la interfaz real, igual a los mockups, consumiendo la API con Fetch.
 
 **Requisitos:** RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-09, RNF-10, RNF-15 a RNF-18.
 
 **Pendiente**
-- [ ] **API primero:** `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (validador con lista blanca, modelo en memoria) y su prueba en la foto antes/después (RF-25, RF-26).
+- [x] **API primero:** `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (validador con lista blanca, modelo en memoria) (RF-25, RF-26). Foto antes/después 48/48 y 20 comprobaciones nuevas correctas (2026-12-15).
 - [ ] Buscador, orden y estado en la URL en la lista (RF-36).
 - [ ] `public/`: `index.html`, `login.html`, `registro.html` y las páginas de error de P-08 (404, 401, 403, 500, 503, sin conexión).
 - [ ] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores ni medidas sueltas.
