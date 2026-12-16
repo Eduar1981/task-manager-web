@@ -5,6 +5,9 @@
 // El ORDEN de los app.use importa: Express ejecuta los middlewares de arriba abajo.
 
 import express from "express";
+import helmet from "helmet";
+import { fileURLToPath } from "node:url";
+import { env } from "./config/env.js";
 import apiRouter from "./routes/index.js";
 import { exigirJson } from "./middlewares/exigirJson.js";
 import { manejarErrores } from "./middlewares/manejarErrores.js";
@@ -15,10 +18,32 @@ const app = express();
 // No anunciar "X-Powered-By: Express" (da pistas a un atacante).
 app.disable("x-powered-by");
 
-// Ruta de prueba de la etapa 1 (se reemplaza por el frontend en la etapa 5B)
-app.get("/", (req, res) => {
-    res.send("¡Hola! Mi primer servidor con Node.js y Express");
-});
+// helmet agrega cabeceras de seguridad a TODAS las respuestas (etapa 5B, SDD §6).
+// La más importante es la CSP (Content-Security-Policy): le dice al navegador
+// de dónde puede cargar scripts, estilos, fuentes e imágenes. Con 'self' solo
+// acepta archivos de nuestro propio servidor: cero CDN (ADR-008) y, si alguien
+// lograra inyectar un <script> o un style="" en la página, el navegador no lo ejecuta.
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            directives: {
+                "default-src": ["'self'"],
+                "script-src": ["'self'"], // sin 'unsafe-eval': por eso usamos Alpine versión CSP (ADR-015)
+                "style-src": ["'self'"], // sin estilos en línea: todo va en css/
+                "font-src": ["'self'"],
+                "img-src": ["'self'", "data:"],
+                "connect-src": ["'self'"], // fetch solo hacia nuestra API
+                // En local no hay HTTPS: pedir "súbete a https" rompería la carga.
+                "upgrade-insecure-requests": env.esProduccion ? [] : null,
+            },
+        },
+    }),
+);
+
+// Frontend (etapa 5B): express.static entrega los archivos de public/ tal como están.
+// GET / → public/index.html, GET /css/estilos.css → public/css/estilos.css, etc.
+// En PHP esto lo hacía Apache solo; en Node hay que pedírselo a Express.
+app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
 
 // API REST:
 // 1. exigirJson   → rechaza cuerpos que no son JSON (415)

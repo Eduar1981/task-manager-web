@@ -163,13 +163,13 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 **Pendiente**
 - [x] **API primero:** `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (validador con lista blanca, modelo en memoria) (RF-25, RF-26). Foto antes/después 48/48 y 20 comprobaciones nuevas correctas (2026-12-15).
-- [ ] Buscador, orden y estado en la URL en la lista (RF-36).
+- [x] Lista P-03/P-04 con buscador, filtros, orden, paginación, estados y la URL como memoria (RF-31, RF-33, RF-36), 2026-12-15.
 - [ ] `public/`: `index.html`, `login.html`, `registro.html` y las páginas de error de P-08 (404, 401, 403, 500, 503, sin conexión).
-- [ ] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores ni medidas sueltas.
-- [ ] Recursos locales: Inter `.woff2`, iconos Lucide SVG, `logo.svg`, Alpine **versión CSP** en `vendor/` (ADR-008).
+- [x] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores sueltos.
+- [x] Recursos locales: Inter `.woff2`, iconos Lucide SVG (en línea), `logo.svg`, Alpine **versión CSP** en `vendor/` (ADR-008).
 - [ ] `js/api.js` (lee `ok`, `mensaje`, `datos` y `errores`; un 401 lleva a login) y los componentes `tareas.js`, `auth.js` y `toast.js` con `Alpine.data()` (ADR-009).
 - [ ] Formulario P-05 con los límites del validador (`maxlength` 150 y 1000; `min` de la fecha fin = fecha de inicio) y validación en tiempo real.
-- [ ] `express.static` y `helmet` con su CSP; **ADR de Alpine y CSP** (SDD §6.1).
+- [x] `express.static` y `helmet` con su CSP; **ADR-015** (Alpine CSP).
 - [ ] Checklist de accesibilidad de la guía §8 y Lighthouse ≥ 90.
 
 **Criterio de salida:** crear, editar, completar y eliminar tareas desde la interfaz, igual a los mockups.

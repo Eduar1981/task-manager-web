@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.7 | 2026-12-15 | Aprobada (mockups de móvil y escritorio aprobados; iteración 5A cerrada) | Eduar Corrales — Shonna Tech |
+| 1.8 | 2026-12-15 | Aprobada (mockups de móvil y escritorio aprobados; iteración 5A cerrada) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -17,6 +17,8 @@
 | 1.5 | 2026-12-09 | Mockups móviles P-01 a P-08 aprobados (§7.1), hechos en el lienzo de diseño de Claude | RNF-15, RNF-16 |
 | 1.6 | 2026-12-09 | **Fechas de la tarea (ADR-013):** la "fecha límite" pasa a ser **fecha fin estimada**; se agregan la **fecha de inicio** (obligatoria, el formulario la trae con la fecha de hoy) y la **fecha de cierre** (se muestra en las tareas completadas). El formulario pasa de 4 a 5 campos. Los mockups P-03, P-05 y P-06 deben ajustarse (§7.1). PA-09 resuelta: la página 403 sí se usa (token CSRF, ADR-014) | RF-10, RF-14, RF-15, RF-23, RN-05, RN-06 |
 | 1.7 | 2026-12-15 | Decisiones de Eduar: **PA-03** → tarjetas en móvil y tableta, **tabla desde 1024 px** (cumple el estándar, sin excepción); **PA-10** → "Media" es etiqueta con fondo y "Vencida" es texto con icono de reloj sin fondo; **G-01** → "Tareas". Componente Tabla (§5). Mockups de escritorio de P-01 a P-03 y ajuste de fechas en P-03, P-05 y P-06 (§7.1). Textos del estándar: "Crear tarea", "Sí, eliminar", "Ya no podrás verla ni usarla". Mockups de escritorio y ajustes **aprobados**; **G-03** → Inter local aprobada; **PA-14** → buscador y orden por columna según el estándar (SRS 1.5): componentes Buscador y Ordenar (§5), estado "Sin resultados de la búsqueda" y P-03 con buscador y orden | RF-11, RF-25, RF-26, RF-31 a RF-33, RF-36, RNF-15 |
+
+| 1.8 | 2026-12-15 | **Construcción (5B):** tokens nuevos `--tactil`, `--ancho-buscador` y `--borde-control` (§6). Orden por encabezado: el tercer clic vuelve al orden por defecto (§5). Regla de tokens precisada: colores siempre con tokens; medidas de un solo componente, bordes de 1–2 px y `@media` escritos directamente (§6) | RF-36 |
 
 ---
 
@@ -233,7 +235,7 @@ Sin scroll horizontal en ningún ancho (probado desde 320 px).
 | **Select de prioridad** | — | Opciones con texto "Alta / Media / Baja"; por defecto "Media" |
 | **Casilla de completar** | Vacía / marcada | Área clicable de 44×44 px |
 | **Tarjeta de tarea** | Pendiente / Completada / Vencida | Título, descripción (máx. 2 líneas), etiqueta de prioridad, fechas ("9 dic → 12 dic": inicio → fin estimada; si no hay fin: "Desde 9 dic") y menú ⋮ (Más detalles, Editar, Eliminar). Toda la tarjeta abre "Más detalles", que también muestra la fecha de cierre real |
-| **Tabla de tareas** (≥ 1024 px) | Pendiente / Completada / Vencida / Fila con menú abierto | 5 columnas: casilla de completar · Tarea (título + descripción en una línea con «…») · Prioridad · Fechas · Opciones ⋮. Toda la fila abre "Más detalles" (`cursor: pointer`; el clic en la casilla y en ⋮ no abre la fila). Debajo: "Mostrando 1–20 de 45", selector "Por página" 10 / 20 / 50 y "Anterior" / "Siguiente" (paginación del servidor, RF-19). Cargando: filas skeleton con la forma de la tabla. **Orden (RF-26):** los encabezados Tarea, Prioridad y Fechas son botones; el clic ordena por esa columna y el segundo clic invierte la dirección. La columna activa muestra una flecha ↑ o ↓ y `aria-sort`; las demás, un icono ↕ tenue. Sin columna activa se usa el orden de RF-18 (lo urgente primero) |
+| **Tabla de tareas** (≥ 1024 px) | Pendiente / Completada / Vencida / Fila con menú abierto | 5 columnas: casilla de completar · Tarea (título + descripción en una línea con «…») · Prioridad · Fechas · Opciones ⋮. Toda la fila abre "Más detalles" (`cursor: pointer`; el clic en la casilla y en ⋮ no abre la fila). Debajo: "Mostrando 1–20 de 45", selector "Por página" 10 / 20 / 50 y "Anterior" / "Siguiente" (paginación del servidor, RF-19). Cargando: filas skeleton con la forma de la tabla. **Orden (RF-26):** los encabezados Tarea, Prioridad y Fechas son botones; el clic ordena por esa columna y el segundo clic invierte la dirección y el tercero vuelve al orden por defecto. La columna activa muestra una flecha ↑ o ↓ y `aria-sort`; las demás, un icono ↕ tenue. Sin columna activa se usa el orden de RF-18 (lo urgente primero) |
 | **Buscador** | Vacío / con texto / buscando | Encima de la lista, con lupa y la etiqueta "Buscar tareas". Placeholder: "Buscar por título o descripción". Busca unos 300 ms después de dejar de escribir y vuelve a la página 1; botón ✕ ("Limpiar búsqueda", 44 px) cuando hay texto. Máximo 100 caracteres (RF-25) |
 | **Ordenar por** (móvil y tableta) | — | Select junto a los filtros, porque las tarjetas no tienen encabezados: "Más urgentes" (por defecto, RF-18), "Título (A–Z)", "Prioridad (alta primero)", "Fecha fin (más cercana)" |
 | **Etiqueta (pill)** | Prioridad, estado | Icono + texto, nunca solo color |
@@ -306,10 +308,17 @@ Archivo `public/css/tokens.css`, cargado antes de `estilos.css`:
 
   /* Layout */
   --ancho-max: 960px;
+
+  /* Agregados en la 5B (versión 1.8) */
+  --tactil: 44px;            /* área mínima de toque */
+  --ancho-buscador: 420px;   /* buscador en tableta y escritorio */
+  --borde-control: 1px solid var(--color-texto-tenue); /* campos y filtros (contraste ≥ 3:1) */
 }
 ```
 
-Regla: en `estilos.css` **no se escriben colores ni medidas sueltas**; siempre se usan los tokens (`color: var(--color-texto)`). Así, cambiar la identidad visual es editar un solo archivo.
+Regla: en `estilos.css` **no se escriben colores sueltos** y los espacios, radios, tamaños de letra, sombras y área táctil salen siempre de los tokens (`color: var(--color-texto)`). Así, cambiar la identidad visual es editar un solo archivo.
+
+**Excepción aprobada por Eduar (15 dic 2026):** las medidas que solo usa **un** componente (ancho de una columna, tamaño de la casilla o del círculo de un aviso), los grosores de borde de 1–2 px y los puntos de quiebre de `@media` (CSS no admite variables ahí; son los de §4.5) se escriben directamente. Un token sirve cuando un valor se repite; si se usa en un solo lugar, no ahorra nada.
 
 ---
 

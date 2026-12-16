@@ -12,8 +12,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
   - `buscar`: texto en el título o la descripción, sin distinguir mayúsculas ni tildes (`normalize("NFD")`); vacío = sin búsqueda; más de 100 caracteres o repetido → 400.
   - `orden` (`titulo`, `prioridad`, `fecha_fin_estimada`) y `dir` (`asc`, `desc`): solo valores de una **lista blanca** del validador; prioridad por importancia; sin fecha fin siempre al final; empates con el orden de RF-18. `dir` sin `orden` → 400.
 - `docs/api.http`: ejemplos de búsqueda y orden.
+- **Interfaz, primer paso: ver la lista** (`public/`, servido con `express.static`):
+  - `index.html` con P-03 y P-04: tarjetas en móvil y tableta, tabla desde 1024 px; buscador (300 ms, ✕), filtros, orden por encabezado (↑ ↓ y `aria-sort`) o "Ordenar por" en móvil, paginación 10/20/50; estados cargando (skeleton), vacío, sin resultados del filtro, sin resultados de la búsqueda y error con "Reintentar". Búsqueda, filtro, orden y página quedan en la URL (RF-36).
+  - `css/tokens.css` (guía §6) y `css/estilos.css` mobile-first; Inter local (`fonts/`, licencia OFL); logo y favicon.
+  - `js/api.js` (único archivo con `fetch`), `js/componentes/tareas.js` y `js/main.js`; Alpine CSP 3.17.6 local en `vendor/`.
+- **ADR-015:** Alpine versión CSP con una CSP estricta.
 
 #### Seguridad
+- **`helmet`** en todas las respuestas, con CSP estricta: scripts, estilos, fuentes y `fetch` solo desde nuestro servidor; sin `'unsafe-eval'` ni estilos en línea (ADR-015).
 - **Textos dañados rechazados:** si el título, la descripción o `buscar` llegan con `�` (bytes que no eran UTF-8 y `express.json` reemplazó en silencio), la API responde 400 en vez de guardar el texto roto. Se descubrió cuando Eduar probó con curl en Git Bash: Windows convertía la "ó" del argumento y se guardaba "t�ner".
 
 #### Verificado
@@ -21,6 +27,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - 20 comprobaciones de los criterios de aceptación de RF-25 y RF-26, todas correctas.
 - 7 comprobaciones de textos dañados (POST, PATCH y `buscar`), todas correctas.
 - Eduar verificó en Git Bash: `buscar=TONER` encuentra "Comprar tóner" y `orden=estado` responde 400.
+- Interfaz probada en Edge (sin ventana) a 360, 390, 1100 y 1280 px: sin scroll horizontal, sin errores ni bloqueos de la CSP en la consola; búsqueda desde la URL, sin resultados, filtro Completadas, orden por prioridad y página 2 de 3. Foto de la API: 47/48 iguales (solo cambia `/`, que ahora es la página).
+
+#### Cambiado
+- `GET /` ya no responde "¡Hola!": entrega `public/index.html`.
+- Guía de diseño 1.8 (tokens nuevos; regla de tokens precisada por Eduar: colores siempre con tokens, medidas de un solo componente escritas directamente) y SDD 1.8.
 
 ### Etapa 5A — Diseño UI (cerrada el 2026-12-15)
 

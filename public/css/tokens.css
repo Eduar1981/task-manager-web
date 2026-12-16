@@ -1,0 +1,58 @@
+/* tokens.css — Design tokens de la guía de diseño (04-guia-diseno.md §6).
+   Regla: estilos.css NO escribe colores ni medidas sueltas; siempre usa estas
+   variables. Cambiar la identidad visual = editar solo este archivo. */
+:root {
+  /* Marca — opción A, terracota (G-02 aprobada) */
+  --color-primario: #B23A1E;
+  --color-primario-hover: #8F2E17;
+  --color-primario-suave: #FDF1EC;
+
+  /* Neutros cálidos */
+  --color-texto: #292524;
+  --color-texto-secundario: #57534E;
+  --color-texto-tenue: #78716C;
+  --color-borde: #E7E1D9;
+  --color-fondo: #FAF8F5;
+  --color-superficie: #FFFFFF;
+  --color-neutro-suave: #F5F5F4;
+
+  /* Estados */
+  --color-exito: #047857;       --color-exito-suave: #ECFDF5;
+  --color-advertencia: #B45309; --color-advertencia-suave: #FFFBEB;
+  --color-error: #BE123C;       --color-error-suave: #FFF1F2;
+  --color-info: #1D4ED8;        --color-info-suave: #EFF6FF;
+
+  /* Tipografía */
+  --fuente: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --texto-xs: 0.75rem;   /* 12px */
+  --texto-sm: 0.875rem;  /* 14px */
+  --texto-base: 1rem;    /* 16px */
+  --texto-lg: 1.25rem;   /* 20px */
+  --texto-xl: 1.5rem;    /* 24px */
+  --texto-2xl: 2rem;     /* 32px */
+
+  /* Espaciado */
+  --espacio-1: 0.25rem;
+  --espacio-2: 0.5rem;
+  --espacio-3: 0.75rem;
+  --espacio-4: 1rem;
+  --espacio-6: 1.5rem;
+  --espacio-8: 2rem;
+  --espacio-12: 3rem;
+
+  /* Forma */
+  --radio-sm: 6px;
+  --radio-md: 12px;
+  --radio-full: 9999px;
+  --sombra-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --sombra-md: 0 4px 12px rgb(0 0 0 / 0.10);
+  --sombra-lg: 0 12px 32px rgb(0 0 0 / 0.16);
+
+  /* Layout */
+  --ancho-max: 960px;
+
+  /* Agregados en la 5B (guía §6, versión 1.8) */
+  --tactil: 44px;            /* área mínima de toque (estándar §8) */
+  --ancho-buscador: 420px;   /* buscador en tableta y escritorio */
+  --borde-control: 1px solid var(--color-texto-tenue); /* borde de campos y filtros (contraste ≥ 3:1) */
+}

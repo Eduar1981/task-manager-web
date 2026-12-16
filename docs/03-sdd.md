@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.7 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.8 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -18,6 +18,7 @@
 | 1.5 | 2026-12-10 | **Corrección:** el script `dev` pasa a `node --watch-path=src` porque `node --watch` reiniciaba el servidor con el primer POST al detectar `node_modules` (§2, §10) | — |
 | 1.6 | 2026-12-15 | **Etapa 4 implementada:** `tareas.routes.js` dividido en `controllers/tareas.controller.js` y `models/tarea.model.js`; `config/env.js` valida `PORT` y `NODE_ENV`. El modelo es asíncrono desde ya y devuelve copias, para que en la etapa 6 solo cambie el modelo (§2.2, §3) | RNF-11 |
 | 1.7 | 2026-12-15 | **Buscar y ordenar** la lista (PA-14, SRS 1.5): parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (§5), cómo se hacen en SQL sin abrir la puerta a inyección (§5) y nota de rendimiento de la búsqueda (§4.2) | RF-25, RF-26, RF-36 |
+| 1.8 | 2026-12-15 | **Etapa 5B, primer paso:** `helmet` con CSP estricta y `express.static` (§3, §6); decisión de §6.1 → **ADR-015** (Alpine versión CSP como módulo ES en `public/vendor/alpine-csp.esm.min.js`); iconos Lucide en línea dentro del HTML en lugar de la carpeta `icons/` (§3) | RNF-15 a RNF-18, RF-31, RF-33, RF-36 |
 
 ---
 
@@ -131,24 +132,23 @@ Estado: ✅ existe · ⏳ se crea en la etapa indicada.
 
 ```
 task-manager-web/
-├── public/                  # ⏳ 5B — Frontend
-│   ├── index.html           # Lista de tareas
+├── public/                  # 🔶 5B — Frontend (express.static)
+│   ├── index.html           # ✅ 5B — Lista de tareas (P-03, P-04)
 │   ├── login.html
 │   ├── registro.html
 │   ├── 404.html
 │   ├── css/
-│   │   ├── tokens.css       # Design tokens (de la guía de diseño)
-│   │   └── estilos.css      # Estilos que usan los tokens
-│   ├── fonts/               # Inter .woff2
-│   ├── icons/               # SVG de Lucide usados
-│   ├── img/logo.svg
+│   │   ├── tokens.css       # ✅ 5B — Design tokens (de la guía de diseño)
+│   │   └── estilos.css      # ✅ 5B — Estilos que usan los tokens (mobile-first)
+│   ├── fonts/               # ✅ 5B — Inter .woff2 (400–700) + licencia OFL
+│   ├── img/logo.svg         # ✅ 5B — Logo y favicon
 │   ├── vendor/
-│   │   └── alpine.min.js    # Alpine alojado localmente (sin CDN)
-│   └── js/
-│       ├── api.js
-│       ├── main.js
+│   │   └── alpine-csp.esm.min.js # ✅ 5B — Alpine CSP 3.17.6, local (ADR-008, ADR-015)
+│   └── js/                  # Iconos Lucide: SVG en línea dentro del HTML (sin carpeta icons/)
+│       ├── api.js           # ✅ 5B — Único archivo que usa fetch
+│       ├── main.js          # ✅ 5B — Registra componentes y arranca Alpine
 │       └── componentes/
-│           ├── tareas.js
+│           ├── tareas.js    # ✅ 5B — Lista: buscar, filtrar, ordenar, paginar
 │           ├── auth.js
 │           └── toast.js
 ├── src/
@@ -422,7 +422,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | CSRF | Cookie `sameSite: 'strict'` + API solo JSON (415 a otros formatos) + **token CSRF** firmado en la cabecera `X-CSRF-Token` en `POST`/`PATCH`/`DELETE` (ADR-014, etapa 7). El token cubre el caso de subdominios hermanos, que `SameSite` no protege. Sin token válido → 403 |
 | Fuerza bruta | `express-rate-limit` en `/api/v1/auth/login` y `/registro` (número de intentos y ventana de tiempo se fijan en la etapa 7); el bloqueo se registra en `log_accesos` como `cuenta_bloqueada` |
 | Cuerpos enormes | `express.json({ limit: "1mb" })`: más grande responde 413 (aplicado en la etapa 2, con mensaje JSON desde la etapa 3) |
-| Huella del servidor | `app.disable("x-powered-by")` (etapa 3); el resto de cabeceras con `helmet` en la etapa 7 |
+| Huella del servidor | `app.disable("x-powered-by")` (etapa 3); el resto de cabeceras con `helmet` (etapa 5B) |
 | Datos inválidos | Validación en el servidor con lista blanca de campos y rechazo, no "limpieza" (estándar de backend §1, etapa 3) |
 | Identificadores adivinables | Las URL usan `uuid`, no el id consecutivo (ADR-011); igual se verifica la propiedad |
 | IP real detrás de un proxy | En producción: `app.set('trust proxy', 1)`. Sin esto, detrás del proxy de Hostinger todas las peticiones parecen venir de la misma IP: el límite de intentos bloquearía a todos a la vez, y `express-rate-limit` avisa del error `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR`. También permite que Express sepa que la conexión original es HTTPS (`req.secure`) |
@@ -440,7 +440,7 @@ La versión estándar de Alpine evalúa las expresiones de los atributos con `ne
 | **A (recomendada)** | Usar la versión CSP de Alpine (`@alpinejs/csp`) | Mantiene la CSP estricta | En el HTML solo se pueden usar referencias a propiedades y métodos del componente; la lógica va en archivos `.js` (que ya es la regla de §2.4) |
 | B | Agregar `'unsafe-eval'` a `script-src` | Se puede escribir cualquier expresión en el HTML | Debilita la protección contra XSS |
 
-Decisión final en la etapa 5B, probando con el código real. Se registrará como ADR.
+**Decidido (2026-12-15): opción A → [ADR-015](decisiones/ADR-015-alpine-csp-y-csp-estricta.md).** Probado con el código real: la lista funciona con la CSP activa y sin bloqueos en la consola.
 
 ## 7. Configuración (variables de entorno)
 
@@ -554,6 +554,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-012](decisiones/ADR-012-solo-registro-de-accesos.md) | Registro de accesos sí, auditoría de cambios no (excepción) | Aceptada (2026-12-09) |
 | [ADR-013](decisiones/ADR-013-fechas-de-la-tarea.md) | Fecha de inicio obligatoria, fecha fin estimada y fecha real de cierre | Aceptada (2026-12-09) |
 | [ADR-014](decisiones/ADR-014-token-csrf.md) | Token CSRF además de la cookie SameSite=Strict | Aceptada (2026-12-09), se implementa en la etapa 7 |
+| [ADR-015](decisiones/ADR-015-alpine-csp-y-csp-estricta.md) | Alpine versión CSP con una CSP estricta (sin `'unsafe-eval'` ni estilos en línea) | Aceptada (2026-12-15) |
 
 ## 14. Trazabilidad
 
