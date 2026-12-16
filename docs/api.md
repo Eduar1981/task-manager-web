@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.2 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.3 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -11,6 +11,7 @@
 | 1.0 | 2026-12-09 | Versión inicial, tomada de `03-sdd.md` §5 y `02-srs.md` §3. Ningún endpoint implementado | RF-01 a RF-24 |
 | 1.1 | 2026-12-09 | Formato del estándar de APIs Shonna (ADR-011): `/api/v1`, `{ ok, mensaje, datos, meta, errores }`, `uuid`, `PATCH` para editar y completar, paginación, `DELETE` lógico con 200 (ADR-010). Endpoints de tareas y salud implementados en memoria (etapa 2) | RF-10 a RF-19 |
 | 1.2 | 2026-12-09 | **Etapa 3:** validación completa (límites, prioridad, fechas reales), 404/405/415 en JSON, errores sin detalles técnicos. **Fechas** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en` y `vencida`. **CSRF** (ADR-014): cabecera `X-CSRF-Token` desde la etapa 7. Contraseña de 8 a 72 caracteres (PA-12) | RF-03, RF-10, RF-14, RF-15, RF-18, RF-20 a RF-24, RNF-07, RNF-20 |
+| 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5). **Diseñados, aún sin implementar** (iteración 5B) | RF-25, RF-26 |
 
 ---
 
@@ -20,6 +21,7 @@
 |---|---|
 | `GET /api/v1/salud` | ✅ Etapa 2 |
 | `GET/POST /api/v1/tareas`, `GET/PATCH/DELETE /api/v1/tareas/{uuid}` | ✅ Etapas 2 y 3: validación completa y errores en JSON. Datos **en memoria** (se pierden al reiniciar) y con un usuario fijo de desarrollo hasta la etapa 7 |
+| `buscar`, `orden` y `dir` en `GET /api/v1/tareas` | ⏳ Iteración 5B (hoy responden 400 porque son parámetros desconocidos) |
 | `/api/v1/auth/*` y el token CSRF | ⏳ Etapa 7 |
 
 Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o curl.
@@ -85,17 +87,23 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 
 ## Tareas
 
-### GET /api/v1/tareas — Listar tareas (RF-11, RF-12, RF-18, RF-19)
+### GET /api/v1/tareas — Listar, buscar y ordenar tareas (RF-11, RF-12, RF-18, RF-19, RF-25, RF-26)
 - Rol: Usuario registrado
 - Parámetros de consulta (cualquier otro responde 400):
 
 | Parámetro | Valores | Defecto |
 |---|---|---|
 | completada | `true` (completadas) o `false` (pendientes) | Todas |
+| buscar | Texto de hasta 100 caracteres que aparezca en el título o la descripción, sin distinguir mayúsculas ni tildes. Vacío = sin búsqueda | Sin búsqueda |
+| orden | `titulo`, `prioridad` o `fecha_fin_estimada` | Orden por defecto (abajo) |
+| dir | `asc` o `desc`; solo junto con `orden` | `asc` |
 | pagina | Entero ≥ 1 | 1 |
 | por_pagina | Entero ≥ 1; si es mayor a 100 se usa 100 | 20 |
 
-- Orden: pendientes primero; luego por fecha fin estimada ascendente (las que no tienen van al final de su grupo); luego por fecha de inicio; luego las más antiguas.
+- Orden por defecto (sin `orden`): pendientes primero; luego por fecha fin estimada ascendente (las que no tienen van al final de su grupo); luego por fecha de inicio; luego las más antiguas.
+- Con `orden`: por esa columna y, en los empates, el orden por defecto. `prioridad` ordena por importancia (`asc`: baja → media → alta). Con `fecha_fin_estimada`, las tareas sin fecha fin van al final en las dos direcciones.
+- `buscar`, `completada` y la paginación se combinan: `meta.total` cuenta solo las tareas que cumplen todo.
+- Ejemplo: `GET /api/v1/tareas?buscar=arriendo&orden=prioridad&dir=desc&pagina=1`
 - Respuesta 200: `{ "ok": true, "datos": [ tarea, … ], "meta": { "pagina", "por_pagina", "total", "total_paginas" } }`
 - Errores: 400 (`errores` indica cada parámetro inválido), 401
 

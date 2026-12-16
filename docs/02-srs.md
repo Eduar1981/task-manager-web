@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.4 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.5 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -15,6 +15,7 @@
 | 1.2 | 2026-12-09 | Formato del estándar: columnas Rol y Criterios de aceptación en los RF, columna "Cómo se verifica" en los RNF, reglas del negocio (RN), matriz de roles y permisos, preguntas abiertas. Nuevo RNF-18 (cero CDN), que ya estaba decidido en el SDD (ADR-008) y la guía de diseño. Sin cambios en el texto de los requisitos existentes | RNF-18 (nuevo); RF-01 a RF-35 y RNF-01 a RNF-17 (solo formato) |
 | 1.3 | 2026-12-09 | Decisiones de Eduar: **eliminación lógica** sin restaurar en la v1 (PA-01, ADR-010); **API según el estándar** Shonna (PA-02, ADR-011); **solo registro de accesos** (PA-04, ADR-012). Se modifican RF-16 (texto y criterio), RF-12 y RF-15 (criterios con las rutas nuevas), RN-02 (correo en minúsculas) y RN-04 (decidida). Nuevos RF-19 (paginación) y RNF-19 (registro de accesos). Nueva PA-13 (token CSRF) | RF-12, RF-15, RF-16, RF-19, RN-02, RN-04, RNF-19 |
 | 1.4 | 2026-12-09 | Decisiones de Eduar: **fechas de la tarea** (PA-11, ADR-013): fecha de inicio obligatoria, fecha fin estimada opcional (reemplaza a la fecha límite) y fecha real de cierre al completar; **token CSRF** (PA-13, ADR-014). PA-12 resuelta por el estándar de backend §4 (contraseña de 8 a 72 caracteres). Se modifican RF-03, RF-10, RF-14, RF-15, RF-18, RF-23 y RN-05; nuevos RN-06 y RNF-20 | RF-03, RF-10, RF-14, RF-15, RF-18, RF-23, RN-05, RN-06, RNF-20 |
+| 1.5 | 2026-12-15 | Decisión de Eduar (PA-14 de la guía de diseño): la lista se ajusta al estándar UI/UX §2.1 con **buscador** y **orden por columna**. Nuevos RF-25 (buscar), RF-26 (ordenar) y RF-36 (buscador y orden en la interfaz, con el estado en la URL). Sin `orden`, el orden sigue siendo el de RF-18 | RF-25, RF-26, RF-36 (nuevos); RF-11, RF-18 |
 
 ---
 
@@ -87,6 +88,8 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RF-17 | Si la tarea no existe o pertenece a otro usuario se responde 404 | Usuario registrado | Alta | Dada una tarea de otro usuario (o un id inexistente), cuando se intenta ver, editar, completar o eliminar, entonces se recibe 404 y la tarea no cambia |
 | RF-18 | Las tareas se listan ordenadas: pendientes primero, luego por fecha fin estimada (las que no tienen van al final de su grupo), luego por fecha de inicio *(modificado en v1.4)* | Usuario registrado | Baja | Dada una lista con tareas pendientes y completadas, con y sin fecha fin estimada, cuando se lista, entonces las pendientes aparecen primero; dentro de cada grupo, por fecha fin estimada ascendente, y las que no tienen fecha fin, al final ordenadas por fecha de inicio |
 | RF-19 | La lista de tareas se entrega paginada: 20 por página por defecto y máximo 100 *(nuevo en v1.3, estándar de APIs §5)* | Usuario registrado | Media | Dadas 25 tareas, cuando se lista sin parámetros, entonces se reciben 20 y `meta` indica `total: 25` y `total_paginas: 2`; con `?pagina=2` se reciben las 5 restantes; con `?por_pagina=500` se usan 100 |
+| RF-25 | El usuario puede buscar sus tareas por un texto que aparezca en el título o en la descripción, sin distinguir mayúsculas ni tildes *(nuevo en v1.5, estándar UI/UX §2.1)* | Usuario registrado | Media | Dadas «Pagar arriendo» y «Comprar tóner», cuando lista con `?buscar=ARRI`, entonces recibe solo «Pagar arriendo», y con `?buscar=toner` recibe «Comprar tóner». La búsqueda se combina con el filtro de estado y la paginación (`meta.total` cuenta solo los resultados). `?buscar=` vacío equivale a no buscar; más de 100 caracteres recibe 400 |
+| RF-26 | El usuario puede ordenar la lista por título, prioridad o fecha fin estimada, de forma ascendente o descendente. Sin `orden` se usa el orden de RF-18 *(nuevo en v1.5, estándar UI/UX §2.1)* | Usuario registrado | Media | Dadas tareas de las tres prioridades, cuando lista con `?orden=prioridad&dir=desc`, entonces recibe primero las altas, luego las medias y luego las bajas (por importancia, no alfabético). Con `orden=fecha_fin_estimada`, las tareas sin fecha fin van al final en las dos direcciones. Los empates se resuelven con el orden de RF-18. Un `orden` o un `dir` no válido, o `dir` sin `orden`, recibe 400 |
 
 ### 3.3 Validaciones (módulo VAL)
 
@@ -108,6 +111,7 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RF-33 | Filtro visible por estado | Usuario registrado | Media | Dada la lista, cuando se elige "Completadas", entonces solo se ven las completadas y el filtro activo se distingue por algo más que el color |
 | RF-34 | Mensajes claros de éxito y de error | Usuario registrado / Visitante | Alta | Dada una acción que termina bien, entonces se muestra un mensaje de éxito; si falla, un mensaje comprensible sin códigos ni datos técnicos |
 | RF-35 | Un visitante no autenticado que entra a la pantalla principal es redirigido al inicio de sesión | Visitante | Alta | Dado un visitante sin sesión (o con la sesión vencida), cuando abre `/`, entonces termina en la pantalla de inicio de sesión |
+| RF-36 | Buscador y orden visibles en la lista; la búsqueda, el filtro, el orden y la página quedan en la URL *(nuevo en v1.5)* | Usuario registrado | Media | Dada la lista, cuando el usuario escribe en el buscador, entonces la lista se actualiza sola unos 300 ms después de dejar de escribir y vuelve a la página 1, y el botón ✕ limpia la búsqueda. En escritorio, el clic en el encabezado Tarea, Prioridad o Fechas ordena por esa columna y muestra una flecha con la dirección (no solo color, con `aria-sort`); en móvil se ordena con el selector «Ordenar por». Si no hay resultados se ve «No hay resultados para «texto»» con el botón «Limpiar búsqueda». Al recargar la página, la búsqueda, el filtro, el orden y la página siguen iguales |
 
 ## 4. Reglas del negocio
 
@@ -171,7 +175,7 @@ Rutas según el estándar de APIs (ADR-011): prefijo `/api/v1` y tareas identifi
 | POST | `/api/v1/auth/login` | Iniciar sesión | No | RF-04 a RF-06 |
 | POST | `/api/v1/auth/logout` | Cerrar sesión | Sí | RF-07 |
 | GET | `/api/v1/auth/me` | Usuario actual | Sí | RF-08 |
-| GET | `/api/v1/tareas?completada=&pagina=&por_pagina=` | Listar tareas | Sí | RF-11, RF-12, RF-18, RF-19 |
+| GET | `/api/v1/tareas?completada=&buscar=&orden=&dir=&pagina=&por_pagina=` | Listar, buscar y ordenar tareas | Sí | RF-11, RF-12, RF-18, RF-19, RF-25, RF-26 |
 | GET | `/api/v1/tareas/{uuid}` | Detalle | Sí | RF-13, RF-17 |
 | POST | `/api/v1/tareas` | Crear | Sí | RF-10, RF-20 a RF-24 |
 | PATCH | `/api/v1/tareas/{uuid}` | Editar y completar / reabrir | Sí | RF-14, RF-15, RF-17, RF-20 a RF-24 |
@@ -191,8 +195,8 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | RF-20 a RF-24, RNF-07 (y fechas de ADR-013) | 3 |
 | RNF-11 | 4 |
 | RNF-15, RNF-16 (diseño y mockups) | 5A |
-| RF-30 a RF-34, RNF-09, RNF-10, RNF-15 a RNF-18 (construcción) | 5B |
-| RNF-02, RNF-03, RNF-12 (persistencia) | 6 |
+| RF-25, RF-26 (en la API en memoria), RF-30 a RF-34, RF-36, RNF-09, RNF-10, RNF-15 a RNF-18 (construcción) | 5B |
+| RNF-02, RNF-03, RNF-12 (persistencia; RF-25 y RF-26 pasan a SQL) | 6 |
 | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 | 7 |
 | RNF-13 | 8 |
 | RNF-05, despliegue | 9 |
@@ -208,5 +212,6 @@ La trazabilidad hacia tablas y rutas está en `03-sdd.md` §14.
 | ~~PA-04~~ | ~~Auditoría y registro de accesos~~ | **Resuelta (2026-12-09):** solo `log_accesos`; `auditoria` como excepción → ADR-012 | RNF-19 |
 | PA-08 | **Disponibilidad.** ¿Hay una meta (p. ej. "la app responde el 99 % del mes") o basta con lo que dé el plan de Hostinger? | Meta medible o "sin compromiso, proyecto de portafolio" | Nuevo RNF |
 | ~~PA-11~~ | ~~Orden y vencimiento~~ | **Resuelta (2026-12-09):** fecha de inicio obligatoria, fecha fin estimada opcional y cierre real al completar → ADR-013 | RF-18, RN-05, RN-06 |
+| ~~PA-14~~ | ~~Buscador y orden por columna~~ (de `04-guia-diseno.md`) | **Resuelta (2026-12-15, Eduar):** se ajusta al estándar; nuevos RF-25, RF-26 y RF-36 | RF-11, RF-18 |
 
 PA-02 (resuelta → ADR-011) y PA-13 (resuelta → ADR-014) están en `03-sdd.md` §15. PA-12 (longitud máxima de la contraseña) se resolvió con el estándar de backend §4: RF-03.

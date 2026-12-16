@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.6 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.7 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -17,6 +17,7 @@
 | 1.4 | 2026-12-09 | **Etapa 3 implementada:** validadores, middlewares de errores, 404/405/415 en JSON y log de errores en `storage/logs/` (§3, §8). **Fechas de la tarea** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en`, campo calculado `vencida` (§4, §5). **Token CSRF** (ADR-014, §6, §7). PA-13 resuelta | RF-15, RF-18, RF-23, RN-05, RN-06, RNF-07, RNF-20 |
 | 1.5 | 2026-12-10 | **Corrección:** el script `dev` pasa a `node --watch-path=src` porque `node --watch` reiniciaba el servidor con el primer POST al detectar `node_modules` (§2, §10) | — |
 | 1.6 | 2026-12-15 | **Etapa 4 implementada:** `tareas.routes.js` dividido en `controllers/tareas.controller.js` y `models/tarea.model.js`; `config/env.js` valida `PORT` y `NODE_ENV`. El modelo es asíncrono desde ya y devuelve copias, para que en la etapa 6 solo cambie el modelo (§2.2, §3) | RNF-11 |
+| 1.7 | 2026-12-15 | **Buscar y ordenar** la lista (PA-14, SRS 1.5): parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (§5), cómo se hacen en SQL sin abrir la puerta a inyección (§5) y nota de rendimiento de la búsqueda (§4.2) | RF-25, RF-26, RF-36 |
 
 ---
 
@@ -281,6 +282,8 @@ erDiagram
 
 `vencida` **no es una columna**: se calcula al responder (pendiente y `fecha_fin_estimada` < hoy en Colombia, RN-05).
 
+La búsqueda (RF-25) usa `LIKE '%texto%'`, que no aprovecha índices: recorre las tareas activas **del usuario** (el índice ya filtra por `usuario_id`). Para una lista personal de cientos de tareas es suficiente; si algún día fueran decenas de miles, se evaluaría un índice `FULLTEXT`. La intercalación `utf8mb4_unicode_ci` hace que la búsqueda ignore mayúsculas y tildes sin código extra.
+
 **log_accesos** (estándar de BD §4.1, ADR-012)
 | Columna | Tipo | Nulo | Defecto | Restricción | Descripción |
 |---|---|---|---|---|---|
@@ -395,7 +398,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | POST | `/api/v1/auth/login` | `{correo, password}` | 200 usuario + cookie `token` | 400, 401, 429 |
 | POST | `/api/v1/auth/logout` | — | 200 | 401 |
 | GET | `/api/v1/auth/me` | — | 200 usuario | 401 |
-| GET | `/api/v1/tareas?completada=&pagina=&por_pagina=` | — | 200 lista + `meta` | 400, 401 |
+| GET | `/api/v1/tareas?completada=&buscar=&orden=&dir=&pagina=&por_pagina=` | — | 200 lista + `meta` | 400, 401 |
 | GET | `/api/v1/tareas/{uuid}` | — | 200 tarea | 401, 404 |
 | POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_inicio?, fecha_fin_estimada?}` | 201 tarea | 400, 401, 403, 413, 415 |
 | PATCH | `/api/v1/tareas/{uuid}` | Cualquiera de `{titulo, descripcion, prioridad, fecha_inicio, fecha_fin_estimada, completada}` | 200 tarea | 400, 401, 403, 404, 415 |
@@ -406,6 +409,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 - **Campos permitidos en la salida:** `id` (es el uuid), `titulo`, `descripcion`, `prioridad`, `fecha_inicio`, `fecha_fin_estimada`, `completada`, `completada_en`, `vencida` (calculado), `creado_en`, `actualizado_en`. Nunca salen el id interno, `usuario_id` ni `estado`.
 - **Campos aceptados en la entrada:** solo los de la tabla anterior; el resto se ignora. El cliente nunca envía `estado`, `usuario_id`, `id` ni `completada_en`.
 - **Todas las rutas** responden 405 (con la cabecera `Allow`) si el método no está permitido, y 404 en JSON si la ruta no existe. 403 aparece en la etapa 7 con el token CSRF (ADR-014).
+- **Buscar y ordenar (RF-25, RF-26):** `buscar` se envía a SQL **siempre como parámetro** (`titulo LIKE ? OR descripcion LIKE ?`, con `%` y `_` escapados para que se busquen como texto). `orden` y `dir` no pueden ir como parámetro `?` (SQL no lo permite en `ORDER BY`), así que el validador solo acepta valores de una **lista blanca** y el modelo los traduce con un mapa fijo: `titulo` → `titulo`, `prioridad` → `FIELD(prioridad, 'baja', 'media', 'alta')`, `fecha_fin_estimada` → `fecha_fin_estimada IS NULL, fecha_fin_estimada`. Nunca se pega texto del cliente en la consulta. Después de la columna elegida se aplica el orden de RF-18 para los empates.
 - **Hasta la etapa 7** no hay sesión: las rutas usan un usuario fijo de desarrollo (`USUARIO_DEMO_ID = 1`) para que la regla de propiedad exista desde la etapa 2.
 
 ## 6. Seguridad
@@ -560,7 +564,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RF-07 | AUTH | log_accesos | POST `/api/v1/auth/logout` |
 | RF-08 | AUTH | usuarios | GET `/api/v1/auth/me` |
 | RF-10 | TAREAS | tareas | POST `/api/v1/tareas` |
-| RF-11, RF-12, RF-18, RF-19 | TAREAS | tareas | GET `/api/v1/tareas?completada=&pagina=&por_pagina=` |
+| RF-11, RF-12, RF-18, RF-19, RF-25, RF-26 | TAREAS | tareas | GET `/api/v1/tareas?completada=&buscar=&orden=&dir=&pagina=&por_pagina=` |
 | RF-13 | TAREAS | tareas | GET `/api/v1/tareas/{uuid}` |
 | RF-14, RF-15 | TAREAS | tareas | PATCH `/api/v1/tareas/{uuid}` |
 | RF-16 | TAREAS | tareas (`estado`) | DELETE `/api/v1/tareas/{uuid}` |
@@ -568,7 +572,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RF-20 a RF-24 | VAL | — | POST y PATCH `/api/v1/tareas`, POST `/api/v1/auth/*` (`validators/`) |
 | RNF-19 | AUTH | log_accesos | Login, logout, middleware `autenticar` |
 | RF-30 | UI | — | `login.html`, `registro.html` |
-| RF-31 a RF-34 | UI | — | `index.html` + `js/componentes/` |
+| RF-31 a RF-34, RF-36 | UI | — | `index.html` + `js/componentes/` |
 | RF-35 | UI | — | `js/api.js` (401 → `login.html`) |
 
 ## 15. Preguntas abiertas

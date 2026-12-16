@@ -5,6 +5,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Etapa 5A — Diseño UI (cerrada el 2026-12-15)
+
+#### Decisiones (de Eduar)
+- **PA-03:** tarjetas en móvil y tableta, **tabla desde 1024 px**, como pide el estándar (sin excepción).
+- **PA-10:** "Media" y "Vencida" comparten el ámbar, pero se distinguen por **forma**: "Media" es una etiqueta con fondo; "Vencida" es texto con icono de reloj, sin fondo.
+- **G-01:** el nombre visible es "Tareas".
+- **Mockups de escritorio y ajustes de ADR-013:** aprobados.
+- **G-03:** fuente Inter alojada localmente (funciona sin internet).
+- **PA-14:** la lista cumple el estándar §2.1 con **buscador** y **orden por columna**.
+- **Etapa 5A cerrada:** guía y mockups de móvil y escritorio aprobados por Eduar.
+
+#### Agregado
+- Mockups de **escritorio** (1280 px) en el lienzo de diseño: P-01 inicio de sesión y P-02 registro (panel de marca a la izquierda), y P-03 lista como **tabla** de 5 columnas con menú ⋮ abierto, paginación y estado cargando.
+- Componente **Tabla de tareas** en la guía (§5), con encabezados ordenables, y componentes **Buscador** y **Ordenar por** (móvil).
+- **Requisitos nuevos (SRS 1.5):** RF-25 buscar por título o descripción, sin distinguir mayúsculas ni tildes; RF-26 ordenar por título, prioridad o fecha fin; RF-36 buscador y orden en la pantalla, con el estado en la URL.
+- **Diseño de la API (`api.md` 1.3, SDD 1.7):** parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas`. En SQL, `buscar` va siempre como parámetro y `orden` pasa por una lista blanca (no se puede usar `?` en `ORDER BY`). Se implementan en la 5B.
+- Mockups: P-03 con buscador y orden (escritorio y móvil) y P-04 "Sin resultados de la búsqueda" (escritorio).
+
+#### Cambiado
+- Mockups móviles ajustados a ADR-013: P-03 con "inicio → fin" y "Cerrada el …", P-05 con fecha de inicio y fecha fin aproximada (cada una con su help text) y P-06 con inicio, fin aproximado y cierre real.
+- Textos del estándar: "Crear tarea" (antes "Guardar"), "Sí, eliminar" y "Ya no podrás verla ni usarla" (antes "Esta acción no se puede deshacer").
+- **Guía de diseño 1.7**, **SRS 1.5**, **SDD 1.7**, **`api.md` 1.3**, **iteraciones 1.3**.
+
 ### Etapa 4 — Arquitectura MVC (versión 0.4.0, 2026-12-15)
 
 #### Cambiado

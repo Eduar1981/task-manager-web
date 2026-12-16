@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.1 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.3 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -10,6 +10,8 @@
 |---|---|---|---|
 | 1.0 | 2026-12-09 | Versión inicial: estado de las etapas 0 a 10 del plan con lo hecho, lo pendiente, los requisitos y las decisiones de cada una. Cierre de la etapa 3 | — |
 | 1.1 | 2026-12-15 | Cierre de la iteración 4 (MVC) | RNF-11 |
+| 1.2 | 2026-12-15 | Avance de la iteración 5A: escritorio, ajustes de ADR-013 y decisiones PA-03, PA-10 y G-01 | RNF-15 |
+| 1.3 | 2026-12-15 | **Cierre de la iteración 5A.** Mockups de escritorio aprobados, G-03 y PA-14 resueltas; buscar y ordenar se agregan a la 5B (API y pantalla) y a la 6 (SQL) | RF-25, RF-26, RF-36 |
 
 ---
 
@@ -32,7 +34,7 @@
 | 2 | API CRUD en memoria | ✅ | 2026-12-09 | — | 2026-12-09 | 0.2.0 |
 | 3 | Validaciones y errores | ✅ | 2026-12-09 | — | 2026-12-09 | 0.3.0 |
 | 4 | Arquitectura MVC | ✅ | 2026-12-15 | — | 2026-12-15 | 0.4.0 |
-| 5A | Diseño UI | 🔶 (adelantada) | 2026-12-05 | Por definir (PA-06) | — | — |
+| 5A | Diseño UI | ✅ | 2026-12-05 | — | 2026-12-15 | — |
 | 5B | Frontend | ⏳ | — | Por definir (PA-06) | — | 0.5.0 |
 | 6 | Base de datos | ⏳ | — | Por definir (PA-06) | — | 0.6.0 |
 | 7 | Autenticación y seguridad | ⏳ | — | Por definir (PA-06) | — | 0.7.0 |
@@ -40,7 +42,7 @@
 | 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
 
-**Avance:** 5 de 11 iteraciones cerradas; 5A en curso.
+**Avance:** 6 de 11 iteraciones cerradas (0 a 4 y 5A).
 
 Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
 
@@ -129,23 +131,25 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## 🔶 Iteración 5A — Diseño UI (adelantada)
+## ✅ Iteración 5A — Diseño UI (adelantada)
 
 **Objetivo:** aprobar la guía de diseño, los wireframes y los mockups de P-01 a P-08.
 
-**Requisitos:** RNF-15, RNF-16.
+**Requisitos:** RNF-15, RNF-16; RF-36 (diseño del buscador y el orden).
 
 **Hecho**
 - Guía de diseño 1.6: identidad, paleta cálida con acento terracota `#B23A1E` (G-02), logo "T con check" (G-08), "por Shonna Tech" (G-04), error carmesí con papelera (G-07), tokens y componentes. Contrastes WCAG verificados.
 - Wireframes y mockups **móviles** de P-01 a P-08 aprobados (lienzo de diseño de Claude).
 
+- 2026-12-15: mockups de **escritorio** de P-01 a P-03 (P-03 como tabla); mockups P-03, P-05 y P-06 ajustados a ADR-013; PA-03 (tabla desde 1024 px), PA-10 (distinguir por forma) y G-01 ("Tareas") decididas por Eduar. Guía 1.7.
+- 2026-12-15: Eduar **aprobó** los mockups de escritorio y los ajustes de ADR-013, aprobó **Inter local** (G-03) y decidió cumplir el estándar en **PA-14**: buscador y orden por columna. SRS 1.5 (RF-25, RF-26, RF-36), SDD 1.7, `api.md` 1.3. Mockups de P-03 (móvil y escritorio) con buscador y orden, y P-04 "Sin resultados de la búsqueda".
+
 **Pendiente**
-- [ ] Wireframes y mockups de **escritorio** de P-01 a P-03.
-- [ ] **Ajustar los mockups por ADR-013:** P-03 (tarjeta con "inicio → fin estimada"), P-05 (dos campos de fecha) y P-06 (fecha de cierre en "Más detalles").
-- [ ] PA-03: ¿tarjetas en todos los tamaños o tabla desde 1024 px?
-- [ ] PA-10: el mismo ámbar para "Media" y "Vencida".
-- [ ] G-01 (nombre "Tareas") y G-03 (fuente Inter): aprobar.
-- [ ] Prototipo navegable (opcional).
+- [x] Aprobar los mockups de escritorio y los ajustes de ADR-013.
+- [x] G-03: Inter alojada localmente.
+- [x] PA-14: buscador y orden por columna según el estándar.
+- [x] Revisar el buscador y el orden en los mockups de P-03 y P-04 (aprobado por Eduar).
+- Prototipo navegable: no se hizo (era opcional).
 
 **Criterio de salida:** guía y mockups (móvil y escritorio) aprobados.
 
@@ -155,9 +159,11 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 **Objetivo:** la interfaz real, igual a los mockups, consumiendo la API con Fetch.
 
-**Requisitos:** RF-30 a RF-34, RNF-09, RNF-10, RNF-15 a RNF-18.
+**Requisitos:** RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-09, RNF-10, RNF-15 a RNF-18.
 
 **Pendiente**
+- [ ] **API primero:** `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (validador con lista blanca, modelo en memoria) y su prueba en la foto antes/después (RF-25, RF-26).
+- [ ] Buscador, orden y estado en la URL en la lista (RF-36).
 - [ ] `public/`: `index.html`, `login.html`, `registro.html` y las páginas de error de P-08 (404, 401, 403, 500, 503, sin conexión).
 - [ ] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores ni medidas sueltas.
 - [ ] Recursos locales: Inter `.woff2`, iconos Lucide SVG, `logo.svg`, Alpine **versión CSP** en `vendor/` (ADR-008).
@@ -259,9 +265,7 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 | ID | Pregunta | Documento | Antes de la iteración |
 |---|---|---|---|
-| PA-03 | ¿Tarjetas en todos los tamaños o tabla desde 1024 px? | `04-guia-diseno.md` | 5A |
-| PA-10 | El mismo ámbar para "Media" y "Vencida" | `04-guia-diseno.md` | 5A |
-| G-01, G-03 | Nombre visible y fuente | `04-guia-diseno.md` | 5A |
+| ~~PA-03, PA-10, PA-14, G-01, G-03~~ | Resueltas por Eduar el 2026-12-15 | `04-guia-diseno.md` | 5A |
 | PA-08 | ¿Meta de disponibilidad? | `02-srs.md` | 9 |
 | PA-05 | ¿Hostinger ofrece Node.js 24? | `01-ambito.md`, `03-sdd.md` | 9 |
 | PA-06 | Fechas fin estimadas de las iteraciones | `01-ambito.md` | Ahora (opcional) |

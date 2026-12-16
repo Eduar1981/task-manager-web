@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.6 | 2026-12-09 | Aprobada (guía, wireframes y mockups móviles; falta escritorio de P-01 a P-03 y ajustar las fechas de P-03, P-05 y P-06 por ADR-013) | Eduar Corrales — Shonna Tech |
+| 1.7 | 2026-12-15 | Aprobada (mockups de móvil y escritorio aprobados; iteración 5A cerrada) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -16,6 +16,7 @@
 | 1.4 | 2026-12-09 | Formato del estándar de documentación (encabezado, control de versiones, preguntas abiertas §12). Nombres de archivo actualizados. Los 20 contrastes declarados en §2 se recalcularon con la fórmula WCAG y coinciden. Sin cambios de diseño | — |
 | 1.5 | 2026-12-09 | Mockups móviles P-01 a P-08 aprobados (§7.1), hechos en el lienzo de diseño de Claude | RNF-15, RNF-16 |
 | 1.6 | 2026-12-09 | **Fechas de la tarea (ADR-013):** la "fecha límite" pasa a ser **fecha fin estimada**; se agregan la **fecha de inicio** (obligatoria, el formulario la trae con la fecha de hoy) y la **fecha de cierre** (se muestra en las tareas completadas). El formulario pasa de 4 a 5 campos. Los mockups P-03, P-05 y P-06 deben ajustarse (§7.1). PA-09 resuelta: la página 403 sí se usa (token CSRF, ADR-014) | RF-10, RF-14, RF-15, RF-23, RN-05, RN-06 |
+| 1.7 | 2026-12-15 | Decisiones de Eduar: **PA-03** → tarjetas en móvil y tableta, **tabla desde 1024 px** (cumple el estándar, sin excepción); **PA-10** → "Media" es etiqueta con fondo y "Vencida" es texto con icono de reloj sin fondo; **G-01** → "Tareas". Componente Tabla (§5). Mockups de escritorio de P-01 a P-03 y ajuste de fechas en P-03, P-05 y P-06 (§7.1). Textos del estándar: "Crear tarea", "Sí, eliminar", "Ya no podrás verla ni usarla". Mockups de escritorio y ajustes **aprobados**; **G-03** → Inter local aprobada; **PA-14** → buscador y orden por columna según el estándar (SRS 1.5): componentes Buscador y Ordenar (§5), estado "Sin resultados de la búsqueda" y P-03 con buscador y orden | RF-11, RF-25, RF-26, RF-31 a RF-33, RF-36, RNF-15 |
 
 ---
 
@@ -215,8 +216,8 @@ El CSS se escribe primero para móvil y se amplía con `min-width`.
 | Nombre | Ancho | Comportamiento |
 |---|---|---|
 | Móvil (base) | 360–639 px | Una columna; botón "+ Nueva tarea" siempre visible (fijo abajo); acciones en menú ⋮ de la tarjeta |
-| Tableta | ≥ 640 px | Una columna más ancha; filtros en línea |
-| Laptop | ≥ 1024 px | Contenido centrado con ancho máximo de 960 px |
+| Tableta | ≥ 640 px | Una columna más ancha; buscador, filtros y "Ordenar por" en línea |
+| Laptop | ≥ 1024 px | Contenido centrado con ancho máximo de 960 px. La lista pasa de tarjetas a **tabla** (PA-03); "+ Nueva tarea" sube a la cabecera, junto al título |
 | PC | ≥ 1280 px | Igual que laptop, con más aire lateral |
 
 Sin scroll horizontal en ningún ancho (probado desde 320 px).
@@ -232,18 +233,21 @@ Sin scroll horizontal en ningún ancho (probado desde 320 px).
 | **Select de prioridad** | — | Opciones con texto "Alta / Media / Baja"; por defecto "Media" |
 | **Casilla de completar** | Vacía / marcada | Área clicable de 44×44 px |
 | **Tarjeta de tarea** | Pendiente / Completada / Vencida | Título, descripción (máx. 2 líneas), etiqueta de prioridad, fechas ("9 dic → 12 dic": inicio → fin estimada; si no hay fin: "Desde 9 dic") y menú ⋮ (Más detalles, Editar, Eliminar). Toda la tarjeta abre "Más detalles", que también muestra la fecha de cierre real |
+| **Tabla de tareas** (≥ 1024 px) | Pendiente / Completada / Vencida / Fila con menú abierto | 5 columnas: casilla de completar · Tarea (título + descripción en una línea con «…») · Prioridad · Fechas · Opciones ⋮. Toda la fila abre "Más detalles" (`cursor: pointer`; el clic en la casilla y en ⋮ no abre la fila). Debajo: "Mostrando 1–20 de 45", selector "Por página" 10 / 20 / 50 y "Anterior" / "Siguiente" (paginación del servidor, RF-19). Cargando: filas skeleton con la forma de la tabla. **Orden (RF-26):** los encabezados Tarea, Prioridad y Fechas son botones; el clic ordena por esa columna y el segundo clic invierte la dirección. La columna activa muestra una flecha ↑ o ↓ y `aria-sort`; las demás, un icono ↕ tenue. Sin columna activa se usa el orden de RF-18 (lo urgente primero) |
+| **Buscador** | Vacío / con texto / buscando | Encima de la lista, con lupa y la etiqueta "Buscar tareas". Placeholder: "Buscar por título o descripción". Busca unos 300 ms después de dejar de escribir y vuelve a la página 1; botón ✕ ("Limpiar búsqueda", 44 px) cuando hay texto. Máximo 100 caracteres (RF-25) |
+| **Ordenar por** (móvil y tableta) | — | Select junto a los filtros, porque las tarjetas no tienen encabezados: "Más urgentes" (por defecto, RF-18), "Título (A–Z)", "Prioridad (alta primero)", "Fecha fin (más cercana)" |
 | **Etiqueta (pill)** | Prioridad, estado | Icono + texto, nunca solo color |
 | **Spinner** | En botón / en línea | Para acciones cortas; siempre con texto |
 | **Skeleton** | Tarjeta de tarea | Mientras carga la lista; bloques grises con la forma de la tarjeta y texto oculto "Cargando tareas…" para lectores de pantalla |
 | **Alerta / Toast** | Éxito, error, info, advertencia | Icono + texto; los toasts desaparecen a los 4 s y se pueden cerrar con un botón "×" que tiene `aria-label` |
 | **Modal** | Más detalles / Confirmar eliminación / Formulario | Botón Peligro "Eliminar" a la derecha y "Cancelar" a la izquierda; se cierra con Esc y devuelve el foco |
-| **Estado vacío** | Sin tareas / Sin resultados del filtro | Icono + mensaje + botón de acción |
+| **Estado vacío** | Sin tareas / Sin resultados del filtro / Sin resultados de la búsqueda | Icono + mensaje + botón de acción. Búsqueda: "No hay resultados para «texto»" + botón "Limpiar búsqueda" |
 | **Barra superior** | — | Logo a la izquierda; nombre del usuario y botón "Cerrar sesión" a la derecha |
 | **Filtros** | Todas / Pendientes / Completadas | Botones segmentados; el activo se marca con fondo, **texto en negrita** y `aria-pressed="true"` |
 
 ### 5.1 Foco y teclado
 - Todo elemento interactivo muestra un **contorno de foco visible**: 2 px sólido color primario con separación de 2 px (`:focus-visible`).
-- Orden de tabulación lógico: barra superior → formulario → filtros → lista.
+- Orden de tabulación lógico: barra superior → "Nueva tarea" → buscador → filtros y orden → lista → paginación.
 - Es posible crear, completar y eliminar tareas usando solo el teclado.
 
 ---
@@ -315,8 +319,8 @@ Regla: en `estilos.css` **no se escriben colores ni medidas sueltas**; siempre s
 |---|---|---|---|
 | P-01 | Inicio de sesión | Móvil y escritorio; con error de credenciales | RF-04, RF-05, RF-30 |
 | P-02 | Registro | Móvil y escritorio; con errores de validación en tiempo real | RF-01 a RF-03, RF-30 |
-| P-03 | Lista de tareas | Móvil y escritorio; con tareas pendientes, completadas y vencidas; estado cargando (skeleton) | RF-11, RF-12, RF-18, RF-31 a RF-33 |
-| P-04 | Lista vacía | Sin tareas / sin resultados del filtro | RF-31 |
+| P-03 | Lista de tareas | Móvil y escritorio; con tareas pendientes, completadas y vencidas; buscador y orden; estado cargando (skeleton) | RF-11, RF-12, RF-18, RF-25, RF-26, RF-31 a RF-33, RF-36 |
+| P-04 | Lista vacía | Sin tareas / sin resultados del filtro / sin resultados de la búsqueda | RF-31, RF-36 |
 | P-05 | Crear y editar tarea | Modal con help text, contador y errores de validación | RF-10, RF-14, RF-20 a RF-24 |
 | P-06 | Más detalles y confirmar eliminación | Modales | RF-13, RF-16, RF-32 |
 | P-07 | Mensajes | Toasts de éxito y de error | RF-34 |
@@ -334,8 +338,8 @@ El formulario de tarea tiene 5 campos (título, descripción, prioridad, fecha d
 El campo de fin usa `min` igual a la fecha de inicio, para que el calendario no deje elegir una anterior.
 
 ### 7.1 Proceso
-1. **Wireframes** (baja fidelidad) de P-01 a P-08 → se aprueba la estructura. ✓ **Aprobados el 9 dic 2026** (versión móvil, en el lienzo de diseño de Claude "Wireframes task-manager-web"). Falta la versión de escritorio de P-01 a P-03.
-2. **Mockups** (alta fidelidad) aplicando esta guía → se aprueba el aspecto. ✓ **Aprobados el 9 dic 2026** (versión móvil de P-01 a P-08, en el mismo lienzo, sección "Mockups móvil · terracota"). Falta la versión de escritorio de P-01 a P-03. **Ajuste pendiente (ADR-013):** P-03 (tarjeta con inicio → fin estimada), P-05 (dos campos de fecha) y P-06 (fecha de cierre en "Más detalles").
+1. **Wireframes** (baja fidelidad) de P-01 a P-08 → se aprueba la estructura. ✓ **Aprobados el 9 dic 2026** (versión móvil, en el lienzo de diseño de Claude "Wireframes task-manager-web"). ✓ Escritorio de P-01 a P-03 **aprobado el 15 dic 2026**.
+2. **Mockups** (alta fidelidad) aplicando esta guía → se aprueba el aspecto. ✓ **Aprobados el 9 dic 2026** (versión móvil de P-01 a P-08, en el mismo lienzo, sección "Mockups móvil · terracota"). ✓ **Escritorio aprobado (15 dic 2026):** sección "Mockups escritorio · P-01 a P-03" del lienzo: P-01 y P-02 con panel de marca a la izquierda; P-03 como tabla. ✓ **Ajuste ADR-013 aprobado (15 dic 2026):** P-03 ("9 dic → 12 dic", "Desde 10 dic", "Cerrada el 8 dic"), P-05 (fecha de inicio con hoy + fecha fin aproximada opcional, cada una con su help text) y P-06 (inicio, fin aproximado y cierre real en "Más detalles"). ✓ **Buscador y orden (PA-14), aprobados el 15 dic 2026:** P-03 escritorio con buscador y encabezados ordenables; P-03 móvil con buscador y "Ordenar por"; P-04 escritorio "Sin resultados de la búsqueda".
 3. **Prototipo** navegable (opcional) → se valida el flujo.
 4. Construcción en HTML + CSS + Alpine.js (Etapa 5B).
 
@@ -375,9 +379,9 @@ El campo de fin usa `min` igual a la fecha de inicio, para que el calendario no 
 
 | # | Decisión | Propuesta |
 |---|---|---|
-| G-01 | Nombre visible del producto | "Tareas" |
+| G-01 | Nombre visible del producto | **Aprobado (15 dic 2026):** "Tareas" |
 | G-02 | Color primario | **Aprobado (9 dic 2026):** base de neutros cálidos + acento terracota `#B23A1E` (opción A) |
-| G-03 | Fuente | Inter, alojada localmente |
+| G-03 | Fuente | **Aprobado (15 dic 2026):** Inter, alojada localmente en `public/fonts/` (funciona sin internet) |
 | G-04 | Mostrar "por Shonna Tech" | **Aprobado (9 dic 2026):** debajo del logo en login/registro y en el pie de página. Objetivo: que el repositorio público y la app muestren los proyectos de Eduar y de Shonna Tech |
 | G-05 | Crear y editar en modal o en panel lateral | Modal (hoja inferior en móvil) — aprobado con los wireframes (9 dic 2026) |
 | G-06 | Herramienta de mockups | Lienzo de diseño de Claude — usado para los wireframes aprobados (9 dic 2026) |
@@ -390,7 +394,8 @@ El campo de fin usa `min` igual a la fecha de inicio, para que el calendario no 
 
 Este proyecto aplica completo el estándar **`estandares-ui-ux-shonna`**:
 - Mobile-first.
-- Tablas de 4 a 5 columnas con "Opciones" ⋮ y "Más detalles", y la fila entera clicable. *En este proyecto la lista de tareas se diseñó como **tarjetas** con menú ⋮ y la tarjeta entera clicable (§5): ver PA-03.*
+- Buscador, orden por columna y estado en la URL (PA-14, resuelta el 15 dic 2026: se aplica el estándar §2.1).
+- Tablas de 4 a 5 columnas con "Opciones" ⋮ y "Más detalles", y la fila entera clicable. *Lista de tareas: tarjetas en móvil y tableta, tabla desde 1024 px (PA-03, resuelta el 15 dic 2026).*
 - Help text y validación en tiempo real con `pattern`, MIN y MAX.
 - Formularios por pasos cuando son largos, sin perder datos.
 - Estados de cargando, vacío y error.
@@ -413,8 +418,9 @@ Este proyecto aplica completo el estándar **`estandares-ui-ux-shonna`**:
 
 | ID | Pregunta | Opciones | Afecta |
 |---|---|---|---|
-| PA-03 | **Tarjetas o tabla.** La §11 dice que se aplica completo el estándar, incluidas las tablas de 4 a 5 columnas, pero la lista de tareas está diseñada como tarjetas (y así se aprobaron los wireframes). ¿Cómo se registra? | **A.** Tarjetas en todos los tamaños, registradas como excepción en §11.1 (cada tarea tiene título, descripción, prioridad y fecha: se lee mejor como tarjeta). **B.** Tarjetas en móvil y tabla desde 1024 px, como pide el estándar | §5, P-03, §11.1 |
+| PA-03 | ~~Tarjetas o tabla~~ **Resuelta (15 dic 2026, Eduar):** opción B, tarjetas en móvil y tableta y tabla desde 1024 px, como pide el estándar | — | §4.5, §5 |
 | ~~PA-09~~ | ~~Página 403 en P-08~~ | **Resuelta (2026-12-09):** se mantiene; la API responde 403 cuando el token CSRF no es válido (ADR-014) | P-08 |
-| PA-10 | **Mismo ámbar para "Media" y "Vencida".** La prioridad Media y el aviso de tarea vencida usan `--color-advertencia`. Se distinguen por el icono y el texto, pero en una misma tarjeta pueden verse iguales. ¿Se revisa en los mockups? | Revisar en el mockup de P-03 o dejarlo así | §2.3, §2.4 |
-| G-01 | Nombre visible del producto: ¿se aprueba "Tareas"? | — | §1.1 |
-| G-03 | Fuente: ¿se aprueba Inter alojada localmente? | — | §3.1 |
+| PA-10 | ~~Mismo ámbar para "Media" y "Vencida"~~ **Resuelta (15 dic 2026, Eduar):** se distinguen por forma. "Media" es etiqueta con fondo; "Vencida" es texto en negrita con icono de reloj, sin fondo | — | §2.3, §2.4 |
+| PA-14 | ~~Buscador y orden por columna~~ **Resuelta (15 dic 2026, Eduar):** opción B, se cumple el estándar §2.1. SRS 1.5 (RF-25, RF-26, RF-36), SDD 1.7 y `api.md` 1.3 | — | §5, RF-11, RF-18 |
+| G-01 | ~~Nombre visible~~ **Resuelta (15 dic 2026):** "Tareas" | — | §1.1 |
+| G-03 | ~~Fuente~~ **Resuelta (15 dic 2026):** Inter alojada localmente | — | §3.1 |
