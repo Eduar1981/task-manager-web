@@ -5,7 +5,10 @@
 // Alpine se importa desde public/vendor (versión CSP, alojada localmente: ADR-008 y ADR-015).
 
 import Alpine from "../vendor/alpine-csp.esm.min.js";
+import { avisos, storeAvisos } from "./componentes/avisos.js";
 import { tareas } from "./componentes/tareas.js";
 
+Alpine.store("avisos", storeAvisos); // estado compartido: this.$store.avisos
+Alpine.data("avisos", avisos);
 Alpine.data("tareas", tareas);
 Alpine.start();

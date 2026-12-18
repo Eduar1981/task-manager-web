@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.3 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.4 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -12,6 +12,7 @@
 | 1.1 | 2026-12-15 | Cierre de la iteración 4 (MVC) | RNF-11 |
 | 1.2 | 2026-12-15 | Avance de la iteración 5A: escritorio, ajustes de ADR-013 y decisiones PA-03, PA-10 y G-01 | RNF-15 |
 | 1.3 | 2026-12-15 | **Cierre de la iteración 5A.** Mockups de escritorio aprobados, G-03 y PA-14 resueltas; buscar y ordenar se agregan a la 5B (API y pantalla) y a la 6 (SQL) | RF-25, RF-26, RF-36 |
+| 1.4 | 2026-12-15 | Avance de la 5B: crear, editar, completar y eliminar desde la interfaz (formulario P-05, detalle P-06, avisos P-07); `toast.js` pasa a llamarse `avisos.js` | RF-30, RF-32, RF-34 |
 
 ---
 
@@ -167,8 +168,10 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [ ] `public/`: `index.html`, `login.html`, `registro.html` y las páginas de error de P-08 (404, 401, 403, 500, 503, sin conexión).
 - [x] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores sueltos.
 - [x] Recursos locales: Inter `.woff2`, iconos Lucide SVG (en línea), `logo.svg`, Alpine **versión CSP** en `vendor/` (ADR-008).
-- [ ] `js/api.js` (lee `ok`, `mensaje`, `datos` y `errores`; un 401 lleva a login) y los componentes `tareas.js`, `auth.js` y `toast.js` con `Alpine.data()` (ADR-009).
-- [ ] Formulario P-05 con los límites del validador (`maxlength` 150 y 1000; `min` de la fecha fin = fecha de inicio) y validación en tiempo real.
+- [x] `js/api.js` (lee `ok`, `mensaje`, `datos` y `errores`) y los componentes `tareas.js`, `formulario-tarea.js` y `avisos.js` (antes `toast.js`) con `Alpine.data()` y `Alpine.store()` (ADR-009), 2026-12-15.
+- [x] Crear, editar, completar y eliminar desde la lista: modales P-05 y P-06, confirmación al eliminar, menú ⋮, avisos P-07 y borrador automático (RF-30, RF-32, RF-34). 38 comprobaciones de punta a punta correctas (2026-12-15).
+- [ ] `auth.js` y que un 401 lleve a `login.html` (depende de la etapa 7).
+- [x] Formulario P-05 con los límites del validador (`maxlength` 150 y 1000; `min` de la fecha fin = fecha de inicio) y validación en tiempo real, 2026-12-15.
 - [x] `express.static` y `helmet` con su CSP; **ADR-015** (Alpine CSP).
 - [ ] Checklist de accesibilidad de la guía §8 y Lighthouse ≥ 90.
 

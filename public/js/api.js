@@ -46,6 +46,35 @@ async function pedir(ruta, opciones = {}) {
     return cuerpo;
 }
 
+/** Envía un objeto como JSON (POST y PATCH). */
+function enviarJson(metodo, ruta, datos) {
+    return pedir(ruta, {
+        method: metodo,
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(datos),
+    });
+}
+
+/** POST /tareas (RF-10). */
+export function crearTarea(datos) {
+    return enviarJson("POST", "/tareas", datos);
+}
+
+/** PATCH /tareas/{id} con los campos editados (RF-14). */
+export function editarTarea(id, datos) {
+    return enviarJson("PATCH", `/tareas/${encodeURIComponent(id)}`, datos);
+}
+
+/** PATCH /tareas/{id} con { completada } (RF-15). */
+export function cambiarCompletada(id, completada) {
+    return enviarJson("PATCH", `/tareas/${encodeURIComponent(id)}`, { completada });
+}
+
+/** DELETE /tareas/{id}: eliminación lógica (RF-16). */
+export function eliminarTarea(id) {
+    return pedir(`/tareas/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 /**
  * GET /tareas con filtros, búsqueda, orden y paginación (RF-11, RF-12, RF-19, RF-25, RF-26).
  * Solo envía los parámetros que tienen valor.

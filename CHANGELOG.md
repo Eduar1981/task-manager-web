@@ -17,6 +17,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
   - `css/tokens.css` (guía §6) y `css/estilos.css` mobile-first; Inter local (`fonts/`, licencia OFL); logo y favicon.
   - `js/api.js` (único archivo con `fetch`), `js/componentes/tareas.js` y `js/main.js`; Alpine CSP 3.17.6 local en `vendor/`.
 - **ADR-015:** Alpine versión CSP con una CSP estricta.
+- **Interfaz, segundo paso: crear, editar, completar y eliminar** (RF-30, RF-32, RF-34), sin salir de la lista:
+  - Formulario P-05 en un **modal** (`<dialog>` nativo; hoja inferior en móvil) para crear y editar: help text, contadores 0/150 y 0/1000, validación al escribir con los mismos mensajes del servidor, fecha fin con `min` = fecha de inicio, foco en el primer campo con error, botón deshabilitado con errores y "Guardando…" con spinner. Los errores 400 del servidor se muestran en su campo sin borrar lo escrito.
+  - **Borrador automático** del formulario de crear en `localStorage` (500 ms, caduca a los 7 días): al volver aparece "Recuperamos lo que estabas llenando" con "Descartar borrador"; se borra al crear la tarea.
+  - Casilla para **completar** o reabrir desde la tarjeta o la fila; el clic en la casilla no abre el detalle.
+  - Menú **⋮ Opciones** con "Más detalles", "Editar" y "Eliminar"; se cierra con clic afuera o Esc. Toda la fila o tarjeta abre el **detalle** (P-06) en un modal.
+  - **Eliminar** pide confirmación nombrando la tarea ("¿Seguro que quieres eliminar «X»?", foco en "Cancelar").
+  - **Avisos (toasts, P-07)** de éxito y de error con icono, que se cierran solos a los 4 s o con ✕.
+  - Botón "Nueva tarea" en el encabezado (escritorio) y en una barra fija inferior (móvil); el estado vacío ofrece "Crear la primera tarea".
+  - Archivos nuevos: `js/componentes/avisos.js` (antes planeado como `toast.js`), `js/componentes/formulario-tarea.js` y `js/utilidades/fechas.js` (fecha de hoy en Colombia y formatos es-CO). `js/api.js` suma `crearTarea`, `editarTarea`, `cambiarCompletada` y `eliminarTarea`.
 
 #### Seguridad
 - **`helmet`** en todas las respuestas, con CSP estricta: scripts, estilos, fuentes y `fetch` solo desde nuestro servidor; sin `'unsafe-eval'` ni estilos en línea (ADR-015).
@@ -28,10 +37,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - 7 comprobaciones de textos dañados (POST, PATCH y `buscar`), todas correctas.
 - Eduar verificó en Git Bash: `buscar=TONER` encuentra "Comprar tóner" y `orden=estado` responde 400.
 - Interfaz probada en Edge (sin ventana) a 360, 390, 1100 y 1280 px: sin scroll horizontal, sin errores ni bloqueos de la CSP en la consola; búsqueda desde la URL, sin resultados, filtro Completadas, orden por prioridad y página 2 de 3. Foto de la API: 47/48 iguales (solo cambia `/`, que ahora es la página).
+- Segundo paso probado de punta a punta en Edge (sin ventana) con 38 comprobaciones, todas correctas: validación y foco, errores del servidor sin perder lo escrito, crear, completar, menú ⋮, editar, detalle, eliminar con confirmación, borrador recuperado tras recargar y móvil sin scroll horizontal. API: foto 47/48 (igual que antes), buscar 20/20 y textos dañados 7/7.
+
+#### Corregido
+- **Scroll horizontal en el celular con letra grande:** Eduar lo vio en Chrome (iPhone 16, 393 px). Si el navegador o el teléfono agranda el texto, los filtros "Todas / Pendientes / Completadas" no cabían en una línea y empujaban la página hacia el lado (el ⋮ quedaba fuera de la pantalla). Ahora los filtros y "Ordenar por" bajan de línea cuando no caben, sin partir palabras, y el selector nunca pasa del ancho de la pantalla. Probado con texto al 100 %, 125 %, 150 % y 200 % a 320, 360 y 393 px: sin scroll horizontal.
 
 #### Cambiado
 - `GET /` ya no responde "¡Hola!": entrega `public/index.html`.
 - Guía de diseño 1.8 (tokens nuevos; regla de tokens precisada por Eduar: colores siempre con tokens, medidas de un solo componente escritas directamente) y SDD 1.8.
+- SDD 1.9 (archivos del frontend en §2.4 y §3) e iteraciones 1.4.
 
 ### Etapa 5A — Diseño UI (cerrada el 2026-12-15)
 

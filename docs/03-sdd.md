@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.8 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.9 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -19,6 +19,7 @@
 | 1.6 | 2026-12-15 | **Etapa 4 implementada:** `tareas.routes.js` dividido en `controllers/tareas.controller.js` y `models/tarea.model.js`; `config/env.js` valida `PORT` y `NODE_ENV`. El modelo es asíncrono desde ya y devuelve copias, para que en la etapa 6 solo cambie el modelo (§2.2, §3) | RNF-11 |
 | 1.7 | 2026-12-15 | **Buscar y ordenar** la lista (PA-14, SRS 1.5): parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (§5), cómo se hacen en SQL sin abrir la puerta a inyección (§5) y nota de rendimiento de la búsqueda (§4.2) | RF-25, RF-26, RF-36 |
 | 1.8 | 2026-12-15 | **Etapa 5B, primer paso:** `helmet` con CSP estricta y `express.static` (§3, §6); decisión de §6.1 → **ADR-015** (Alpine versión CSP como módulo ES en `public/vendor/alpine-csp.esm.min.js`); iconos Lucide en línea dentro del HTML en lugar de la carpeta `icons/` (§3) | RNF-15 a RNF-18, RF-31, RF-33, RF-36 |
+| 1.9 | 2026-12-15 | **Etapa 5B, segundo paso:** organización del frontend (§2.4, §3): el formulario de crear y editar sale de `tareas.js` a `formulario-tarea.js`; `toast.js` pasa a llamarse `avisos.js` (`Alpine.store('avisos')`); nueva carpeta `js/utilidades/` con `fechas.js` | RF-30, RF-32, RF-34 |
 
 ---
 
@@ -117,9 +118,11 @@ sequenceDiagram
 | Archivo | Responsabilidad |
 |---|---|
 | `js/api.js` | Funciones `fetch` reutilizables (`listarTareas`, `crearTarea`…). Manejo común de errores y de 401 (redirige a login) |
-| `js/componentes/tareas.js` | Componente Alpine `Alpine.data('tareas', ...)`: estado (lista, filtro, cargando) y métodos (crear, editar, completar, eliminar) |
+| `js/componentes/tareas.js` | Componente Alpine `Alpine.data('tareas', ...)`: lista (buscar, filtrar, ordenar, paginar), menú ⋮, detalle, completar y eliminar. Se une con `formulario-tarea.js` en un solo componente |
+| `js/componentes/formulario-tarea.js` | Formulario de crear y editar (P-05): validación en tiempo real con los límites del validador, errores del servidor por campo y borrador en `localStorage` |
 | `js/componentes/auth.js` | Componentes de login y registro |
-| `js/componentes/toast.js` | Mensajes de éxito/error (`Alpine.store('toast')`) |
+| `js/componentes/avisos.js` | Avisos (toasts) de éxito y error: `Alpine.store('avisos')`, que cualquier componente usa, y el componente que los dibuja |
+| `js/utilidades/fechas.js` | Fecha de hoy en Colombia y fechas en formato es-CO |
 | `js/main.js` | Registra los componentes y arranca Alpine |
 
 Reglas:
@@ -147,10 +150,13 @@ task-manager-web/
 │   └── js/                  # Iconos Lucide: SVG en línea dentro del HTML (sin carpeta icons/)
 │       ├── api.js           # ✅ 5B — Único archivo que usa fetch
 │       ├── main.js          # ✅ 5B — Registra componentes y arranca Alpine
-│       └── componentes/
-│           ├── tareas.js    # ✅ 5B — Lista: buscar, filtrar, ordenar, paginar
-│           ├── auth.js
-│           └── toast.js
+│       ├── componentes/
+│       │   ├── tareas.js    # ✅ 5B — Lista, menú ⋮, detalle, completar y eliminar
+│       │   ├── formulario-tarea.js # ✅ 5B — Crear y editar (P-05) con borrador
+│       │   ├── avisos.js    # ✅ 5B — Toasts de éxito y error (P-07)
+│       │   └── auth.js
+│       └── utilidades/
+│           └── fechas.js    # ✅ 5B — Hoy en Colombia y formatos es-CO
 ├── src/
 │   ├── app.js               # ✅ Crea y configura la app Express (sin listen)
 │   ├── server.js            # ✅ Arranca el servidor (listen) — punto de entrada

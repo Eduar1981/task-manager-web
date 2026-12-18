@@ -20,7 +20,14 @@
   </header>
 
   <main class="principal" x-data="tareas">
-    <h1 class="titulo-pagina">Mis tareas</h1>
+    <div class="encabezado-pagina">
+      <h1 class="titulo-pagina">Mis tareas</h1>
+      <!-- Acción principal en escritorio (en móvil va fija abajo) -->
+      <button type="button" class="boton boton--primario solo-escritorio" @click="abrirCrear">
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Nueva tarea
+      </button>
+    </div>
 
     <noscript><p>Para usar Tareas necesitas activar JavaScript en tu navegador.</p></noscript>
 
@@ -85,6 +92,10 @@
       </div>
       <h2 class="aviso__titulo">Aún no tienes tareas</h2>
       <p class="aviso__texto">Aquí verás lo que tienes pendiente, lo más urgente primero.</p>
+      <button type="button" class="boton boton--primario" @click="abrirCrear">
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Crear la primera tarea
+      </button>
     </div>
 
     <!-- Estado: sin resultados del filtro -->
@@ -108,16 +119,16 @@
 
     <!-- Estado: con datos -->
     <section x-show="hayTareas" x-cloak aria-label="Lista de tareas">
-      <!-- Móvil y tableta: tarjetas -->
+      <!-- Móvil y tableta: tarjetas. Toda la tarjeta abre "Más detalles". -->
       <ul class="tarjetas">
         <template x-for="tarea in tareas" :key="tarea.id">
-          <li class="tarjeta">
-            <span class="casilla" role="img" :aria-label="estadoTexto(tarea)">
+          <li class="tarjeta clicable" @click="verDetalle(tarea)">
+            <button type="button" class="casilla" :aria-label="textoCasilla(tarea)" :disabled="estaProcesando(tarea)" @click.stop="alternarCompletada(tarea)">
               <span class="casilla__cuadro" x-show="!tarea.completada"></span>
               <span class="casilla__cuadro casilla__cuadro--marcada" x-show="tarea.completada">
                 <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
               </span>
-            </span>
+            </button>
             <div class="tarjeta__cuerpo">
               <span :class="tituloClase(tarea)" x-text="tarea.titulo"></span>
               <span class="tarjeta__descripcion" x-show="tarea.descripcion" x-text="tarea.descripcion"></span>
@@ -139,17 +150,36 @@
                 </span>
               </div>
             </div>
+            <div class="menu" @click.stop="ignorarClic">
+              <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
+                <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+              </button>
+              <div class="menu__lista" role="menu" :aria-label="textoOpciones(tarea)" x-show="menuEstaAbierto(tarea)" x-cloak>
+                <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
+                  <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                  Más detalles
+                </button>
+                <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
+                  <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  Editar
+                </button>
+                <button type="button" role="menuitem" class="menu__opcion menu__opcion--peligro" @click="pedirEliminar(tarea)">
+                  <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  Eliminar
+                </button>
+              </div>
+            </div>
           </li>
         </template>
       </ul>
 
-      <!-- Laptop y PC (≥ 1024 px): tabla (PA-03) -->
+      <!-- Laptop y PC (≥ 1024 px): tabla (PA-03). Toda la fila abre "Más detalles". -->
       <div class="tabla-caja">
         <table class="tabla">
           <caption class="solo-lector">Mis tareas</caption>
           <thead>
             <tr>
-              <th scope="col" class="tabla__col-casilla"><span class="solo-lector">Estado</span></th>
+              <th scope="col" class="tabla__col-casilla"><span class="solo-lector">Completar</span></th>
               <th scope="col" :aria-sort="ariaSort('titulo')">
                 <button type="button" class="orden-columna" :class="claseOrden('titulo')" @click="ordenarPor('titulo')">
                   Tarea
@@ -174,18 +204,19 @@
                   <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('fecha_fin_estimada') === 'desc'"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
                 </button>
               </th>
+              <th scope="col" class="tabla__col-opciones">Opciones</th>
             </tr>
           </thead>
           <tbody>
             <template x-for="tarea in tareas" :key="tarea.id">
-              <tr>
+              <tr class="clicable" @click="verDetalle(tarea)">
                 <td class="tabla__celda-casilla">
-                  <span class="casilla" role="img" :aria-label="estadoTexto(tarea)">
+                  <button type="button" class="casilla" :aria-label="textoCasilla(tarea)" :disabled="estaProcesando(tarea)" @click.stop="alternarCompletada(tarea)">
                     <span class="casilla__cuadro" x-show="!tarea.completada"></span>
                     <span class="casilla__cuadro casilla__cuadro--marcada" x-show="tarea.completada">
                       <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                     </span>
-                  </span>
+                  </button>
                 </td>
                 <td>
                   <span :class="tituloClase(tarea)" x-text="tarea.titulo"></span>
@@ -206,6 +237,27 @@
                       <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                       Vencida
                     </span>
+                  </div>
+                </td>
+                <td class="tabla__celda-opciones">
+                  <div class="menu" @click.stop="ignorarClic">
+                    <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
+                      <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                    </button>
+                    <div class="menu__lista" role="menu" :aria-label="textoOpciones(tarea)" x-show="menuEstaAbierto(tarea)" x-cloak>
+                      <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
+                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                        Más detalles
+                      </button>
+                      <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
+                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                        Editar
+                      </button>
+                      <button type="button" role="menuitem" class="menu__opcion menu__opcion--peligro" @click="pedirEliminar(tarea)">
+                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                        Eliminar
+                      </button>
+                    </div>
                   </div>
                 </td>
               </tr>
@@ -234,8 +286,177 @@
         </div>
       </nav>
     </section>
+
+    <!-- Acción principal en móvil y tableta: siempre visible, fija abajo (estándar §1) -->
+    <div class="barra-accion">
+      <button type="button" class="boton boton--primario boton--ancho" @click="abrirCrear">
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Nueva tarea
+      </button>
+    </div>
+
+    <!-- ===== Modal: crear y editar (P-05) ===== -->
+    <dialog class="dialogo" x-ref="dialogoFormulario" aria-labelledby="titulo-formulario">
+      <form class="formulario" novalidate @submit.prevent="guardarFormulario">
+        <div class="dialogo__cabecera">
+          <h2 id="titulo-formulario" class="dialogo__titulo" x-text="tituloFormulario"></h2>
+          <button type="button" class="boton boton--icono" aria-label="Cerrar" @click="cerrarFormulario">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="nota" role="status" x-show="borradorRecuperado">
+          <span>Recuperamos lo que estabas llenando.</span>
+          <button type="button" class="enlace" @click="descartarBorrador">Descartar borrador</button>
+        </div>
+        <div class="alerta-error" role="alert" x-show="hayMensajeFormulario">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span x-text="mensajeFormulario"></span>
+        </div>
+
+        <div class="campo">
+          <label for="campo-titulo" class="campo__etiqueta">Título <span aria-hidden="true">*</span></label>
+          <input id="campo-titulo" class="campo__control" type="text" maxlength="150" required autocomplete="off" autofocus
+                 aria-describedby="ayuda-titulo contador-titulo" :aria-invalid="tieneError('titulo')"
+                 x-model="formulario.titulo" @input="alEscribirCampo('titulo')" @blur="alSalirCampo('titulo')">
+          <div class="campo__pie">
+            <p id="ayuda-titulo" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneError('titulo')">Qué tienes que hacer, en pocas palabras.</span>
+              <span class="campo__error" x-show="tieneError('titulo')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorDe('titulo')"></span>
+              </span>
+            </p>
+            <span id="contador-titulo" class="campo__contador" x-text="contadorTitulo"></span>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="campo-descripcion" class="campo__etiqueta">Descripción (opcional)</label>
+          <textarea id="campo-descripcion" class="campo__control campo__control--area" maxlength="1000" rows="3"
+                    aria-describedby="ayuda-descripcion contador-descripcion" :aria-invalid="tieneError('descripcion')"
+                    x-model="formulario.descripcion" @input="alEscribirCampo('descripcion')" @blur="alSalirCampo('descripcion')"></textarea>
+          <div class="campo__pie">
+            <p id="ayuda-descripcion" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneError('descripcion')">Detalles que te ayuden a recordarla.</span>
+              <span class="campo__error" x-show="tieneError('descripcion')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorDe('descripcion')"></span>
+              </span>
+            </p>
+            <span id="contador-descripcion" class="campo__contador" x-text="contadorDescripcion"></span>
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="campo-prioridad" class="campo__etiqueta">Prioridad</label>
+          <select id="campo-prioridad" class="campo__control" aria-describedby="ayuda-prioridad"
+                  x-model="formulario.prioridad" @change="alEscribirCampo('prioridad')">
+            <option value="alta">Alta</option>
+            <option value="media">Media</option>
+            <option value="baja">Baja</option>
+          </select>
+          <p id="ayuda-prioridad" class="campo__ayuda">Si no estás seguro, deja Media.</p>
+        </div>
+
+        <div class="campo-doble">
+          <div class="campo">
+            <label for="campo-fecha_inicio" class="campo__etiqueta">Fecha de inicio <span aria-hidden="true">*</span></label>
+            <input id="campo-fecha_inicio" class="campo__control" type="date" required
+                   aria-describedby="ayuda-fecha_inicio" :aria-invalid="tieneError('fecha_inicio')"
+                   x-model="formulario.fecha_inicio" @input="alEscribirCampo('fecha_inicio')" @blur="alSalirCampo('fecha_inicio')">
+            <p id="ayuda-fecha_inicio" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneError('fecha_inicio')">Cuándo empiezas la tarea.</span>
+              <span class="campo__error" x-show="tieneError('fecha_inicio')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorDe('fecha_inicio')"></span>
+              </span>
+            </p>
+          </div>
+          <div class="campo">
+            <label for="campo-fecha_fin_estimada" class="campo__etiqueta">Fecha fin aproximada (opcional)</label>
+            <input id="campo-fecha_fin_estimada" class="campo__control" type="date" :min="formulario.fecha_inicio"
+                   aria-describedby="ayuda-fecha_fin_estimada" :aria-invalid="tieneError('fecha_fin_estimada')"
+                   x-model="formulario.fecha_fin_estimada" @input="alEscribirCampo('fecha_fin_estimada')" @blur="alSalirCampo('fecha_fin_estimada')">
+            <p id="ayuda-fecha_fin_estimada" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneError('fecha_fin_estimada')">Cuándo crees que la terminarás. El cierre real es cuando la marcas como completada.</span>
+              <span class="campo__error" x-show="tieneError('fecha_fin_estimada')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorDe('fecha_fin_estimada')"></span>
+              </span>
+            </p>
+          </div>
+        </div>
+
+        <div class="dialogo__acciones">
+          <button type="button" class="boton boton--secundario" @click="cerrarFormulario">Cancelar</button>
+          <button type="submit" class="boton boton--primario" :disabled="guardarDeshabilitado">
+            <span class="cargador" aria-hidden="true" x-show="guardando"></span>
+            <span x-text="textoGuardar"></span>
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ===== Modal: Más detalles (P-06) ===== -->
+    <dialog class="dialogo" x-ref="dialogoDetalle" aria-labelledby="titulo-detalle">
+      <template x-if="hayTareaSeleccionada">
+        <div>
+          <div class="dialogo__cabecera">
+            <h2 id="titulo-detalle" class="dialogo__titulo" x-text="detalle.titulo"></h2>
+            <button type="button" class="boton boton--icono" aria-label="Cerrar" @click="cerrarDetalle">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <dl class="detalle">
+            <div class="detalle__fila detalle__fila--ancha"><dt>Descripción</dt><dd x-text="detalle.descripcion"></dd></div>
+            <div class="detalle__fila"><dt>Prioridad</dt><dd x-text="detalle.prioridad"></dd></div>
+            <div class="detalle__fila"><dt>Estado</dt><dd x-text="detalle.estado"></dd></div>
+            <div class="detalle__fila"><dt>Fecha de inicio</dt><dd x-text="detalle.inicio"></dd></div>
+            <div class="detalle__fila"><dt>Fin aproximado</dt><dd x-text="detalle.fin"></dd></div>
+            <div class="detalle__fila"><dt>Cierre real</dt><dd x-text="detalle.cierre"></dd></div>
+            <div class="detalle__fila"><dt>Creada</dt><dd x-text="detalle.creada"></dd></div>
+          </dl>
+          <div class="dialogo__acciones">
+            <button type="button" class="boton boton--peligro-texto" @click="eliminarSeleccionada">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              Eliminar
+            </button>
+            <button type="button" class="boton boton--secundario" @click="editarSeleccionada">Editar</button>
+            <button type="button" class="boton boton--primario" autofocus @click="cerrarDetalle">Cerrar</button>
+          </div>
+        </div>
+      </template>
+    </dialog>
+
+    <!-- ===== Modal: confirmar eliminación (P-06, RF-16) ===== -->
+    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoEliminar" aria-labelledby="titulo-eliminar" aria-describedby="texto-eliminar">
+      <h2 id="titulo-eliminar" class="dialogo__titulo" x-text="preguntaEliminar"></h2>
+      <p id="texto-eliminar" class="dialogo__texto">Ya no podrás verla ni usarla.</p>
+      <div class="dialogo__acciones">
+        <button type="button" class="boton boton--secundario" autofocus @click="cancelarEliminar">Cancelar</button>
+        <button type="button" class="boton boton--peligro" :disabled="eliminando" @click="confirmarEliminar">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+          <span x-text="textoEliminando"></span>
+        </button>
+      </div>
+    </dialog>
   </main>
 
   <footer class="pie">Tareas · por Shonna Tech</footer>
+
+  <!-- Mensajes de éxito y de error (P-07, RF-34) -->
+  <div class="avisos" x-data="avisos" role="status" aria-live="polite">
+    <template x-for="aviso in lista" :key="aviso.id">
+      <div :class="clase(aviso)">
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="esExito(aviso)"><path d="M20 6 9 17l-5-5"/></svg>
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="!esExito(aviso)"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <span class="aviso-flotante__texto" x-text="aviso.texto"></span>
+        <button type="button" class="boton boton--icono aviso-flotante__cerrar" aria-label="Cerrar mensaje" @click="cerrar(aviso)">
+          <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </template>
+  </div>
 </body>
 </html>

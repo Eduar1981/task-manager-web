@@ -1,15 +1,20 @@
-// tareas.js — Componente Alpine de la lista de tareas (P-03, P-04).
+// tareas.js — Componente Alpine de la pantalla de tareas (P-03 a P-06).
 // Alpine.data("tareas", tareas): el HTML usa x-data="tareas" y solo lee
 // propiedades y llama métodos de este objeto. La lógica vive aquí y no en el
-// HTML (ADR-009), que además es lo que exige la versión CSP de Alpine.
+// HTML (ADR-009), que además es lo que exige la versión CSP de Alpine (ADR-015).
 //
 // Idea clave de Alpine: el estado es REACTIVO. Cuando cambias this.tareas o
 // this.estado, Alpine vuelve a pintar solo las partes del HTML que los usan.
 // No hay que buscar elementos con getElementById ni armar HTML a mano.
+//
+// El componente se arma con dos partes:
+//   - esta (lista, menú ⋮, Más detalles, completar y eliminar)
+//   - formularioTarea() en formulario-tarea.js (crear y editar)
 
-import { listarTareas } from "../api.js";
+import { cambiarCompletada, eliminarTarea, listarTareas } from "../api.js";
+import { fechaCorta, fechaLarga } from "../utilidades/fechas.js";
+import { formularioTarea } from "./formulario-tarea.js";
 
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
 const PRIORIDADES = { alta: "Alta", media: "Media", baja: "Baja" };
 const POR_PAGINA_VALIDOS = [10, 20, 50];
 const ORDENES_VALIDOS = ["titulo", "prioridad", "fecha_fin_estimada"];
@@ -21,14 +26,21 @@ const OPCIONES_ORDEN_MOVIL = {
     fecha: { orden: "fecha_fin_estimada", dir: "asc" },
 };
 
-/** "2026-12-09" → "9 dic" (y el año si no es el actual). Sin new Date(): evita líos de zona horaria. */
-function fechaCorta(aaaaMmDd) {
-    const [anio, mes, dia] = aaaaMmDd.slice(0, 10).split("-").map(Number);
-    const texto = `${dia} ${MESES[mes - 1]}`;
-    return anio === new Date().getFullYear() ? texto : `${texto} ${anio}`;
+/**
+ * Une varias partes en un solo objeto CONSERVANDO los getters.
+ * ({ ...a, ...b } los ejecutaría una vez y guardaría el valor, y dejarían de actualizarse.)
+ */
+function combinar(...partes) {
+    const resultado = {};
+    for (const parte of partes) Object.defineProperties(resultado, Object.getOwnPropertyDescriptors(parte));
+    return resultado;
 }
 
 export function tareas() {
+    return combinar(lista(), formularioTarea());
+}
+
+function lista() {
     return {
         // ---------- Estado ----------
         tareas: [],
@@ -44,11 +56,20 @@ export function tareas() {
         porPagina: 20,
         temporizador: null,
         peticionActual: 0,
+        menuAbierto: null, // id de la tarea con el menú ⋮ abierto
+        tareaSeleccionada: null, // la de "Más detalles" o la que se va a eliminar
+        eliminando: false,
+        procesando: {}, // { [id]: true } mientras se completa o reabre una tarea
 
         // Alpine llama a init() solo, al arrancar el componente.
         init() {
             this.leerUrl();
             this.cargar();
+            // Un clic en cualquier parte cierra el menú ⋮ (el menú detiene sus propios clics).
+            document.addEventListener("click", () => this.cerrarMenu());
+            document.addEventListener("keydown", (evento) => {
+                if (evento.key === "Escape") this.cerrarMenu();
+            });
         },
 
         // ---------- Datos ----------
@@ -76,7 +97,7 @@ export function tareas() {
             }
         },
 
-        // ---------- Acciones del usuario ----------
+        // ---------- Buscar, filtrar, ordenar, paginar ----------
         /** Buscador (RF-36): espera 300 ms después de la última tecla y vuelve a la página 1. */
         alEscribir() {
             clearTimeout(this.temporizador);
@@ -143,6 +164,79 @@ export function tareas() {
         reintentar() {
             this.cargar();
         },
+
+        // ---------- Menú ⋮ ----------
+        alternarMenu(tarea) {
+            this.menuAbierto = this.menuAbierto === tarea.id ? null : tarea.id;
+        },
+        cerrarMenu() {
+            this.menuAbierto = null;
+        },
+        menuEstaAbierto(tarea) { return this.menuAbierto === tarea.id; },
+        /**
+         * El contenedor del menú usa @click.stop="ignorarClic": el modificador .stop
+         * evita que el clic llegue a la fila (que abriría "Más detalles") y al
+         * documento (que cerraría el menú). La versión CSP de Alpine no acepta una
+         * expresión vacía, por eso hay un método que no hace nada.
+         */
+        ignorarClic() {},
+
+        // ---------- Más detalles (P-06) ----------
+        verDetalle(tarea) {
+            this.cerrarMenu();
+            this.tareaSeleccionada = tarea;
+            this.$refs.dialogoDetalle.showModal();
+        },
+        cerrarDialogo(nombre) {
+            const dialogo = this.$refs[nombre];
+            if (dialogo?.open) dialogo.close(); // el navegador devuelve el foco al botón que lo abrió
+        },
+        cerrarDetalle() { this.cerrarDialogo("dialogoDetalle"); },
+        editarSeleccionada() { this.abrirEditar(this.tareaSeleccionada); },
+
+        // ---------- Completar / reabrir (RF-15) ----------
+        async alternarCompletada(tarea) {
+            if (this.procesando[tarea.id]) return; // evita doble clic
+            this.procesando = { ...this.procesando, [tarea.id]: true };
+            try {
+                const respuesta = await cambiarCompletada(tarea.id, !tarea.completada);
+                this.$store.avisos.exito(respuesta.mensaje); // "Tarea completada." / "Tarea marcada como pendiente."
+                await this.cargar(); // el orden cambia: las completadas van al final (RF-18)
+            } catch (error) {
+                this.$store.avisos.error(error.status === 404 ? "Esa tarea ya no existe." : error.message);
+                if (error.status === 404) this.cargar();
+            } finally {
+                const { [tarea.id]: _quitado, ...resto } = this.procesando;
+                this.procesando = resto;
+            }
+        },
+        estaProcesando(tarea) { return Boolean(this.procesando[tarea.id]); },
+
+        // ---------- Eliminar (RF-16, con confirmación) ----------
+        pedirEliminar(tarea) {
+            this.cerrarMenu();
+            this.cerrarDialogo("dialogoDetalle");
+            this.tareaSeleccionada = tarea;
+            this.$refs.dialogoEliminar.showModal(); // el foco queda en "Cancelar" (autofocus)
+        },
+        eliminarSeleccionada() { this.pedirEliminar(this.tareaSeleccionada); },
+        cancelarEliminar() { this.cerrarDialogo("dialogoEliminar"); },
+        async confirmarEliminar() {
+            const tarea = this.tareaSeleccionada;
+            this.eliminando = true;
+            try {
+                await eliminarTarea(tarea.id);
+                this.cerrarDialogo("dialogoEliminar");
+                this.$store.avisos.exito(`«${tarea.titulo}» eliminada.`);
+            } catch (error) {
+                this.cerrarDialogo("dialogoEliminar");
+                this.$store.avisos.error(error.status === 404 ? "Esa tarea ya no existe." : error.message);
+            } finally {
+                this.eliminando = false;
+                this.cargar();
+            }
+        },
+        get textoEliminando() { return this.eliminando ? "Eliminando…" : "Sí, eliminar"; },
 
         // ---------- La URL guarda el estado (RF-36): recargar no pierde nada ----------
         leerUrl() {
@@ -211,12 +305,35 @@ export function tareas() {
         prioridadTexto(tarea) { return PRIORIDADES[tarea.prioridad]; },
         prioridadClase(tarea) { return `etiqueta etiqueta--${tarea.prioridad}`; },
         tituloClase(tarea) { return tarea.completada ? "titulo-tarea titulo-tarea--completada" : "titulo-tarea"; },
-        estadoTexto(tarea) { return tarea.completada ? "Completada" : "Pendiente"; },
+        textoCasilla(tarea) {
+            return tarea.completada ? `Marcar «${tarea.titulo}» como pendiente` : `Marcar «${tarea.titulo}» como completada`;
+        },
+        textoOpciones(tarea) { return `Opciones de «${tarea.titulo}»`; },
         /** "9 dic → 12 dic", "Desde 10 dic" o "Cerrada el 8 dic" (guía §5, ADR-013). */
         textoFechas(tarea) {
             if (tarea.completada && tarea.completada_en) return `Cerrada el ${fechaCorta(tarea.completada_en)}`;
             if (!tarea.fecha_fin_estimada) return `Desde ${fechaCorta(tarea.fecha_inicio)}`;
             return `${fechaCorta(tarea.fecha_inicio)} → ${fechaCorta(tarea.fecha_fin_estimada)}`;
+        },
+
+        // ---------- Datos de "Más detalles" y de la confirmación ----------
+        get hayTareaSeleccionada() { return this.tareaSeleccionada !== null; },
+        get detalle() {
+            const t = this.tareaSeleccionada;
+            if (!t) return {};
+            return {
+                titulo: t.titulo,
+                descripcion: t.descripcion ?? "Sin descripción",
+                prioridad: PRIORIDADES[t.prioridad],
+                estado: t.completada ? "Completada" : t.vencida ? "Pendiente · Vencida" : "Pendiente",
+                inicio: fechaLarga(t.fecha_inicio),
+                fin: t.fecha_fin_estimada ? fechaLarga(t.fecha_fin_estimada) : "Sin fecha fin",
+                cierre: t.completada_en ? fechaLarga(t.completada_en) : "Aún pendiente",
+                creada: fechaLarga(t.creado_en),
+            };
+        },
+        get preguntaEliminar() {
+            return this.tareaSeleccionada ? `¿Seguro que quieres eliminar «${this.tareaSeleccionada.titulo}»?` : "";
         },
     };
 }
