@@ -7,6 +7,7 @@
 
 import { responderError } from "../helpers/respuestas.js";
 import { registrarError } from "../helpers/registrarError.js";
+import { enviarPaginaError } from "./paginasError.js";
 
 // Errores conocidos que genera express.json() (body-parser): no son fallas del servidor.
 const ERRORES_DE_ENTRADA = {
@@ -39,6 +40,10 @@ export function manejarErrores(error, req, res, next) {
     if (req.originalUrl.startsWith("/api/")) {
         return responderError(res, status, mensaje);
     }
-    // Rutas web: texto simple hasta que existan las páginas de error (P-08, etapa 5B).
+    // Rutas web: un error del servidor muestra la página 500 (P-08), sin detalles técnicos.
+    if (status >= 500) {
+        return enviarPaginaError(res, status, "500.html", mensaje);
+    }
+    // Otros errores web (ej. una dirección mal codificada, 400): texto simple y claro.
     return res.status(status).type("text/plain; charset=utf-8").send(mensaje);
 }

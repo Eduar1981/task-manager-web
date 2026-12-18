@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Página no encontrada · Tareas</title>
+  <!-- Rutas absolutas (/css/...): esta página se muestra en cualquier URL que no exista,
+       por ejemplo /a/b/c, y una ruta relativa (css/...) buscaría /a/b/css/... -->
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="cabecera__contenido">
+      <a class="marca" href="/" aria-label="Tareas, ir al inicio">
+        <img class="marca__logo" src="/img/logo.svg" alt="">
+        <span aria-hidden="true">Tareas</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- P-08: página de error sin JavaScript, para que se vea aunque algo más falle -->
+  <main class="principal principal--error">
+    <section class="aviso aviso--pagina" aria-labelledby="titulo-error">
+      <p class="aviso__codigo" aria-hidden="true">404</p>
+      <h1 class="aviso__titulo" id="titulo-error">No encontramos esta página</h1>
+      <p class="aviso__texto">Puede que el enlace esté mal escrito o que la página ya no exista.</p>
+      <a class="boton boton--primario boton--salida" href="/">Ir a mis tareas</a>
+    </section>
+  </main>
+
+  <footer class="pie">Tareas · por Shonna Tech</footer>
+</body>
+</html>

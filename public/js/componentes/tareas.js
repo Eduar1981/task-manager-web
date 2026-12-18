@@ -70,6 +70,8 @@ function lista() {
             document.addEventListener("keydown", (evento) => {
                 if (evento.key === "Escape") this.cerrarMenu();
             });
+            // Volvió el internet (P-08 "Reintentaremos al volver"): se recarga la lista sola.
+            window.addEventListener("online", () => this.cargar());
         },
 
         // ---------- Datos ----------

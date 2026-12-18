@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Algo falló · Tareas</title>
+  <!-- Rutas absolutas: esta página puede salir en cualquier URL (ver 404.html) -->
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="cabecera__contenido">
+      <a class="marca" href="/" aria-label="Tareas, ir al inicio">
+        <img class="marca__logo" src="/img/logo.svg" alt="">
+        <span aria-hidden="true">Tareas</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- P-08: nunca se muestra el detalle técnico; ese va a storage/logs/ (RNF-07) -->
+  <main class="principal principal--error">
+    <section class="aviso aviso--pagina" aria-labelledby="titulo-error">
+      <p class="aviso__codigo" aria-hidden="true">500</p>
+      <h1 class="aviso__titulo" id="titulo-error">Algo falló de nuestro lado</h1>
+      <p class="aviso__texto">No es tu culpa. Ya quedó registrado para revisarlo. Intenta de nuevo en unos minutos.</p>
+      <!-- href="" apunta a la misma dirección: volver a pedirla es "intentar de nuevo", sin JavaScript -->
+      <a class="boton boton--primario boton--salida" href="">Intentar de nuevo</a>
+      <a class="enlace" href="/">Ir a mis tareas</a>
+    </section>
+  </main>
+
+  <footer class="pie">Tareas · por Shonna Tech</footer>
+</body>
+</html>

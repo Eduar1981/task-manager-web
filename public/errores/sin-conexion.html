@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sin conexión · Tareas</title>
+  <!-- La muestra el Service Worker (sw.js) desde su copia cuando no hay internet.
+       Todo lo que usa (CSS, fuente, logo) también está guardado en esa copia. -->
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="cabecera__contenido">
+      <a class="marca" href="/" aria-label="Tareas, ir al inicio">
+        <img class="marca__logo" src="/img/logo.svg" alt="">
+        <span aria-hidden="true">Tareas</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="principal principal--error">
+    <section class="aviso aviso--pagina" aria-labelledby="titulo-error">
+      <div class="aviso__icono aviso__icono--advertencia" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M12 20h.01M19 13a10 10 0 0 0-2.3-1.6"/></svg>
+      </div>
+      <h1 class="aviso__titulo" id="titulo-error">Sin conexión</h1>
+      <p class="aviso__texto">No pudimos conectarnos a internet. Revisa el wifi o los datos móviles y vuelve a intentarlo. Tus tareas siguen guardadas.</p>
+      <!-- href="" vuelve a pedir la misma dirección: si ya hay internet, abre la página que querías -->
+      <a class="boton boton--primario boton--salida" href="">Reintentar</a>
+    </section>
+  </main>
+
+  <footer class="pie">Tareas · por Shonna Tech</footer>
+</body>
+</html>

@@ -7,8 +7,19 @@
 import Alpine from "../vendor/alpine-csp.esm.min.js";
 import { avisos, storeAvisos } from "./componentes/avisos.js";
 import { tareas } from "./componentes/tareas.js";
+import { conexion } from "./componentes/conexion.js";
 
 Alpine.store("avisos", storeAvisos); // estado compartido: this.$store.avisos
 Alpine.data("avisos", avisos);
 Alpine.data("tareas", tareas);
+Alpine.data("conexion", conexion);
 Alpine.start();
+
+// Service Worker (ADR-017): si luego se abre o recarga Tareas sin internet, el navegador
+// muestra nuestra página "Sin conexión" en vez de la suya. Se registra al cargar la app;
+// si el navegador no lo soporta, la app funciona igual.
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Sin Service Worker solo se pierde la página sin conexión; no se molesta al usuario.
+    });
+}

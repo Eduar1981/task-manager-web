@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.9 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.10 | 2026-12-17 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -20,6 +20,7 @@
 | 1.7 | 2026-12-15 | **Buscar y ordenar** la lista (PA-14, SRS 1.5): parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (§5), cómo se hacen en SQL sin abrir la puerta a inyección (§5) y nota de rendimiento de la búsqueda (§4.2) | RF-25, RF-26, RF-36 |
 | 1.8 | 2026-12-15 | **Etapa 5B, primer paso:** `helmet` con CSP estricta y `express.static` (§3, §6); decisión de §6.1 → **ADR-015** (Alpine versión CSP como módulo ES en `public/vendor/alpine-csp.esm.min.js`); iconos Lucide en línea dentro del HTML en lugar de la carpeta `icons/` (§3) | RNF-15 a RNF-18, RF-31, RF-33, RF-36 |
 | 1.9 | 2026-12-15 | **Etapa 5B, segundo paso:** organización del frontend (§2.4, §3): el formulario de crear y editar sale de `tareas.js` a `formulario-tarea.js`; `toast.js` pasa a llamarse `avisos.js` (`Alpine.store('avisos')`); nueva carpeta `js/utilidades/` con `fechas.js` | RF-30, RF-32, RF-34 |
+| 1.10 | 2026-12-17 | **Páginas de error (P-08):** las páginas van en `public/errores/` (404 y 500 ahora; 401 y 403 en la etapa 7; 503 con el despliegue). Nuevo middleware `paginasError.js`: una dirección web que no existe muestra la página 404 y un error del servidor en una ruta web, la 500; la API sigue respondiendo en JSON (§3, §8). "Sin conexión": aviso dentro de la app (`conexion.js`) y página propia servida por un **Service Worker** (`public/sw.js`, ADR-017) al abrir o recargar sin red. Una ruta de la API que no existe muestra la página 404 si la pide el navegador (`Accept: text/html`) y JSON para los programas (ADR-016) | RNF-07, RNF-20 |
 
 ---
 
@@ -139,7 +140,8 @@ task-manager-web/
 │   ├── index.html           # ✅ 5B — Lista de tareas (P-03, P-04)
 │   ├── login.html
 │   ├── registro.html
-│   ├── 404.html
+│   ├── sw.js                # ✅ 5B — Service Worker: página "Sin conexión" al abrir sin red (ADR-017)
+│   ├── errores/             # ✅ 5B — Páginas P-08 sin JavaScript: 404, 500 y sin-conexion.html (401 y 403 en la etapa 7; 503 en el despliegue)
 │   ├── css/
 │   │   ├── tokens.css       # ✅ 5B — Design tokens (de la guía de diseño)
 │   │   └── estilos.css      # ✅ 5B — Estilos que usan los tokens (mobile-first)
@@ -154,6 +156,7 @@ task-manager-web/
 │       │   ├── tareas.js    # ✅ 5B — Lista, menú ⋮, detalle, completar y eliminar
 │       │   ├── formulario-tarea.js # ✅ 5B — Crear y editar (P-05) con borrador
 │       │   ├── avisos.js    # ✅ 5B — Toasts de éxito y error (P-07)
+│       │   ├── conexion.js  # ✅ 5B — Aviso "Sin conexión" (P-08); al volver se recarga la lista
 │       │   └── auth.js
 │       └── utilidades/
 │           └── fechas.js    # ✅ 5B — Hoy en Colombia y formatos es-CO
@@ -182,7 +185,8 @@ task-manager-web/
 │   │   ├── verificarCsrf.js # ⏳ 7 (ADR-014)
 │   │   ├── validar.js       # ✅ 3 — ejecuta un validador; 400 con errores por campo
 │   │   ├── exigirJson.js    # ✅ 3 — 415 si el cuerpo no es JSON
-│   │   ├── noEncontrado.js  # ✅ 3 — 404 y 405 en JSON
+│   │   ├── noEncontrado.js  # ✅ 3 — 404 y 405 en JSON (ruta inexistente pedida por el navegador: página 404, ADR-016)
+│   │   ├── paginasError.js  # ✅ 5B — Páginas 404 y 500 para el navegador (P-08)
 │   │   └── manejarErrores.js # ✅ 3 — JSON mal formado 400, >1 MB 413, resto 500 sin detalles
 │   └── validators/
 │       ├── auth.validator.js  # ⏳ 7
@@ -470,7 +474,7 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 ## 8. Manejo de errores
 
 - Express 5 captura automáticamente los errores de funciones `async` en rutas y los envía al middleware de errores (en Express 4 había que hacerlo a mano).
-- `noEncontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `404.html`.
+- `noEncontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `public/errores/404.html` con estado 404 (`paginasError.js`, después de `express.static` y de la API). Un error 500 en una ruta web muestra `public/errores/500.html`, sin detalles técnicos; en la API sigue siendo JSON. Excepción (ADR-016): una ruta de la API que no existe, pedida por el navegador (`Accept: text/html`), muestra la página 404.
 - `manejarErrores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
 - **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
@@ -561,6 +565,8 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-013](decisiones/ADR-013-fechas-de-la-tarea.md) | Fecha de inicio obligatoria, fecha fin estimada y fecha real de cierre | Aceptada (2026-12-09) |
 | [ADR-014](decisiones/ADR-014-token-csrf.md) | Token CSRF además de la cookie SameSite=Strict | Aceptada (2026-12-09), se implementa en la etapa 7 |
 | [ADR-015](decisiones/ADR-015-alpine-csp-y-csp-estricta.md) | Alpine versión CSP con una CSP estricta (sin `'unsafe-eval'` ni estilos en línea) | Aceptada (2026-12-15) |
+| [ADR-016](decisiones/ADR-016-pagina-404-para-navegadores-en-la-api.md) | Página 404 para personas en rutas de la API que no existen (negociación por `Accept`) | Aceptada (2026-12-17) |
+| [ADR-017](decisiones/ADR-017-service-worker-pagina-sin-conexion.md) | Service Worker "red primero" para la página "Sin conexión" | Aceptada (2026-12-17) |
 
 ## 14. Trazabilidad
 

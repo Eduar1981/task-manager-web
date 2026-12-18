@@ -224,6 +224,28 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .aviso__titulo { font-size: var(--texto-lg); line-height: 1.75rem; font-weight: 700; }
 .aviso__texto { max-width: 440px; color: var(--color-texto-secundario); }
 
+/* ---------- Páginas de error (P-08) ---------- */
+.principal.principal--error { justify-content: center; padding-bottom: var(--espacio-8); } /* sin barra fija abajo */
+.aviso--pagina { padding: var(--espacio-8) var(--espacio-6); }
+.aviso__codigo { font-size: 3rem; /* 48 px, solo lo usa este componente (guía §6) */ line-height: 1; font-weight: 800; color: var(--color-primario); }
+.aviso--pagina .aviso__titulo { font-size: var(--texto-xl); }
+.boton--salida { min-height: 48px; padding: 0 var(--espacio-6); font-size: var(--texto-base); text-decoration: none; }
+.aviso__icono--advertencia { background: var(--color-advertencia-suave); color: var(--color-advertencia); }
+.aviso .enlace { display: inline-flex; align-items: center; color: var(--color-primario); }
+
+/* ---------- Sin conexión (P-08): franja dentro de la app ---------- */
+.sin-conexion {
+  display: flex; align-items: center; gap: var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
+  background: var(--color-advertencia-suave);
+  border: 1px solid var(--color-advertencia);
+  border-radius: var(--radio-md);
+  color: var(--color-texto);
+}
+.sin-conexion__icono { flex-shrink: 0; color: var(--color-advertencia); }
+.sin-conexion__titulo { font-weight: 700; }
+.sin-conexion__texto { font-size: var(--texto-sm); color: var(--color-texto-secundario); }
+
 /* ---------- Encabezado de la página y acción principal ---------- */
 .encabezado-pagina { display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-4); }
 .solo-escritorio { display: none; }

@@ -31,6 +31,15 @@
 
     <noscript><p>Para usar Tareas necesitas activar JavaScript en tu navegador.</p></noscript>
 
+    <!-- Sin conexión (P-08): aparece cuando se cae el internet y se va sola al volver -->
+    <div class="sin-conexion" x-data="conexion" x-show="sinConexion" x-cloak role="status">
+      <svg class="sin-conexion__icono" aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M12 20h.01M19 13a10 10 0 0 0-2.3-1.6"/></svg>
+      <div>
+        <p class="sin-conexion__titulo">Sin conexión</p>
+        <p class="sin-conexion__texto">Revisa tu internet. Reintentaremos al volver.</p>
+      </div>
+    </div>
+
     <!-- Buscador, filtros y orden (RF-12, RF-25, RF-26, RF-36) -->
     <div class="herramientas">
       <div class="buscador" role="search">

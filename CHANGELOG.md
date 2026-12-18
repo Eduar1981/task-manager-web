@@ -27,6 +27,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
   - Botón "Nueva tarea" en el encabezado (escritorio) y en una barra fija inferior (móvil); el estado vacío ofrece "Crear la primera tarea".
   - Archivos nuevos: `js/componentes/avisos.js` (antes planeado como `toast.js`), `js/componentes/formulario-tarea.js` y `js/utilidades/fechas.js` (fecha de hoy en Colombia y formatos es-CO). `js/api.js` suma `crearTarea`, `editarTarea`, `cambiarCompletada` y `eliminarTarea`.
 
+- **Páginas de error (P-08), igual al mockup:**
+  - Una dirección que no existe (ej. `/tareass`) muestra la página **404** "No encontramos esta página" con "Ir a mis tareas", y responde con el código 404 (antes salía el texto por defecto de Express).
+  - Un error del servidor en una ruta web muestra la página **500** "Algo falló de nuestro lado" con "Intentar de nuevo"; el detalle sigue yendo solo a `storage/logs/`.
+  - La API no cambia: sus errores siguen en JSON.
+  - Aviso **"Sin conexión"** dentro de la app: aparece cuando se cae el internet y, al volver, se oculta y la lista se recarga sola.
+  - Archivos: `public/errores/404.html` y `500.html` (sin JavaScript, para que se vean aunque algo más falle), `src/middlewares/paginasError.js` y `public/js/componentes/conexion.js`.
+  - **Página "Sin conexión" propia** al abrir o recargar Tareas sin internet (antes salía el dinosaurio de Chrome): un **Service Worker** (`public/sw.js`, ADR-017) guarda `errores/sin-conexion.html` con su CSS, fuente y logo, y la muestra solo cuando la red falla ("red primero"). Pedido por Eduar al probar.
+  - **Ruta de la API inexistente abierta en el navegador** (ej. `/api/v1/nada`): muestra la página 404 de Tareas; `fetch`, curl y otros programas siguen recibiendo JSON (cabecera `Accept`, ADR-016, excepción al estándar de APIs decidida por Eduar).
+  - Las páginas 401 y 403 se hacen en la etapa 7 (inicio de sesión) y la 503 de mantenimiento con el despliegue.
+
 #### Seguridad
 - **`helmet`** en todas las respuestas, con CSP estricta: scripts, estilos, fuentes y `fetch` solo desde nuestro servidor; sin `'unsafe-eval'` ni estilos en línea (ADR-015).
 - **Textos dañados rechazados:** si el título, la descripción o `buscar` llegan con `�` (bytes que no eran UTF-8 y `express.json` reemplazó en silencio), la API responde 400 en vez de guardar el texto roto. Se descubrió cuando Eduar probó con curl en Git Bash: Windows convertía la "ó" del argumento y se guardaba "t�ner".
@@ -39,6 +49,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - Interfaz probada en Edge (sin ventana) a 360, 390, 1100 y 1280 px: sin scroll horizontal, sin errores ni bloqueos de la CSP en la consola; búsqueda desde la URL, sin resultados, filtro Completadas, orden por prioridad y página 2 de 3. Foto de la API: 47/48 iguales (solo cambia `/`, que ahora es la página).
 - Segundo paso probado de punta a punta en Edge (sin ventana) con 38 comprobaciones, todas correctas: validación y foco, errores del servidor sin perder lo escrito, crear, completar, menú ⋮, editar, detalle, eliminar con confirmación, borrador recuperado tras recargar y móvil sin scroll horizontal. API: foto 47/48 (igual que antes), buscar 20/20 y textos dañados 7/7.
 
+#### Verificado (páginas de error)
+- 24 comprobaciones del servidor: una dirección web inexistente da la página 404 (GET y POST, cualquier profundidad); `/api/v1/nada` y `/api/tareas` dan la página 404 al navegador y JSON a `api.js` y a curl; una tarea inexistente y el 405 siguen en JSON; el error 500 da la página sin detalle técnico en la web y JSON en la API. Foto de la API sin cambios de comportamiento (solo cambia la fecha "hoy" de las tareas de prueba); buscar 20/20 y textos dañados 7/7.
+- Edge a 393 y 1280 px sin scroll horizontal. El aviso sin conexión aparece y desaparece al simular la caída de red. Service Worker probado con el servidor apagado: al recargar sale "Sin conexión · Tareas" con su fuente y colores, y al volver el servidor regresa la app con sus tareas. Flujo completo: 38 de 38.
+
 #### Corregido
 - **Scroll horizontal en el celular con letra grande:** Eduar lo vio en Chrome (iPhone 16, 393 px). Si el navegador o el teléfono agranda el texto, los filtros "Todas / Pendientes / Completadas" no cabían en una línea y empujaban la página hacia el lado (el ⋮ quedaba fuera de la pantalla). Ahora los filtros y "Ordenar por" bajan de línea cuando no caben, sin partir palabras, y el selector nunca pasa del ancho de la pantalla. Probado con texto al 100 %, 125 %, 150 % y 200 % a 320, 360 y 393 px: sin scroll horizontal.
 
@@ -46,6 +60,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - `GET /` ya no responde "¡Hola!": entrega `public/index.html`.
 - Guía de diseño 1.8 (tokens nuevos; regla de tokens precisada por Eduar: colores siempre con tokens, medidas de un solo componente escritas directamente) y SDD 1.8.
 - SDD 1.9 (archivos del frontend en §2.4 y §3) e iteraciones 1.4.
+- SDD 1.10 (páginas de error en §3 y §8, ADR-016 y ADR-017), `api.md` 1.4 e iteraciones 1.5.
 
 ### Etapa 5A — Diseño UI (cerrada el 2026-12-15)
 

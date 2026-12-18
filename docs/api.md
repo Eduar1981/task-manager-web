@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.3 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.4 | 2026-12-17 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -12,6 +12,7 @@
 | 1.1 | 2026-12-09 | Formato del estándar de APIs Shonna (ADR-011): `/api/v1`, `{ ok, mensaje, datos, meta, errores }`, `uuid`, `PATCH` para editar y completar, paginación, `DELETE` lógico con 200 (ADR-010). Endpoints de tareas y salud implementados en memoria (etapa 2) | RF-10 a RF-19 |
 | 1.2 | 2026-12-09 | **Etapa 3:** validación completa (límites, prioridad, fechas reales), 404/405/415 en JSON, errores sin detalles técnicos. **Fechas** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en` y `vencida`. **CSRF** (ADR-014): cabecera `X-CSRF-Token` desde la etapa 7. Contraseña de 8 a 72 caracteres (PA-12) | RF-03, RF-10, RF-14, RF-15, RF-18, RF-20 a RF-24, RNF-07, RNF-20 |
 | 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5), implementados en memoria al iniciar la iteración 5B. Textos dañados (`�`) → 400 | RF-25, RF-26, RF-24 |
+| 1.4 | 2026-12-17 | Ruta inexistente abierta desde el navegador: página 404 en vez de JSON (ADR-016); los programas siguen recibiendo JSON | RNF-20 |
 
 ---
 
@@ -54,7 +55,7 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 | 400 | Datos inválidos (con `errores` por campo), filtro desconocido o JSON mal formado | Etapa 3 |
 | 401 | Sin sesión, sesión vencida o credenciales incorrectas | Etapa 7 |
 | 403 | Falta el token CSRF o no es válido | Etapa 7 |
-| 404 | La ruta no existe, o el registro no existe, está inactivo o es de otro usuario | Etapa 3 |
+| 404 | La ruta no existe, o el registro no existe, está inactivo o es de otro usuario. Si la ruta no existe y quien pide es el navegador (`Accept: text/html`), se responde la página 404 de Tareas en lugar del JSON (ADR-016) | Etapa 3 |
 | 405 | La ruta existe pero no acepta ese método (incluye la cabecera `Allow`) | Etapa 3 |
 | 409 | Correo ya registrado | Etapa 7 |
 | 413 | Cuerpo mayor a 1 MB | Etapa 3 |

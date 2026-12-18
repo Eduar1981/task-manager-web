@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.4 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.5 | 2026-12-17 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -13,6 +13,7 @@
 | 1.2 | 2026-12-15 | Avance de la iteración 5A: escritorio, ajustes de ADR-013 y decisiones PA-03, PA-10 y G-01 | RNF-15 |
 | 1.3 | 2026-12-15 | **Cierre de la iteración 5A.** Mockups de escritorio aprobados, G-03 y PA-14 resueltas; buscar y ordenar se agregan a la 5B (API y pantalla) y a la 6 (SQL) | RF-25, RF-26, RF-36 |
 | 1.4 | 2026-12-15 | Avance de la 5B: crear, editar, completar y eliminar desde la interfaz (formulario P-05, detalle P-06, avisos P-07); `toast.js` pasa a llamarse `avisos.js` | RF-30, RF-32, RF-34 |
+| 1.5 | 2026-12-17 | Páginas de error P-08 (404, 500, aviso y página "Sin conexión" con Service Worker, ADR-016 y ADR-017); 401 y 403 pasan a la etapa 7 y 503 al despliegue | RNF-07, RNF-20 |
 
 ---
 
@@ -165,7 +166,8 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 **Pendiente**
 - [x] **API primero:** `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (validador con lista blanca, modelo en memoria) (RF-25, RF-26). Foto antes/después 48/48 y 20 comprobaciones nuevas correctas (2026-12-15).
 - [x] Lista P-03/P-04 con buscador, filtros, orden, paginación, estados y la URL como memoria (RF-31, RF-33, RF-36), 2026-12-15.
-- [ ] `public/`: `index.html`, `login.html`, `registro.html` y las páginas de error de P-08 (404, 401, 403, 500, 503, sin conexión).
+- [x] Páginas de error P-08: 404 y 500 en `public/errores/` (sin JavaScript); aviso "Sin conexión" dentro de la app que recarga la lista al volver el internet, y página "Sin conexión" con Service Worker al abrir o recargar sin red (ADR-017). Una ruta de la API inexistente abierta en el navegador muestra la 404 (ADR-016). 24 comprobaciones del servidor correctas (2026-12-17).
+- [ ] `login.html`, `registro.html` y las páginas 401 y 403 (dependen de la etapa 7); la 503 de mantenimiento va con el despliegue (etapa 10).
 - [x] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores sueltos.
 - [x] Recursos locales: Inter `.woff2`, iconos Lucide SVG (en línea), `logo.svg`, Alpine **versión CSP** en `vendor/` (ADR-008).
 - [x] `js/api.js` (lee `ok`, `mensaje`, `datos` y `errores`) y los componentes `tareas.js`, `formulario-tarea.js` y `avisos.js` (antes `toast.js`) con `Alpine.data()` y `Alpine.store()` (ADR-009), 2026-12-15.

@@ -12,6 +12,7 @@ import apiRouter from "./routes/index.js";
 import { exigirJson } from "./middlewares/exigirJson.js";
 import { manejarErrores } from "./middlewares/manejarErrores.js";
 import { rutaNoEncontrada } from "./middlewares/noEncontrado.js";
+import { paginaNoEncontrada } from "./middlewares/paginasError.js";
 
 const app = express();
 
@@ -53,6 +54,10 @@ app.use("/api/v1", exigirJson, express.json({ limit: "1mb" }), apiRouter);
 
 // Cualquier /api/... fuera de /api/v1 (ej. /api/tareas sin versión) responde 404 en JSON.
 app.use("/api", rutaNoEncontrada);
+
+// Cualquier otra dirección que no existe (ej. /tareass) muestra la página 404 (P-08).
+// Va después de express.static y de la API: solo llega aquí lo que nadie atendió.
+app.use(paginaNoEncontrada);
 
 // Manejo centralizado de errores: SIEMPRE al final (4 parámetros).
 app.use(manejarErrores);
