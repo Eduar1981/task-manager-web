@@ -9,9 +9,15 @@ function partes(texto) {
     return { anio, mes, dia };
 }
 
-/** Hoy en Colombia como "AAAA-MM-DD" (en-CA da ese formato). Igual que hoyColombia() del servidor. */
+// Colombia está siempre en UTC−5: no tiene horario de verano desde 1993.
+// Por eso "hoy en Colombia" se calcula restando 5 horas a la hora UTC, sin Intl.
+// (Intl.DateTimeFormat con timeZone carga datos de zonas horarias y era lo más lento
+// de la página según Lighthouse: hoyColombia() se llama por cada tarea y cada fecha.)
+const DESFASE_COLOMBIA_MS = -5 * 60 * 60 * 1000;
+
+/** Hoy en Colombia como "AAAA-MM-DD". Mismo resultado que hoyColombia() del servidor. */
 export function hoyColombia() {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+    return new Date(Date.now() + DESFASE_COLOMBIA_MS).toISOString().slice(0, 10);
 }
 
 /** "2026-12-09" → "9 dic" (con el año solo si no es el actual). */

@@ -60,9 +60,15 @@ function lista() {
         tareaSeleccionada: null, // la de "Más detalles" o la que se va a eliminar
         eliminando: false,
         procesando: {}, // { [id]: true } mientras se completa o reabre una tarea
+        vistaTabla: false, // true desde 1024 px (mismo punto de quiebre que el CSS, PA-03)
+        focoAlCerrar: null, // elemento que recibe el foco cuando se cierra un modal (guía §8)
 
         // Alpine llama a init() solo, al arrancar el componente.
         init() {
+            // Tarjetas o tabla según el ancho; si cambia (girar la tableta, achicar la ventana), se redibuja.
+            const escritorio = window.matchMedia("(min-width: 1024px)");
+            this.vistaTabla = escritorio.matches;
+            escritorio.addEventListener("change", (evento) => { this.vistaTabla = evento.matches; });
             this.leerUrl();
             this.cargar();
             // Un clic en cualquier parte cierra el menú ⋮ (el menú detiene sus propios clics).
@@ -183,8 +189,31 @@ function lista() {
          */
         ignorarClic() {},
 
+        // ---------- Foco al cerrar un modal (teclado, guía §8) ----------
+        // El navegador devuelve el foco al elemento que abrió el <dialog>. Si fue una
+        // opción del menú ⋮, ese menú ya se cerró y el foco se perdería en <body>:
+        // quien usa teclado tendría que empezar desde arriba. Por eso recordamos el
+        // botón ⋮ (o el botón que abrió el modal) y lo enfocamos al cerrar.
+        recordarFoco() {
+            const activo = document.activeElement;
+            if (!activo || activo.closest("dialog")) return; // de un modal a otro: se conserva el origen
+            const menu = activo.closest(".menu");
+            this.focoAlCerrar = menu ? menu.querySelector(".boton--icono") : activo;
+        },
+        devolverFoco() {
+            // Si se cerró un modal para abrir otro (detalle → editar), no se mueve el foco.
+            if ([...document.querySelectorAll("dialog")].some((d) => d.open)) return;
+            const destino = this.focoAlCerrar;
+            this.focoAlCerrar = null;
+            const sigueVisible = destino && destino.isConnected && destino.offsetParent !== null;
+            const respaldo = [...document.querySelectorAll(".encabezado-pagina .boton--primario, .barra-accion .boton")]
+                .find((b) => b.offsetParent !== null); // "Nueva tarea" visible (escritorio o móvil)
+            (sigueVisible ? destino : respaldo)?.focus();
+        },
+
         // ---------- Más detalles (P-06) ----------
         verDetalle(tarea) {
+            this.recordarFoco();
             this.cerrarMenu();
             this.tareaSeleccionada = tarea;
             this.$refs.dialogoDetalle.showModal();
@@ -216,6 +245,7 @@ function lista() {
 
         // ---------- Eliminar (RF-16, con confirmación) ----------
         pedirEliminar(tarea) {
+            this.recordarFoco();
             this.cerrarMenu();
             this.cerrarDialogo("dialogoDetalle");
             this.tareaSeleccionada = tarea;
@@ -228,6 +258,7 @@ function lista() {
             this.eliminando = true;
             try {
                 await eliminarTarea(tarea.id);
+                this.focoAlCerrar = null; // su fila desaparece: el foco irá a "Nueva tarea"
                 this.cerrarDialogo("dialogoEliminar");
                 this.$store.avisos.exito(`«${tarea.titulo}» eliminada.`);
             } catch (error) {
@@ -275,6 +306,8 @@ function lista() {
 
         // ---------- Lo que el HTML pregunta (lectura) ----------
         get cargandoPrimeraVez() { return this.estado === "cargando" && this.tareas.length === 0; },
+        get muestraTarjetas() { return !this.vistaTabla; },
+        get muestraTabla() { return this.vistaTabla; },
         get hayError() { return this.estado === "error"; },
         get hayTareas() { return this.estado !== "error" && this.tareas.length > 0; },
         get sinResultados() { return this.estado === "listo" && this.meta.total === 0; },

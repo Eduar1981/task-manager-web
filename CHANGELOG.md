@@ -7,6 +7,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ### Etapa 5B — Frontend (en curso desde 2026-12-15)
 
+#### Accesibilidad y rendimiento (2026-12-19)
+- **Checklist de accesibilidad (guía §8) verificado** en la interfaz real a 393 y 1280 px: contraste de cada texto, nombres de botones, etiquetas de campos y `aria-describedby` sin faltantes.
+- **Corregido:**
+  - Áreas táctiles de 44 px en el logo "Tareas", los filtros y los encabezados ordenables (medían 30–40 px).
+  - Al cerrar un modal abierto desde el menú ⋮ (detalle, editar, eliminar), el foco se perdía en `<body>` y quien usa teclado volvía al inicio de la página. Ahora vuelve al botón ⋮ de esa tarea, o a "Nueva tarea" si se eliminó.
+  - Un borrador recuperado con un dato inválido (ej. fecha fin anterior) dejaba "Crear tarea" deshabilitado sin mostrar el error. Ahora lo recuperado cuenta como tocado y el error se ve.
+- **Rendimiento:**
+  - Compresión gzip/brotli con `compression` (dependencia nueva): la página pasa de 251 KiB a 136 KiB.
+  - La lista dibuja solo la vista que se ve (tarjetas hasta 1023 px, tabla desde 1024 px) con `x-if`; antes Alpine dibujaba las dos.
+  - `hoyColombia()` ya no crea un `Intl.DateTimeFormat` en cada llamada (era lo más lento según el *profiler*): Colombia está siempre en UTC−5. Mismo resultado que `Intl` en todo 2026.
+  - `<link rel="modulepreload">` para descargar los módulos en paralelo.
+  - Parche de una línea en Alpine CSP para que no lea los objetos de la API obsoleta *Fenced Frame* (ADR-015, decidido por Eduar).
+- `meta description` en la app y en las páginas de error.
+- **Lighthouse (Chrome):** accesibilidad, buenas prácticas y SEO **100** en móvil y escritorio; rendimiento **100** en escritorio y **87–90** en móvil (mediana de 7 mediciones; antes 73). Eduar lo midió en Chrome, en incógnito (sin extensiones) y como iPhone 16: **100 / 100 / 100 / 100**.
+- **Verificado:** 24 comprobaciones solo con teclado; auditoría de accesibilidad sin hallazgos; flujo completo 38/38; errores 24/24; foto de la API sin cambios (solo la fecha "hoy" de las pruebas); buscar 20/20; textos dañados 7/7.
+- Guía de diseño 1.9, SDD 1.11, iteraciones 1.6.
+
 #### Agregado
 - **Buscar y ordenar la lista** (RF-25, RF-26) en `GET /api/v1/tareas`, en memoria:
   - `buscar`: texto en el título o la descripción, sin distinguir mayúsculas ni tildes (`normalize("NFD")`); vacío = sin búsqueda; más de 100 caracteres o repetido → 400.

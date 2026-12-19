@@ -26,5 +26,10 @@ Probado con el código real (2026-12-15): la lista funciona en Edge con la CSP a
 - Tampoco se permiten estilos en línea (`style="..."`): todo el diseño va en `css/`.
 - Alpine se actualiza copiando el archivo nuevo de `@alpinejs/csp` a `public/vendor/` (anotar la versión aquí).
 
+## Parche local (2026-12-19)
+Lighthouse marcaba "usa API obsoletas" (buenas prácticas 81): al arrancar, Alpine CSP 3.17.6 —la última versión— recorre todos los objetos globales del navegador y, al leer los de la API *Fenced Frame* (`fence`, `Fence`, `FencedFrameConfig`, `HTMLFencedFrameElement`), Chrome avisa que esa API es obsoleta. Alpine ya se salta otros dos objetos por la misma razón (`styleMedia` y `sharedStorage`).
+
+**Decidido por Eduar:** se agregó `/fence/i.test(e)` a esa lista en `public/vendor/alpine-csp.esm.min.js` (una línea, con un comentario al inicio del archivo). Buenas prácticas sube a 100. **Al actualizar Alpine** hay que revisar si la versión nueva ya los salta; si no, repetir el parche.
+
 ## Documentos actualizados
 `03-sdd.md` §3, §6.1 y §13; `04-guia-diseno.md` §6.

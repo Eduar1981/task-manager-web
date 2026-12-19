@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.8 | 2026-12-15 | Aprobada (mockups de móvil y escritorio aprobados; iteración 5A cerrada) | Eduar Corrales — Shonna Tech |
+| 1.9 | 2026-12-19 | Aprobada (mockups de móvil y escritorio aprobados; iteración 5A cerrada) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -19,6 +19,7 @@
 | 1.7 | 2026-12-15 | Decisiones de Eduar: **PA-03** → tarjetas en móvil y tableta, **tabla desde 1024 px** (cumple el estándar, sin excepción); **PA-10** → "Media" es etiqueta con fondo y "Vencida" es texto con icono de reloj sin fondo; **G-01** → "Tareas". Componente Tabla (§5). Mockups de escritorio de P-01 a P-03 y ajuste de fechas en P-03, P-05 y P-06 (§7.1). Textos del estándar: "Crear tarea", "Sí, eliminar", "Ya no podrás verla ni usarla". Mockups de escritorio y ajustes **aprobados**; **G-03** → Inter local aprobada; **PA-14** → buscador y orden por columna según el estándar (SRS 1.5): componentes Buscador y Ordenar (§5), estado "Sin resultados de la búsqueda" y P-03 con buscador y orden | RF-11, RF-25, RF-26, RF-31 a RF-33, RF-36, RNF-15 |
 
 | 1.8 | 2026-12-15 | **Construcción (5B):** tokens nuevos `--tactil`, `--ancho-buscador` y `--borde-control` (§6). Orden por encabezado: el tercer clic vuelve al orden por defecto (§5). Regla de tokens precisada: colores siempre con tokens; medidas de un solo componente, bordes de 1–2 px y `@media` escritos directamente (§6) | RF-36 |
+| 1.9 | 2026-12-19 | Checklist de accesibilidad (§8) verificado en la interfaz real; resultados de Lighthouse | RNF-16 |
 
 ---
 
@@ -364,17 +365,26 @@ El campo de fin usa `min` igual a la fecha de inicio, para que el calendario no 
 
 ## 8. Checklist de accesibilidad (WCAG 2.2 nivel AA)
 
-- [ ] Texto normal con contraste ≥ 4.5:1; texto grande y bordes de controles ≥ 3:1.
-- [ ] Ninguna información depende solo del color (prioridad, estado, errores, filtro activo).
-- [ ] Todos los inputs tienen `<label>` asociado y help text con `aria-describedby`.
-- [ ] Los errores de formulario se anuncian con `aria-live="polite"`.
-- [ ] Foco visible en todos los elementos interactivos.
-- [ ] Toda la app funciona solo con teclado.
-- [ ] Botones de solo icono con `aria-label`.
-- [ ] Áreas táctiles de al menos 44×44 px en móvil.
-- [ ] `lang="es"` en `<html>`; estructura con `<header>`, `<main>`, `<footer>`.
-- [ ] Sin scroll horizontal desde 320 px (reflow).
-- [ ] Respeta `prefers-reduced-motion`.
+- [x] Texto normal con contraste ≥ 4.5:1; texto grande y bordes de controles ≥ 3:1.
+- [x] Ninguna información depende solo del color (prioridad, estado, errores, filtro activo).
+- [x] Todos los inputs tienen `<label>` asociado y help text con `aria-describedby`.
+- [x] Los errores de formulario se anuncian con `aria-live="polite"`.
+- [x] Foco visible en todos los elementos interactivos.
+- [x] Toda la app funciona solo con teclado.
+- [x] Botones de solo icono con `aria-label`.
+- [x] Áreas táctiles de al menos 44×44 px en móvil.
+- [x] `lang="es"` en `<html>`; estructura con `<header>`, `<main>`, `<footer>`.
+- [x] Sin scroll horizontal desde 320 px (reflow).
+- [x] Respeta `prefers-reduced-motion`.
+
+**Verificado el 19 dic 2026 (iteración 5B)** en la interfaz real, a 393 y 1280 px, en la lista, el menú ⋮, el formulario con errores, el detalle, la confirmación de eliminar, los avisos, "sin resultados" y las páginas 404, 500 y sin conexión:
+
+- Contraste medido en cada texto visible (y en los *placeholder*): ninguno por debajo de 4.5:1 (3:1 en texto grande).
+- Botones y enlaces con nombre accesible, campos con etiqueta y `aria-describedby` válidos: sin faltantes.
+- Áreas táctiles: se corrigieron a 44 px el logo "Tareas", los filtros y los encabezados ordenables (medían 30–40 px).
+- Teclado (24 comprobaciones): Tab en el orden visual con foco visible; crear una tarea con Tab + Enter; Esc cierra el menú y los modales; abrir, editar y eliminar desde el menú ⋮. Se corrigió que el foco se perdía en `<body>` al cerrar un modal abierto desde el menú: ahora vuelve al botón ⋮ (o a "Nueva tarea" si la tarea se eliminó).
+- Texto ampliado hasta 200 % a 320 px sin scroll horizontal.
+- **Lighthouse (Chrome):** accesibilidad **100** en móvil y escritorio; buenas prácticas y SEO **100**; rendimiento **100** en escritorio y **87–90** en móvil (mediana de 7 mediciones; varía con la CPU del equipo, porque Lighthouse la simula 4 veces más lenta). El resto del tiempo en móvil es el arranque de la librería Alpine CSP.
 
 ---
 

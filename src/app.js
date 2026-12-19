@@ -6,6 +6,7 @@
 
 import express from "express";
 import helmet from "helmet";
+import compression from "compression";
 import { fileURLToPath } from "node:url";
 import { env } from "./config/env.js";
 import apiRouter from "./routes/index.js";
@@ -40,6 +41,13 @@ app.use(
         },
     }),
 );
+
+// Compresión gzip/brotli de las respuestas de texto (HTML, CSS, JS, JSON).
+// Lighthouse: sin comprimir, la página pesaba ~180 KiB de texto; comprimida, ~45 KiB.
+// Va antes de express.static y de la API para que comprima todo. Las fuentes .woff2
+// ya vienen comprimidas y compression las deja como están.
+// En PHP era mod_deflate de Apache o zlib.output_compression.
+app.use(compression());
 
 // Frontend (etapa 5B): express.static entrega los archivos de public/ tal como están.
 // GET / → public/index.html, GET /css/estilos.css → public/css/estilos.css, etc.

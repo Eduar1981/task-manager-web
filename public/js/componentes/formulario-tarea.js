@@ -68,15 +68,22 @@ export function formularioTarea() {
 
         // ---------- Abrir y cerrar ----------
         abrirCrear() {
+            this.recordarFoco();
             this.prepararFormulario("crear", null, formularioVacio());
             const borrador = this.leerBorrador();
             if (borrador) {
                 this.formulario = borrador;
                 this.borradorRecuperado = true;
+                // Lo recuperado cuenta como "tocado": si algo no es válido, el error se ve
+                // de una vez (si no, el botón quedaría deshabilitado sin decir por qué).
+                CAMPOS.forEach((campo) => {
+                    if (String(borrador[campo] ?? "").trim() !== "") this.tocados[campo] = true;
+                });
             }
             this.$refs.dialogoFormulario.showModal(); // <dialog>: el navegador encierra el foco y Esc lo cierra
         },
         abrirEditar(tarea) {
+            this.recordarFoco();
             this.cerrarMenu();
             this.cerrarDialogo("dialogoDetalle");
             this.prepararFormulario("editar", tarea, {
@@ -86,7 +93,7 @@ export function formularioTarea() {
                 fecha_inicio: tarea.fecha_inicio,
                 fecha_fin_estimada: tarea.fecha_fin_estimada ?? "",
             });
-            this.$refs.dialogoFormulario.showModal();
+            this.$refs.dialogoFormulario.showModal(); // <dialog>: el navegador encierra el foco y Esc lo cierra
         },
         prepararFormulario(modo, tarea, valores) {
             this.modoFormulario = modo;
@@ -101,6 +108,7 @@ export function formularioTarea() {
         cerrarFormulario() {
             this.cerrarDialogo("dialogoFormulario");
         },
+
 
         // ---------- Mientras se escribe ----------
         /** @input en cada campo: el error del servidor de ese campo ya no aplica. */

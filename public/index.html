@@ -3,11 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Organiza tus tareas personales: crea, busca, ordena y marca como completadas las cosas que tienes pendientes.">
   <title>Mis tareas · Tareas</title>
   <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/estilos.css">
   <script type="module" src="js/main.js"></script>
+  <!-- modulepreload: el navegador descarga YA todos los módulos que main.js va a importar,
+       en paralelo, en vez de descubrirlos uno tras otro (main → tareas → api…). Lighthouse. -->
+  <link rel="modulepreload" href="vendor/alpine-csp.esm.min.js">
+  <link rel="modulepreload" href="js/componentes/avisos.js">
+  <link rel="modulepreload" href="js/componentes/conexion.js">
+  <link rel="modulepreload" href="js/componentes/tareas.js">
+  <link rel="modulepreload" href="js/componentes/formulario-tarea.js">
+  <link rel="modulepreload" href="js/api.js">
+  <link rel="modulepreload" href="js/utilidades/fechas.js">
 </head>
 <body>
   <header class="cabecera">
@@ -129,151 +139,157 @@
     <!-- Estado: con datos -->
     <section x-show="hayTareas" x-cloak aria-label="Lista de tareas">
       <!-- Móvil y tableta: tarjetas. Toda la tarjeta abre "Más detalles". -->
-      <ul class="tarjetas">
-        <template x-for="tarea in tareas" :key="tarea.id">
-          <li class="tarjeta clicable" @click="verDetalle(tarea)">
-            <button type="button" class="casilla" :aria-label="textoCasilla(tarea)" :disabled="estaProcesando(tarea)" @click.stop="alternarCompletada(tarea)">
-              <span class="casilla__cuadro" x-show="!tarea.completada"></span>
-              <span class="casilla__cuadro casilla__cuadro--marcada" x-show="tarea.completada">
-                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              </span>
-            </button>
-            <div class="tarjeta__cuerpo">
-              <span :class="tituloClase(tarea)" x-text="tarea.titulo"></span>
-              <span class="tarjeta__descripcion" x-show="tarea.descripcion" x-text="tarea.descripcion"></span>
-              <div class="tarjeta__datos">
-                <span :class="prioridadClase(tarea)">
-                  <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="tarea.prioridad === 'alta'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                  <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" x-show="tarea.prioridad === 'media'"><path d="M5 12h14"/></svg>
-                  <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="tarea.prioridad === 'baja'"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-                  <span x-text="prioridadTexto(tarea)"></span>
+      <!-- Solo se dibuja la vista que se ve (x-if): tarjetas hasta 1023 px, tabla desde 1024 px.
+           Dibujar las dos y esconder una con CSS duplicaba el trabajo de Alpine (Lighthouse). -->
+      <template x-if="muestraTarjetas">
+        <ul class="tarjetas">
+          <template x-for="tarea in tareas" :key="tarea.id">
+            <li class="tarjeta clicable" @click="verDetalle(tarea)">
+              <button type="button" class="casilla" :aria-label="textoCasilla(tarea)" :disabled="estaProcesando(tarea)" @click.stop="alternarCompletada(tarea)">
+                <span class="casilla__cuadro" x-show="!tarea.completada"></span>
+                <span class="casilla__cuadro casilla__cuadro--marcada" x-show="tarea.completada">
+                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
                 </span>
-                <span class="etiqueta etiqueta--completada" x-show="tarea.completada">
-                  <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                  Completada
-                </span>
-                <span class="fechas" x-text="textoFechas(tarea)"></span>
-                <span class="vencida" x-show="tarea.vencida">
-                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                  Vencida
-                </span>
-              </div>
-            </div>
-            <div class="menu" @click.stop="ignorarClic">
-              <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
-                <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
               </button>
-              <div class="menu__lista" role="menu" :aria-label="textoOpciones(tarea)" x-show="menuEstaAbierto(tarea)" x-cloak>
-                <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
-                  <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                  Más detalles
-                </button>
-                <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
-                  <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                  Editar
-                </button>
-                <button type="button" role="menuitem" class="menu__opcion menu__opcion--peligro" @click="pedirEliminar(tarea)">
-                  <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                  Eliminar
-                </button>
-              </div>
-            </div>
-          </li>
-        </template>
-      </ul>
-
-      <!-- Laptop y PC (≥ 1024 px): tabla (PA-03). Toda la fila abre "Más detalles". -->
-      <div class="tabla-caja">
-        <table class="tabla">
-          <caption class="solo-lector">Mis tareas</caption>
-          <thead>
-            <tr>
-              <th scope="col" class="tabla__col-casilla"><span class="solo-lector">Completar</span></th>
-              <th scope="col" :aria-sort="ariaSort('titulo')">
-                <button type="button" class="orden-columna" :class="claseOrden('titulo')" @click="ordenarPor('titulo')">
-                  Tarea
-                  <svg class="icono--sm orden-columna__neutro" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('titulo') === ''"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
-                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('titulo') === 'asc'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('titulo') === 'desc'"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                </button>
-              </th>
-              <th scope="col" class="tabla__col-prioridad" :aria-sort="ariaSort('prioridad')">
-                <button type="button" class="orden-columna" :class="claseOrden('prioridad')" @click="ordenarPor('prioridad')">
-                  Prioridad
-                  <svg class="icono--sm orden-columna__neutro" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('prioridad') === ''"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
-                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('prioridad') === 'asc'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('prioridad') === 'desc'"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                </button>
-              </th>
-              <th scope="col" class="tabla__col-fechas" :aria-sort="ariaSort('fecha_fin_estimada')">
-                <button type="button" class="orden-columna" :class="claseOrden('fecha_fin_estimada')" @click="ordenarPor('fecha_fin_estimada')">
-                  Fechas
-                  <svg class="icono--sm orden-columna__neutro" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('fecha_fin_estimada') === ''"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
-                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('fecha_fin_estimada') === 'asc'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-                  <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('fecha_fin_estimada') === 'desc'"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-                </button>
-              </th>
-              <th scope="col" class="tabla__col-opciones">Opciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template x-for="tarea in tareas" :key="tarea.id">
-              <tr class="clicable" @click="verDetalle(tarea)">
-                <td class="tabla__celda-casilla">
-                  <button type="button" class="casilla" :aria-label="textoCasilla(tarea)" :disabled="estaProcesando(tarea)" @click.stop="alternarCompletada(tarea)">
-                    <span class="casilla__cuadro" x-show="!tarea.completada"></span>
-                    <span class="casilla__cuadro casilla__cuadro--marcada" x-show="tarea.completada">
-                      <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                    </span>
-                  </button>
-                </td>
-                <td>
-                  <span :class="tituloClase(tarea)" x-text="tarea.titulo"></span>
-                  <span class="tabla__descripcion" x-show="tarea.descripcion" x-text="tarea.descripcion"></span>
-                </td>
-                <td>
+              <div class="tarjeta__cuerpo">
+                <span :class="tituloClase(tarea)" x-text="tarea.titulo"></span>
+                <span class="tarjeta__descripcion" x-show="tarea.descripcion" x-text="tarea.descripcion"></span>
+                <div class="tarjeta__datos">
                   <span :class="prioridadClase(tarea)">
                     <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="tarea.prioridad === 'alta'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                     <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" x-show="tarea.prioridad === 'media'"><path d="M5 12h14"/></svg>
                     <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="tarea.prioridad === 'baja'"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
                     <span x-text="prioridadTexto(tarea)"></span>
                   </span>
-                </td>
-                <td>
-                  <div class="tabla__fechas">
-                    <span class="fechas" x-text="textoFechas(tarea)"></span>
-                    <span class="vencida" x-show="tarea.vencida">
-                      <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                      Vencida
-                    </span>
-                  </div>
-                </td>
-                <td class="tabla__celda-opciones">
-                  <div class="menu" @click.stop="ignorarClic">
-                    <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
-                      <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-                    </button>
-                    <div class="menu__lista" role="menu" :aria-label="textoOpciones(tarea)" x-show="menuEstaAbierto(tarea)" x-cloak>
-                      <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
-                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                        Más detalles
-                      </button>
-                      <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
-                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                        Editar
-                      </button>
-                      <button type="button" role="menuitem" class="menu__opcion menu__opcion--peligro" @click="pedirEliminar(tarea)">
-                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-                        Eliminar
-                      </button>
-                    </div>
-                  </div>
-                </td>
+                  <span class="etiqueta etiqueta--completada" x-show="tarea.completada">
+                    <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                    Completada
+                  </span>
+                  <span class="fechas" x-text="textoFechas(tarea)"></span>
+                  <span class="vencida" x-show="tarea.vencida">
+                    <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    Vencida
+                  </span>
+                </div>
+              </div>
+              <div class="menu" @click.stop="ignorarClic">
+                <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
+                  <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                </button>
+                <div class="menu__lista" role="menu" :aria-label="textoOpciones(tarea)" x-show="menuEstaAbierto(tarea)" x-cloak>
+                  <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
+                    <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                    Más detalles
+                  </button>
+                  <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
+                    <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    Editar
+                  </button>
+                  <button type="button" role="menuitem" class="menu__opcion menu__opcion--peligro" @click="pedirEliminar(tarea)">
+                    <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                    Eliminar
+                  </button>
+                </div>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </template>
+
+      <!-- Laptop y PC (≥ 1024 px): tabla (PA-03). Toda la fila abre "Más detalles". -->
+      <template x-if="muestraTabla">
+        <div class="tabla-caja">
+          <table class="tabla">
+            <caption class="solo-lector">Mis tareas</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="tabla__col-casilla"><span class="solo-lector">Completar</span></th>
+                <th scope="col" :aria-sort="ariaSort('titulo')">
+                  <button type="button" class="orden-columna" :class="claseOrden('titulo')" @click="ordenarPor('titulo')">
+                    Tarea
+                    <svg class="icono--sm orden-columna__neutro" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('titulo') === ''"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
+                    <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('titulo') === 'asc'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('titulo') === 'desc'"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                  </button>
+                </th>
+                <th scope="col" class="tabla__col-prioridad" :aria-sort="ariaSort('prioridad')">
+                  <button type="button" class="orden-columna" :class="claseOrden('prioridad')" @click="ordenarPor('prioridad')">
+                    Prioridad
+                    <svg class="icono--sm orden-columna__neutro" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('prioridad') === ''"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
+                    <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('prioridad') === 'asc'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('prioridad') === 'desc'"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                  </button>
+                </th>
+                <th scope="col" class="tabla__col-fechas" :aria-sort="ariaSort('fecha_fin_estimada')">
+                  <button type="button" class="orden-columna" :class="claseOrden('fecha_fin_estimada')" @click="ordenarPor('fecha_fin_estimada')">
+                    Fechas
+                    <svg class="icono--sm orden-columna__neutro" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('fecha_fin_estimada') === ''"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg>
+                    <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('fecha_fin_estimada') === 'asc'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                    <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="ordenActual('fecha_fin_estimada') === 'desc'"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                  </button>
+                </th>
+                <th scope="col" class="tabla__col-opciones">Opciones</th>
               </tr>
-            </template>
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              <template x-for="tarea in tareas" :key="tarea.id">
+                <tr class="clicable" @click="verDetalle(tarea)">
+                  <td class="tabla__celda-casilla">
+                    <button type="button" class="casilla" :aria-label="textoCasilla(tarea)" :disabled="estaProcesando(tarea)" @click.stop="alternarCompletada(tarea)">
+                      <span class="casilla__cuadro" x-show="!tarea.completada"></span>
+                      <span class="casilla__cuadro casilla__cuadro--marcada" x-show="tarea.completada">
+                        <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                      </span>
+                    </button>
+                  </td>
+                  <td>
+                    <span :class="tituloClase(tarea)" x-text="tarea.titulo"></span>
+                    <span class="tabla__descripcion" x-show="tarea.descripcion" x-text="tarea.descripcion"></span>
+                  </td>
+                  <td>
+                    <span :class="prioridadClase(tarea)">
+                      <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="tarea.prioridad === 'alta'"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                      <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" x-show="tarea.prioridad === 'media'"><path d="M5 12h14"/></svg>
+                      <svg class="icono--xs" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="tarea.prioridad === 'baja'"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+                      <span x-text="prioridadTexto(tarea)"></span>
+                    </span>
+                  </td>
+                  <td>
+                    <div class="tabla__fechas">
+                      <span class="fechas" x-text="textoFechas(tarea)"></span>
+                      <span class="vencida" x-show="tarea.vencida">
+                        <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        Vencida
+                      </span>
+                    </div>
+                  </td>
+                  <td class="tabla__celda-opciones">
+                    <div class="menu" @click.stop="ignorarClic">
+                      <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
+                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                      </button>
+                      <div class="menu__lista" role="menu" :aria-label="textoOpciones(tarea)" x-show="menuEstaAbierto(tarea)" x-cloak>
+                        <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
+                          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                          Más detalles
+                        </button>
+                        <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
+                          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                          Editar
+                        </button>
+                        <button type="button" role="menuitem" class="menu__opcion menu__opcion--peligro" @click="pedirEliminar(tarea)">
+                          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                          Eliminar
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
 
       <!-- Paginación del servidor (RF-19) -->
       <nav class="paginacion" aria-label="Paginación">
@@ -305,7 +321,7 @@
     </div>
 
     <!-- ===== Modal: crear y editar (P-05) ===== -->
-    <dialog class="dialogo" x-ref="dialogoFormulario" aria-labelledby="titulo-formulario">
+    <dialog class="dialogo" x-ref="dialogoFormulario" aria-labelledby="titulo-formulario" @close="devolverFoco">
       <form class="formulario" novalidate @submit.prevent="guardarFormulario">
         <div class="dialogo__cabecera">
           <h2 id="titulo-formulario" class="dialogo__titulo" x-text="tituloFormulario"></h2>
@@ -408,7 +424,7 @@
     </dialog>
 
     <!-- ===== Modal: Más detalles (P-06) ===== -->
-    <dialog class="dialogo" x-ref="dialogoDetalle" aria-labelledby="titulo-detalle">
+    <dialog class="dialogo" x-ref="dialogoDetalle" aria-labelledby="titulo-detalle" @close="devolverFoco">
       <template x-if="hayTareaSeleccionada">
         <div>
           <div class="dialogo__cabecera">
@@ -439,7 +455,7 @@
     </dialog>
 
     <!-- ===== Modal: confirmar eliminación (P-06, RF-16) ===== -->
-    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoEliminar" aria-labelledby="titulo-eliminar" aria-describedby="texto-eliminar">
+    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoEliminar" aria-labelledby="titulo-eliminar" aria-describedby="texto-eliminar" @close="devolverFoco">
       <h2 id="titulo-eliminar" class="dialogo__titulo" x-text="preguntaEliminar"></h2>
       <p id="texto-eliminar" class="dialogo__texto">Ya no podrás verla ni usarla.</p>
       <div class="dialogo__acciones">

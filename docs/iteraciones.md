@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.5 | 2026-12-17 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.6 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -14,6 +14,7 @@
 | 1.3 | 2026-12-15 | **Cierre de la iteración 5A.** Mockups de escritorio aprobados, G-03 y PA-14 resueltas; buscar y ordenar se agregan a la 5B (API y pantalla) y a la 6 (SQL) | RF-25, RF-26, RF-36 |
 | 1.4 | 2026-12-15 | Avance de la 5B: crear, editar, completar y eliminar desde la interfaz (formulario P-05, detalle P-06, avisos P-07); `toast.js` pasa a llamarse `avisos.js` | RF-30, RF-32, RF-34 |
 | 1.5 | 2026-12-17 | Páginas de error P-08 (404, 500, aviso y página "Sin conexión" con Service Worker, ADR-016 y ADR-017); 401 y 403 pasan a la etapa 7 y 503 al despliegue | RNF-07, RNF-20 |
+| 1.6 | 2026-12-19 | Checklist de accesibilidad y Lighthouse (5B) | RNF-16 |
 
 ---
 
@@ -175,7 +176,7 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [ ] `auth.js` y que un 401 lleve a `login.html` (depende de la etapa 7).
 - [x] Formulario P-05 con los límites del validador (`maxlength` 150 y 1000; `min` de la fecha fin = fecha de inicio) y validación en tiempo real, 2026-12-15.
 - [x] `express.static` y `helmet` con su CSP; **ADR-015** (Alpine CSP).
-- [ ] Checklist de accesibilidad de la guía §8 y Lighthouse ≥ 90.
+- [x] Checklist de accesibilidad de la guía §8 (verificado en la interfaz real) y Lighthouse: accesibilidad, buenas prácticas y SEO **100**; rendimiento 100 en escritorio y 87–90 en móvil (2026-12-19).
 
 **Criterio de salida:** crear, editar, completar y eliminar tareas desde la interfaz, igual a los mockups.
 
