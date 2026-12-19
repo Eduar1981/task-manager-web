@@ -5,7 +5,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Etapa 5B — Frontend (en curso desde 2026-12-15)
+### Etapa 5B — Frontend (versión 0.5.0, 2026-12-19)
+
+#### Cierre
+- **Etapa 5B cerrada el 2026-12-19.** Criterio de salida cumplido: crear, editar, completar y eliminar tareas desde la interfaz, igual a los mockups. Verificado por Eduar en escritorio y como iPhone 16; Lighthouse en incógnito 100 / 100 / 100 / 100.
+- Versión 0.5.0 en `package.json` (`/api/v1/salud` la informa).
+- Trasladado: login, registro, `auth.js` y páginas 401/403 a la etapa 7; página 503 a la etapa 9.
+- Iteraciones 1.7 y bitácora del plan.
 
 #### Accesibilidad y rendimiento (2026-12-19)
 - **Checklist de accesibilidad (guía §8) verificado** en la interfaz real a 393 y 1280 px: contraste de cada texto, nombres de botones, etiquetas de campos y `aria-describedby` sin faltantes.

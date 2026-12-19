@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.6 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.7 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -15,6 +15,7 @@
 | 1.4 | 2026-12-15 | Avance de la 5B: crear, editar, completar y eliminar desde la interfaz (formulario P-05, detalle P-06, avisos P-07); `toast.js` pasa a llamarse `avisos.js` | RF-30, RF-32, RF-34 |
 | 1.5 | 2026-12-17 | Páginas de error P-08 (404, 500, aviso y página "Sin conexión" con Service Worker, ADR-016 y ADR-017); 401 y 403 pasan a la etapa 7 y 503 al despliegue | RNF-07, RNF-20 |
 | 1.6 | 2026-12-19 | Checklist de accesibilidad y Lighthouse (5B) | RNF-16 |
+| 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 
 ---
 
@@ -38,14 +39,14 @@
 | 3 | Validaciones y errores | ✅ | 2026-12-09 | — | 2026-12-09 | 0.3.0 |
 | 4 | Arquitectura MVC | ✅ | 2026-12-15 | — | 2026-12-15 | 0.4.0 |
 | 5A | Diseño UI | ✅ | 2026-12-05 | — | 2026-12-15 | — |
-| 5B | Frontend | 🔶 | 2026-12-15 | Por definir (PA-06) | — | 0.5.0 |
+| 5B | Frontend | ✅ | 2026-12-15 | — | 2026-12-19 | 0.5.0 |
 | 6 | Base de datos | ⏳ | — | Por definir (PA-06) | — | 0.6.0 |
 | 7 | Autenticación y seguridad | ⏳ | — | Por definir (PA-06) | — | 0.7.0 |
 | 8 | Pruebas automáticas | ⏳ | — | Por definir (PA-06) | — | 0.8.0 |
 | 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
 
-**Avance:** 6 de 11 iteraciones cerradas (0 a 4 y 5A).
+**Avance:** 7 de 11 iteraciones cerradas (0 a 4, 5A y 5B).
 
 Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
 
@@ -158,27 +159,29 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## 🔶 Iteración 5B — Frontend
+## ✅ Iteración 5B — Frontend
 
 **Objetivo:** la interfaz real, igual a los mockups, consumiendo la API con Fetch.
 
 **Requisitos:** RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-09, RNF-10, RNF-15 a RNF-18.
 
-**Pendiente**
+**Hecho**
 - [x] **API primero:** `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (validador con lista blanca, modelo en memoria) (RF-25, RF-26). Foto antes/después 48/48 y 20 comprobaciones nuevas correctas (2026-12-15).
 - [x] Lista P-03/P-04 con buscador, filtros, orden, paginación, estados y la URL como memoria (RF-31, RF-33, RF-36), 2026-12-15.
 - [x] Páginas de error P-08: 404 y 500 en `public/errores/` (sin JavaScript); aviso "Sin conexión" dentro de la app que recarga la lista al volver el internet, y página "Sin conexión" con Service Worker al abrir o recargar sin red (ADR-017). Una ruta de la API inexistente abierta en el navegador muestra la 404 (ADR-016). 24 comprobaciones del servidor correctas (2026-12-17).
-- [ ] `login.html`, `registro.html` y las páginas 401 y 403 (dependen de la etapa 7); la 503 de mantenimiento va con el despliegue (etapa 10).
 - [x] `css/tokens.css` (copiado de la guía §6) y `css/estilos.css`, sin colores sueltos.
 - [x] Recursos locales: Inter `.woff2`, iconos Lucide SVG (en línea), `logo.svg`, Alpine **versión CSP** en `vendor/` (ADR-008).
 - [x] `js/api.js` (lee `ok`, `mensaje`, `datos` y `errores`) y los componentes `tareas.js`, `formulario-tarea.js` y `avisos.js` (antes `toast.js`) con `Alpine.data()` y `Alpine.store()` (ADR-009), 2026-12-15.
 - [x] Crear, editar, completar y eliminar desde la lista: modales P-05 y P-06, confirmación al eliminar, menú ⋮, avisos P-07 y borrador automático (RF-30, RF-32, RF-34). 38 comprobaciones de punta a punta correctas (2026-12-15).
-- [ ] `auth.js` y que un 401 lleve a `login.html` (depende de la etapa 7).
 - [x] Formulario P-05 con los límites del validador (`maxlength` 150 y 1000; `min` de la fecha fin = fecha de inicio) y validación en tiempo real, 2026-12-15.
 - [x] `express.static` y `helmet` con su CSP; **ADR-015** (Alpine CSP).
 - [x] Checklist de accesibilidad de la guía §8 (verificado en la interfaz real) y Lighthouse: accesibilidad, buenas prácticas y SEO **100**; rendimiento 100 en escritorio y 87–90 en móvil (2026-12-19).
 
-**Criterio de salida:** crear, editar, completar y eliminar tareas desde la interfaz, igual a los mockups.
+**Trasladado** (depende del inicio de sesión o del despliegue)
+- `login.html` y `registro.html` (P-01, P-02), `auth.js`, que un 401 lleve a `login.html` (RF-35) y las páginas 401 y 403 → **iteración 7**.
+- Página 503 de mantenimiento → **iteración 9**.
+
+**Criterio de salida:** ✅ crear, editar, completar y eliminar tareas desde la interfaz, igual a los mockups. **Verificada por Eduar el 2026-12-19:** lista, crear, editar, completar y eliminar en escritorio y como iPhone 16; scroll horizontal con letra grande corregido; páginas 404 y sin conexión; prueba solo con teclado; Lighthouse en incógnito 100 / 100 / 100 / 100.
 
 ---
 
@@ -216,6 +219,7 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [ ] `express-rate-limit` en login y registro (429 con `Retry-After`); `trust proxy` en producción.
 - [ ] `log_accesos`: `login_exitoso`, `login_fallido`, `logout`, `sesion_expirada`, `cuenta_bloqueada` y `acceso_denegado`.
 - [ ] RF-35: sin sesión, la pantalla principal redirige a login.
+- [ ] *(Trasladado de la 5B)* `login.html` y `registro.html` según los mockups P-01 y P-02, `js/componentes/auth.js`, `api.js`: un 401 lleva a `login.html`, y páginas de error 401 (sesión expirada) y 403 (token CSRF no válido) en `public/errores/`.
 
 **Criterio de salida:** dos usuarios no pueden ver ni modificar las tareas del otro.
 
@@ -244,6 +248,7 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 **Requisitos:** RNF-05; SDD §12.2.
 
 **Pendiente**
+- [ ] *(Trasladado de la 5B)* Página 503 de mantenimiento en `public/errores/` (P-08) y cómo activarla durante una actualización.
 - [ ] PA-05: confirmar que la Web App ofrece Node.js 24.
 - [ ] BD de producción y `schema.sql`; Web App conectada al repositorio; variables de producción (secretos nuevos).
 - [ ] `trust proxy`, dominio o subdominio y SSL.
