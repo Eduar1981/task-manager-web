@@ -9,11 +9,12 @@
 //
 // .all() al final: si la URL existe pero el método no, responde 405 con la cabecera Allow.
 //
-// Etapa 7: router.use(autenticar) protege TODAS las rutas de este archivo de una vez.
-// Sin sesión válida responden 401 y ningún controlador se ejecuta.
+// Etapa 7: router.use(autenticar, verificarCsrf) protege TODAS las rutas de este archivo:
+// sin sesión válida → 401; POST, PATCH o DELETE sin token CSRF válido → 403 (ADR-014).
 
 import { Router } from "express";
 import { autenticar } from "../middlewares/autenticar.js";
+import { verificarCsrf } from "../middlewares/verificarCsrf.js";
 import { validar } from "../middlewares/validar.js";
 import { metodoNoPermitido } from "../middlewares/noEncontrado.js";
 import { validarCrear, validarEditar, validarFiltrosLista } from "../validators/tarea.validator.js";
@@ -21,7 +22,7 @@ import * as tareas from "../controllers/tareas.controller.js";
 
 const router = Router();
 
-router.use(autenticar);
+router.use(autenticar, verificarCsrf);
 
 router.route("/")
     .get(validar(validarFiltrosLista, "query"), tareas.listar)

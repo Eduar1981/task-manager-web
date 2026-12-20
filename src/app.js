@@ -21,6 +21,12 @@ const app = express();
 // No anunciar "X-Powered-By: Express" (da pistas a un atacante).
 app.disable("x-powered-by");
 
+// Producción (SDD §6): Hostinger pone un proxy delante de la app. Sin esto, todas las
+// peticiones parecerían venir de la IP del proxy: el límite de intentos bloquearía a
+// todos a la vez y log_accesos guardaría siempre la misma IP. "1" = confiar solo en el
+// primer proxy (el de Hostinger), no en cualquier X-Forwarded-For que mande el cliente.
+if (env.esProduccion) app.set("trust proxy", 1);
+
 // helmet agrega cabeceras de seguridad a TODAS las respuestas (etapa 5B, SDD §6).
 // La más importante es la CSP (Content-Security-Policy): le dice al navegador
 // de dónde puede cargar scripts, estilos, fuentes e imágenes. Con 'self' solo

@@ -9,8 +9,9 @@
 
 import bcrypt from "bcrypt";
 import * as Usuario from "../models/usuario.model.js";
+import * as LogAcceso from "../models/logAcceso.model.js";
 import { responderError, responderExito } from "../helpers/respuestas.js";
-import { cerrarSesion, iniciarSesion } from "../helpers/sesion.js";
+import { cerrarSesion, csrfValido, entregarCsrf, iniciarSesion, NOMBRE_COOKIE_CSRF } from "../helpers/sesion.js";
 
 // RNF-01, SDD §6: costo 12 = 2^12 rondas. Cada intento cuesta ~200 ms: nada para
 // una persona, muchísimo para quien prueba millones de contraseñas robadas.
@@ -60,20 +61,34 @@ export async function iniciar(req, res) {
     const coincide = await bcrypt.compare(password.slice(0, 72), usuario?.password_hash ?? (await hashFicticio));
 
     if (!usuario || !coincide) {
+        // RNF-19: el detalle es solo para quien revisa el registro; el cliente
+        // recibe el mismo mensaje en los dos casos (RF-05). Nunca se guarda la contraseña.
+        await LogAcceso.registrar(req, {
+            evento: LogAcceso.EVENTOS.loginFallido,
+            usuarioId: usuario?.id ?? null,
+            usuarioIntentado: correo,
+            detalle: usuario ? "contraseña incorrecta" : "correo no registrado o cuenta inactiva",
+        });
         return responderError(res, 401, CREDENCIALES_INCORRECTAS);
     }
 
-    iniciarSesion(res, usuario); // RF-06: el JWT va en la cookie, nunca en el cuerpo
+    iniciarSesion(res, usuario); // RF-06: el JWT va en la cookie (y el token CSRF en la suya), nunca en el cuerpo
+    await LogAcceso.registrar(req, { evento: LogAcceso.EVENTOS.loginExitoso, usuarioId: usuario.id });
     return responderExito(res, { mensaje: `Hola, ${usuario.nombre}.`, datos: aRespuesta(usuario) });
 }
 
-// POST /api/v1/auth/logout — RF-07 (exige sesión: pasa antes por autenticar)
+// POST /api/v1/auth/logout — RF-07 (exige sesión y token CSRF: pasa antes por autenticar y verificarCsrf)
 export async function salir(req, res) {
     cerrarSesion(res);
+    await LogAcceso.registrar(req, { evento: LogAcceso.EVENTOS.logout, usuarioId: req.usuario.id });
     return responderExito(res, { mensaje: "Sesión cerrada." });
 }
 
 // GET /api/v1/auth/me — RF-08
+// La interfaz lo llama al abrir la app. Si la cookie csrf_token falta o no es de
+// esta sesión (ej. se borró a mano), se entrega una nueva: así el usuario no queda
+// con una sesión válida pero sin poder guardar nada.
 export async function yo(req, res) {
+    if (!csrfValido(req.cookies?.[NOMBRE_COOKIE_CSRF], req.usuario)) entregarCsrf(res, req.usuario);
     return responderExito(res, { datos: aRespuesta(req.usuario) });
 }

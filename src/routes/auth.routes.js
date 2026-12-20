@@ -1,25 +1,30 @@
-// auth.routes.js — RUTAS de cuentas (etapa 7, SDD §5): registro y login son públicos;
-// logout y me exigen sesión (autenticar).
+// auth.routes.js — RUTAS de cuentas (etapa 7, SDD §5).
+// Registro y login son públicos, con límite de intentos (RNF-06).
+// Logout exige sesión y token CSRF (cambia el estado); me solo exige sesión (es GET).
 
 import { Router } from "express";
 import { validar } from "../middlewares/validar.js";
 import { autenticar } from "../middlewares/autenticar.js";
+import { verificarCsrf } from "../middlewares/verificarCsrf.js";
+import { limitarLogin, limitarRegistro } from "../middlewares/limitarIntentos.js";
 import { metodoNoPermitido } from "../middlewares/noEncontrado.js";
 import { validarLogin, validarRegistro } from "../validators/auth.validator.js";
 import * as auth from "../controllers/auth.controller.js";
 
 const router = Router();
 
+// El límite va ANTES de validar: en el login, un intento con datos mal formados
+// también cuenta como fallido; en el registro solo cuentan las cuentas creadas.
 router.route("/registro")
-    .post(validar(validarRegistro), auth.registrar)
+    .post(limitarRegistro, validar(validarRegistro), auth.registrar)
     .all(metodoNoPermitido(["POST"]));
 
 router.route("/login")
-    .post(validar(validarLogin), auth.iniciar)
+    .post(limitarLogin, validar(validarLogin), auth.iniciar)
     .all(metodoNoPermitido(["POST"]));
 
 router.route("/logout")
-    .post(autenticar, auth.salir)
+    .post(autenticar, verificarCsrf, auth.salir)
     .all(metodoNoPermitido(["POST"]));
 
 router.route("/me")

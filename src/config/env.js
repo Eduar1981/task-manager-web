@@ -68,6 +68,14 @@ if (JWT_SECRET.length < MINIMO_SECRETO || JWT_SECRET.startsWith("cambiar_por")) 
     errores.push(`JWT_SECRET falta o es muy corto (mínimo ${MINIMO_SECRETO} caracteres aleatorios). Genéralo con: node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`);
 }
 
+// Token CSRF (ADR-014): otro secreto, DISTINTO del JWT. Si uno se filtra, el otro sigue protegiendo.
+const CSRF_SECRET = process.env.CSRF_SECRET ?? "";
+if (CSRF_SECRET.length < MINIMO_SECRETO || CSRF_SECRET.startsWith("otra_cadena")) {
+    errores.push(`CSRF_SECRET falta o es muy corto (mínimo ${MINIMO_SECRETO} caracteres aleatorios). Genéralo igual que JWT_SECRET.`);
+} else if (CSRF_SECRET === JWT_SECRET) {
+    errores.push("CSRF_SECRET debe ser distinto de JWT_SECRET.");
+}
+
 // Duración de la sesión: un número y una unidad (s, m, h, d). Ej.: 2h, 30m, 1d.
 // Se convierte a segundos una sola vez y se usa para el JWT Y para la cookie,
 // así los dos vencen al mismo tiempo (SDD §7).
@@ -93,5 +101,5 @@ export const env = Object.freeze({
     PORT,
     esProduccion: NODE_ENV === "production",
     db: Object.freeze({ host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }),
-    sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS }),
+    sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS, secretoCsrf: CSRF_SECRET }),
 });

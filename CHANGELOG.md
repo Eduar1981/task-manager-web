@@ -21,6 +21,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - `api.md` 1.5 y `api.http` con las peticiones de la cuenta.
 - **Verificado:** 59 comprobaciones contra `task_manager_test` (validación, 409, hash, cookies, tiempos, dos usuarios que no se ven, tokens alterados, vencidos y falsos, cuenta inactiva, logout).
 
+#### Agregado — paso 2: protecciones
+- **Token CSRF** (ADR-014, RNF-20): cookie `csrf_token` legible por JavaScript y cabecera `X-CSRF-Token` en todo `POST`, `PATCH` y `DELETE` con sesión; sin token válido → 403 "Tu sesión no es válida. Recarga la página.". Firmado con `CSRF_SECRET` y atado al usuario; `GET /auth/me` lo repone si falta. Middleware `verificarCsrf`.
+- **Límite de intentos** (RNF-06, `express-rate-limit` ^8.7, decidido por Eduar): login, 5 fallidos cada 15 minutos por IP + correo (los correctos no cuentan); registro, 5 cuentas creadas por hora por IP. 429 con `Retry-After` y el tiempo de espera en el mensaje.
+- **`log_accesos`** (RNF-19, ADR-012): `login_exitoso`, `login_fallido` (con el correo intentado y el motivo interno), `logout`, `sesion_expirada`, `cuenta_bloqueada` (una vez por bloqueo) y `acceso_denegado` (con el motivo del CSRF), con IP y navegador; nunca la contraseña. Si el registro falla, el login sigue y el error va a `storage/logs/`.
+- `trust proxy` en producción, para que el límite y el registro usen la IP real detrás del proxy de Hostinger.
+- `CSRF_SECRET` obligatorio en `env.js` (mínimo 32 caracteres y distinto de `JWT_SECRET`).
+- SDD 1.13, ADR-014 (implementación), `api.md` 1.6; `api.http` con la cabecera `X-CSRF-Token`.
+- **Verificado:** 47 comprobaciones nuevas (3 veces seguidas) y las 59 del paso 1.
+
 ### Etapa 6 — Base de datos (versión 0.6.0, 2026-12-19)
 
 #### Cierre

@@ -24,3 +24,9 @@ Patrón **double-submit con token firmado**:
 
 ## Documentos actualizados
 `02-srs.md` (RNF-20, PA-13), `03-sdd.md` §6, `api.md`, ADR-012.
+
+## Implementación (2026-12-19, etapa 7)
+- `helpers/sesion.js`: el token es `<aleatorio>.<firma>` con firma = HMAC-SHA256 de `uuid del usuario + aleatorio` y `CSRF_SECRET`. Al atarlo al usuario, el token de otra cuenta no sirve aunque se copie.
+- `middlewares/verificarCsrf.js`, después de `autenticar` en las rutas de tareas y en el logout. Revisa, en este orden: que exista la cabecera, que exista la cookie, que sean iguales (en tiempo constante) y que la firma sea de ese usuario.
+- `GET /auth/me` entrega un token nuevo si falta o no es de la sesión, para que una sesión válida nunca quede sin poder guardar.
+- Verificado con 18 casos: sin cabecera, sin cookie, distintos, inventados, de otra cuenta, PATCH y DELETE sin token, logout sin token (la sesión sigue viva) y el registro `acceso_denegado` con el motivo.

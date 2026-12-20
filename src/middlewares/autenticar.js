@@ -10,6 +10,7 @@
 import { responderError } from "../helpers/respuestas.js";
 import { cerrarSesion, leerSesion } from "../helpers/sesion.js";
 import * as Usuario from "../models/usuario.model.js";
+import * as LogAcceso from "../models/logAcceso.model.js";
 
 const MENSAJES = {
     sin_sesion: "Inicia sesión para continuar.",
@@ -22,6 +23,12 @@ export async function autenticar(req, res, next) {
     if (sesion.error) {
         // Una cookie vencida o alterada no sirve: se borra para que el navegador no la siga enviando.
         if (sesion.error !== "sin_sesion") cerrarSesion(res);
+        if (sesion.error === "expirada") {
+            // RNF-19: la sesión venció. Se registra una vez: la cookie se borró arriba,
+            // así que la siguiente petición llega "sin_sesion" y ya no se repite.
+            const vencido = sesion.uuid ? await Usuario.buscarPorUuid(sesion.uuid) : null;
+            await LogAcceso.registrar(req, { evento: LogAcceso.EVENTOS.sesionExpirada, usuarioId: vencido?.id ?? null });
+        }
         return responderError(res, 401, MENSAJES[sesion.error]);
     }
 
