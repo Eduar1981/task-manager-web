@@ -5,7 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Etapa 6 — Base de datos (en curso, desde 2026-12-19)
+### Etapa 6 — Base de datos (versión 0.6.0, 2026-12-19)
+
+#### Cierre
+- **Etapa 6 cerrada el 2026-12-19.** Criterio de salida cumplido: las tareas persisten tras reiniciar el servidor y todas las comprobaciones anteriores siguen en verde.
+- Versión 0.6.0 en `package.json` (`/api/v1/salud` la informa).
+- Iteraciones 1.9 y bitácora del plan.
 
 #### Agregado
 - **Las tareas se guardan en MySQL/MariaDB** (`mysql2` ^3.27, dependencia nueva). `tarea.model.js` se reescribió con consultas preparadas (`pool.execute` con `?`); el controlador no cambió:

@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.8 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.9 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -17,6 +17,7 @@
 | 1.6 | 2026-12-19 | Checklist de accesibilidad y Lighthouse (5B) | RNF-16 |
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
+| 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
 
 ---
 
@@ -41,13 +42,13 @@
 | 4 | Arquitectura MVC | ✅ | 2026-12-15 | — | 2026-12-15 | 0.4.0 |
 | 5A | Diseño UI | ✅ | 2026-12-05 | — | 2026-12-15 | — |
 | 5B | Frontend | ✅ | 2026-12-15 | — | 2026-12-19 | 0.5.0 |
-| 6 | Base de datos | ⏳ | — | Por definir (PA-06) | — | 0.6.0 |
+| 6 | Base de datos | ✅ | 2026-12-19 | — | 2026-12-19 | 0.6.0 |
 | 7 | Autenticación y seguridad | ⏳ | — | Por definir (PA-06) | — | 0.7.0 |
 | 8 | Pruebas automáticas | ⏳ | — | Por definir (PA-06) | — | 0.8.0 |
 | 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
 
-**Avance:** 7 de 11 iteraciones cerradas (0 a 4, 5A y 5B).
+**Avance:** 8 de 11 iteraciones cerradas (0 a 4, 5A, 5B y 6).
 
 Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
 
@@ -186,13 +187,13 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## ⏳ Iteración 6 — Base de datos
+## ✅ Iteración 6 — Base de datos
 
 **Objetivo:** que las tareas sobrevivan al reinicio del servidor.
 
 **Requisitos:** RNF-02, RNF-03, RNF-12; SDD §4.
 
-**Inicio:** 2026-12-19.
+**Inicio:** 2026-12-19. **Cierre:** 2026-12-19. **Versión:** 0.6.0.
 
 **Hecho**
 - [x] `database/schema.sql` con `usuarios`, `tareas` y `log_accesos` (SDD §4.3), más el usuario de prueba id 1 hasta la etapa 7.
@@ -207,7 +208,9 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 **Aprendido:** en el equipo de Eduar hay dos servidores: MySQL 5.7 (MAMP) en el 3306 y MariaDB 10.11 en el 3307. El "usuario o contraseña incorrectos" era por conectarse al servidor equivocado; su `.env` usa `DB_PORT=3307`.
 
-**Criterio de salida:** las tareas persisten tras reiniciar; las 59 comprobaciones siguen en verde.
+**Criterio de salida:** las tareas persisten tras reiniciar; las 59 comprobaciones siguen en verde. ✅ **Cumplido:** las tareas siguen idénticas tras reiniciar el servidor, y todas las comprobaciones anteriores pasan (foto 48, buscar 20, dañados 7, errores 24, flujo 38, teclado 24), más 37 nuevas de la base.
+
+**Pendiente para otras iteraciones:** en la 7, el usuario sale de la sesión en lugar de `USUARIO_DEMO_ID = 1` y se usa `log_accesos`; en la 8, las pruebas automáticas vacían `task_manager_test` antes de cada archivo; en la 9, la base y su usuario se crean en hPanel con los mismos permisos mínimos.
 
 ---
 
