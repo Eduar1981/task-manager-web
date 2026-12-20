@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.7 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.8 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -16,6 +16,7 @@
 | 1.5 | 2026-12-17 | Páginas de error P-08 (404, 500, aviso y página "Sin conexión" con Service Worker, ADR-016 y ADR-017); 401 y 403 pasan a la etapa 7 y 503 al despliegue | RNF-07, RNF-20 |
 | 1.6 | 2026-12-19 | Checklist de accesibilidad y Lighthouse (5B) | RNF-16 |
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
+| 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 
 ---
 
@@ -191,13 +192,20 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 **Requisitos:** RNF-02, RNF-03, RNF-12; SDD §4.
 
-**Pendiente**
-- [ ] `database/schema.sql` con `usuarios`, `tareas` y `log_accesos` (SDD §4.3).
-- [ ] `mysql2` y `dotenv`; `config/env.js` (variables de BD) y `config/db.js` (pool con `time_zone = '-05:00'`).
-- [ ] `tarea.model.js` con SQL preparado: `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`, sin `SELECT *`.
-- [ ] `manejarErrores`: `ER_DUP_ENTRY` → 409.
-- [ ] `GET /salud` verifica la BD (503 si no responde).
-- [ ] BD de pruebas `task_manager_test`.
+**Inicio:** 2026-12-19.
+
+**Hecho**
+- [x] `database/schema.sql` con `usuarios`, `tareas` y `log_accesos` (SDD §4.3), más el usuario de prueba id 1 hasta la etapa 7.
+- [x] `database/usuario-app.sql`: usuario `task_manager` con permisos mínimos (sin `DELETE` en producción, sin `DROP` ni `ALTER`).
+- [x] `mysql2` y `process.loadEnvFile()` en lugar de `dotenv` (ADR-018); `config/env.js` (variables de BD, rechaza `root`) y `config/db.js` (pool con `time_zone = '-05:00'`).
+- [x] `tarea.model.js` con SQL preparado: `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`, sin `SELECT *`; orden por lista blanca; `LIKE` con comodines escapados.
+- [x] `manejarErrores`: `ER_DUP_ENTRY` → 409; base no disponible → 503.
+- [x] `GET /salud` verifica la BD (503 si no responde); `server.js` avisa al arrancar qué corregir.
+- [x] BD de pruebas `task_manager_test` (las pruebas la usan con `DB_NAME=task_manager_test`).
+
+**Verificado (2026-12-19, contra `task_manager_test`):** foto de la API con 48 peticiones idéntica a la de memoria (solo cambia la versión de `/salud`); buscar 20/20; textos dañados 7/7; páginas de error 24/24; flujo en el navegador 38/38; teclado 24/24; 37 comprobaciones nuevas de la base (inyección SQL guardada como texto, `%` `_` `\` escapados, búsqueda sin tildes ni mayúsculas, hora de Colombia, completar y reabrir, eliminación lógica, tareas ajenas, otro proceso lee lo guardado, paginación, permisos); **reinicio real del servidor: las 5 tareas siguen idénticas.**
+
+**Aprendido:** en el equipo de Eduar hay dos servidores: MySQL 5.7 (MAMP) en el 3306 y MariaDB 10.11 en el 3307. El "usuario o contraseña incorrectos" era por conectarse al servidor equivocado; su `.env` usa `DB_PORT=3307`.
 
 **Criterio de salida:** las tareas persisten tras reiniciar; las 59 comprobaciones siguen en verde.
 

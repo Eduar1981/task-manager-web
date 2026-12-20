@@ -2,17 +2,22 @@
 
 import { Router } from "express";
 import paquete from "../../package.json" with { type: "json" };
-import { responderExito } from "../helpers/respuestas.js";
+import { baseDisponible } from "../config/db.js";
+import { responderError, responderExito } from "../helpers/respuestas.js";
 import { metodoNoPermitido, rutaNoEncontrada } from "../middlewares/noEncontrado.js";
 import tareasRouter from "./tareas.routes.js";
 
 const router = Router();
 
 // GET /api/v1/salud — ¿El servicio está arriba? Sin datos internos (estándar de APIs §10).
-// En la etapa 6 también verificará la base de datos (503 si no responde).
+// Etapa 6: también pregunta a la base de datos (SELECT 1). Sin base, la app no
+// sirve para nada, así que responde 503 y Hostinger o un monitor lo pueden notar.
 router.route("/salud")
-    .get((req, res) => {
-        responderExito(res, { datos: { estado: "en_linea", version: paquete.version } });
+    .get(async (req, res) => {
+        if (!(await baseDisponible())) {
+            return responderError(res, 503, "El servicio no está disponible en este momento. Intenta de nuevo en unos minutos.");
+        }
+        return responderExito(res, { datos: { estado: "en_linea", version: paquete.version } });
     })
     .all(metodoNoPermitido(["GET"]));
 

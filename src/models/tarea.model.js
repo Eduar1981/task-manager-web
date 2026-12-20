@@ -1,111 +1,100 @@
-// tarea.model.js — MODELO de tareas: el ÚNICO archivo que toca los datos (etapa 4).
+// tarea.model.js — MODELO de tareas: el ÚNICO archivo que toca los datos (etapas 4 y 6).
 //
-// Regla MVC: nadie más lee ni modifica el arreglo `tareas`. El controlador
-// pide lo que necesita llamando a estas funciones.
+// Etapa 6: el arreglo en memoria se cambió por MySQL/MariaDB. Las funciones
+// tienen el mismo nombre, reciben lo mismo y devuelven lo mismo: por eso el
+// controlador no cambió ni una línea (para eso eran `async` desde la etapa 4).
 //
-// ¿Por qué todas son `async` si el arreglo responde al instante?
-// Porque en la etapa 6 el arreglo se cambia por MySQL, y consultar la base de
-// datos SÍ tarda (es asíncrono). Si desde hoy el controlador usa `await`,
-// en la etapa 6 solo se reescribe este archivo y el controlador no cambia.
+// Comparación con PHP: es la clase `TareaModel` con PDO.
+//   PHP:  $st = $pdo->prepare("SELECT … WHERE uuid = ?"); $st->execute([$uuid]);
+//   Node: const [filas] = await pool.execute("SELECT … WHERE uuid = ?", [uuid]);
+// `execute` es una CONSULTA PREPARADA: el SQL y los datos viajan separados,
+// así un título como "'; DROP TABLE tareas; --" se guarda como texto y nunca
+// se ejecuta (inyección SQL imposible). Regla: jamás se pega un dato del
+// usuario dentro del texto del SQL.
 //
-// Comparación con PHP: es como una clase `TareaModel` con métodos que hacen
-// los `SELECT/INSERT/UPDATE` con PDO; el controlador nunca escribe SQL.
-//
-// Las funciones devuelven COPIAS de las tareas, igual que haría una base de
-// datos: si el controlador modifica el objeto recibido, el dato guardado no cambia.
+// Todas las consultas filtran por usuario_id y estado = 'activo': inexistente,
+// eliminada o ajena dan lo mismo, "no existe" (RN-01, ADR-010).
 
 import { randomUUID } from "node:crypto";
+import { pool } from "../config/db.js";
 
 // Misma forma que la tabla `tareas` (03-sdd.md §4.2).
 /** @typedef {{id:number, uuid:string, usuario_id:number, titulo:string, descripcion:string|null, prioridad:string, fecha_inicio:string, fecha_fin_estimada:string|null, completada:boolean, completada_en:Date|null, estado:"activo"|"inactivo", creado_en:Date, actualizado_en:Date|null}} Tarea */
 
-/** @type {Tarea[]} */
-const tareas = [];
-let siguienteId = 1; // en MySQL: AUTO_INCREMENT
+// Columnas explícitas, nunca SELECT * (estándar de BD): si mañana se agrega una
+// columna con datos internos, no se filtra sola a la respuesta.
+const COLUMNAS = `id, uuid, usuario_id, titulo, descripcion, prioridad, fecha_inicio,
+    fecha_fin_estimada, completada, completada_en, estado, creado_en, actualizado_en`;
 
-const copia = (tarea) => (tarea ? { ...tarea } : null);
+/** MySQL no tiene booleanos: TINYINT(1) llega como 0 o 1. El resto del sistema espera true/false. */
+const aTarea = (fila) => (fila ? { ...fila, completada: fila.completada === 1 } : null);
 
-/** Tarea activa del usuario, o undefined. Inexistente, inactiva y ajena dan lo mismo (RN-01, ADR-010). */
-const buscarOriginal = (uuid, usuarioId) =>
-    tareas.find((t) => t.uuid === uuid && t.usuario_id === usuarioId && t.estado === "activo");
+// ---------- Orden (RF-18, RF-26) ----------
 
-/**
- * RF-18 (ADR-013): pendientes primero; luego por fecha fin estimada (las que no
- * tienen van al final de su grupo); luego por fecha de inicio; luego las más antiguas.
- * En la etapa 6 será el ORDER BY de la consulta.
- */
-function compararTareas(a, b) {
-    if (a.completada !== b.completada) return a.completada ? 1 : -1;
-    if (a.fecha_fin_estimada !== b.fecha_fin_estimada) {
-        if (a.fecha_fin_estimada === null) return 1;
-        if (b.fecha_fin_estimada === null) return -1;
-        return a.fecha_fin_estimada < b.fecha_fin_estimada ? -1 : 1;
-    }
-    if (a.fecha_inicio !== b.fecha_inicio) return a.fecha_inicio < b.fecha_inicio ? -1 : 1;
-    return a.id - b.id;
-}
+// RF-18 (ADR-013): pendientes primero (completada 0 antes que 1); luego por fecha
+// fin estimada, con las que no tienen al final (`IS NULL` da 0 o 1); luego por
+// fecha de inicio; luego las más antiguas (id). También desempata los otros órdenes.
+const ORDEN_POR_DEFECTO = "completada, fecha_fin_estimada IS NULL, fecha_fin_estimada, fecha_inicio, id";
 
-/**
- * Texto para comparar sin mayúsculas ni tildes: "Tóner" → "toner".
- * normalize("NFD") separa la letra de su tilde ("ó" → "o" + "´") y el replace
- * borra las tildes sueltas. En MySQL lo hará la intercalación utf8mb4_unicode_ci.
- */
-const sinTildes = (texto) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/** RF-25: el texto aparece en el título o en la descripción. */
-function coincide(tarea, buscar) {
-    const texto = sinTildes(buscar);
-    return sinTildes(tarea.titulo).includes(texto) || sinTildes(tarea.descripcion ?? "").includes(texto);
-}
-
-// Prioridad por importancia, no alfabética ("alta" < "baja" < "media" sería absurdo).
-// En SQL: FIELD(prioridad, 'baja', 'media', 'alta').
-const PESO_PRIORIDAD = { baja: 1, media: 2, alta: 3 };
-
-/**
- * RF-26: un comparador por columna de la lista blanca del validador.
- * Cada uno devuelve negativo, 0 o positivo en orden ASCENDENTE.
- */
-const COMPARADORES = {
-    titulo: (a, b) => a.titulo.localeCompare(b.titulo, "es", { sensitivity: "base" }),
-    prioridad: (a, b) => PESO_PRIORIDAD[a.prioridad] - PESO_PRIORIDAD[b.prioridad],
-    fecha_fin_estimada: (a, b) => (a.fecha_fin_estimada < b.fecha_fin_estimada ? -1 : a.fecha_fin_estimada > b.fecha_fin_estimada ? 1 : 0),
+// En SQL NO se puede usar `?` para un nombre de columna ni para ASC/DESC: el `?`
+// solo reemplaza VALORES. Por eso el orden sale de esta lista blanca, nunca del
+// texto que envió el cliente (el validador ya lo restringió a estas claves).
+const ORDENES = {
+    // La intercalación utf8mb4_unicode_ci ordena sin mayúsculas ni tildes ("Ábaco" junto a "abaco").
+    titulo: (dir) => `titulo ${dir}`,
+    // Por importancia, no alfabético: FIELD da 1 a baja, 2 a media y 3 a alta.
+    prioridad: (dir) => `FIELD(prioridad, 'baja', 'media', 'alta') ${dir}`,
+    // Las que no tienen fecha van al final en las DOS direcciones.
+    fecha_fin_estimada: (dir) => `fecha_fin_estimada IS NULL, fecha_fin_estimada ${dir}`,
 };
 
-/**
- * Comparador final: la columna elegida (si hay) y, en los empates, RF-18.
- * Las tareas sin fecha fin van al final en las DOS direcciones, por eso se
- * revisan antes de invertir con `desc`.
- */
-function crearComparador(orden, dir) {
-    if (!orden) return compararTareas;
-    const signo = dir === "desc" ? -1 : 1;
-    return (a, b) => {
-        if (orden === "fecha_fin_estimada" && (a.fecha_fin_estimada === null) !== (b.fecha_fin_estimada === null)) {
-            return a.fecha_fin_estimada === null ? 1 : -1;
-        }
-        return signo * COMPARADORES[orden](a, b) || compararTareas(a, b);
-    };
+function ordenSql(orden, dir) {
+    if (!orden) return ORDEN_POR_DEFECTO;
+    const direccion = dir === "desc" ? "DESC" : "ASC";
+    return `${ORDENES[orden](direccion)}, ${ORDEN_POR_DEFECTO}`;
 }
+
+/**
+ * LIKE trata `%` (cualquier texto) y `_` (un carácter) como comodines, y `\` como
+ * escape. Se escapan para que buscar "100%" encuentre "100%" y no "1000".
+ */
+const escaparLike = (texto) => texto.replace(/[\\%_]/g, "\\$&");
+
+// ---------- Consultas ----------
 
 /**
  * Lista paginada de las tareas activas del usuario (RF-11, RF-12, RF-18, RF-19, RF-25, RF-26).
- * En SQL: SELECT … WHERE usuario_id = ? AND estado = 'activo' [AND completada = ?]
- *         [AND (titulo LIKE ? OR descripcion LIKE ?)] ORDER BY … LIMIT ? OFFSET ?
+ * Dos consultas con el mismo WHERE: una cuenta el total (para la paginación) y otra
+ * trae solo la página pedida. Nunca se traen todas las filas para recortarlas en Node.
  * @returns {Promise<{tareas: Tarea[], total: number}>}
  */
 export async function listar(usuarioId, { completada, buscar, orden, dir, pagina, porPagina }) {
-    const delUsuario = tareas
-        .filter((t) => t.usuario_id === usuarioId && t.estado === "activo")
-        .filter((t) => completada === undefined || t.completada === completada)
-        .filter((t) => buscar === undefined || coincide(t, buscar))
-        .sort(crearComparador(orden, dir));
+    const condiciones = ["usuario_id = ?", "estado = 'activo'"];
+    const valores = [usuarioId];
 
-    const inicio = (pagina - 1) * porPagina;
-    return {
-        tareas: delUsuario.slice(inicio, inicio + porPagina).map(copia),
-        total: delUsuario.length,
-    };
+    if (completada !== undefined) {
+        condiciones.push("completada = ?");
+        valores.push(completada ? 1 : 0);
+    }
+    if (buscar !== undefined) {
+        // RF-25: en el título o la descripción; sin mayúsculas ni tildes por la intercalación.
+        condiciones.push("(titulo LIKE ? OR descripcion LIKE ?)");
+        const patron = `%${escaparLike(buscar)}%`;
+        valores.push(patron, patron);
+    }
+    const where = condiciones.join(" AND ");
+
+    const [[{ total }]] = await pool.execute(`SELECT COUNT(*) AS total FROM tareas WHERE ${where}`, valores);
+
+    // LIMIT y OFFSET van como texto: algunas versiones de MySQL rechazan números
+    // en consultas preparadas. Son enteros que ya validó el validador.
+    const offset = (pagina - 1) * porPagina;
+    const [filas] = await pool.execute(
+        `SELECT ${COLUMNAS} FROM tareas WHERE ${where} ORDER BY ${ordenSql(orden, dir)} LIMIT ? OFFSET ?`,
+        [...valores, String(porPagina), String(offset)],
+    );
+
+    return { tareas: filas.map(aTarea), total: Number(total) };
 }
 
 /**
@@ -113,29 +102,32 @@ export async function listar(usuarioId, { completada, buscar, orden, dir, pagina
  * @returns {Promise<Tarea|null>}
  */
 export async function buscar(uuid, usuarioId) {
-    return copia(buscarOriginal(uuid, usuarioId));
+    const [filas] = await pool.execute(
+        `SELECT ${COLUMNAS} FROM tareas WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`,
+        [uuid, usuarioId],
+    );
+    return aTarea(filas[0]);
 }
 
 /**
- * Crea una tarea con los datos ya validados. El modelo pone los campos que
- * el cliente nunca envía: id, uuid, usuario, estado y fechas de control.
+ * Crea una tarea con los datos ya validados. El modelo pone lo que el cliente
+ * nunca envía: uuid, usuario, completada y estado. La base pone id y creado_en.
  * @returns {Promise<Tarea>}
  */
 export async function crear(usuarioId, datos) {
-    const tarea = {
-        id: siguienteId++,
-        uuid: randomUUID(),
-        usuario_id: usuarioId,
-        ...datos,
-        completada: false, // RN-03: toda tarea nueva nace pendiente
-        completada_en: null,
-        estado: "activo", // explícito, aunque sea el valor por defecto (estándar BD §3)
-        creado_en: new Date(),
-        actualizado_en: null,
-    };
-    tareas.push(tarea);
-    return copia(tarea);
+    const uuid = randomUUID();
+    await pool.execute(
+        `INSERT INTO tareas (uuid, usuario_id, titulo, descripcion, prioridad, fecha_inicio, fecha_fin_estimada, completada, estado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'activo')`,
+        // RN-03: toda tarea nueva nace pendiente (completada = 0).
+        [uuid, usuarioId, datos.titulo, datos.descripcion, datos.prioridad, datos.fecha_inicio, datos.fecha_fin_estimada],
+    );
+    // Se lee de vuelta para devolver lo que REALMENTE quedó guardado (id, creado_en).
+    return buscar(uuid, usuarioId);
 }
+
+// Campos que se pueden cambiar con UPDATE (lista blanca, como el validador).
+const CAMPOS_EDITABLES = ["titulo", "descripcion", "prioridad", "fecha_inicio", "fecha_fin_estimada"];
 
 /**
  * Aplica cambios ya validados a una tarea activa del usuario.
@@ -143,27 +135,49 @@ export async function crear(usuarioId, datos) {
  * @returns {Promise<Tarea|null>} la tarea actualizada, o null si no existe
  */
 export async function actualizar(uuid, usuarioId, cambios) {
-    const tarea = buscarOriginal(uuid, usuarioId);
-    if (!tarea) return null;
+    const asignaciones = [];
+    const valores = [];
 
-    if (cambios.completada === true && !tarea.completada) tarea.completada_en = new Date();
-    if (cambios.completada === false) tarea.completada_en = null;
+    for (const campo of CAMPOS_EDITABLES) {
+        if (campo in cambios) {
+            asignaciones.push(`${campo} = ?`);
+            valores.push(cambios[campo]);
+        }
+    }
 
-    Object.assign(tarea, cambios);
-    tarea.actualizado_en = new Date();
-    return copia(tarea);
+    if ("completada" in cambios) {
+        // OJO con el orden: MySQL aplica el SET de izquierda a derecha, y cada
+        // asignación ya ve los valores nuevos de las anteriores. completada_en va
+        // ANTES que completada para poder preguntar si la tarea YA estaba completada:
+        //   - al completar una pendiente → NOW();
+        //   - si ya estaba completada → se conserva su fecha;
+        //   - al reabrir → NULL.
+        asignaciones.push("completada_en = IF(?, IF(completada = 1, completada_en, NOW()), NULL)");
+        asignaciones.push("completada = ?");
+        const valor = cambios.completada ? 1 : 0;
+        valores.push(valor, valor);
+    }
+
+    asignaciones.push("actualizado_en = NOW()");
+
+    await pool.execute(
+        `UPDATE tareas SET ${asignaciones.join(", ")} WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`,
+        [...valores, uuid, usuarioId],
+    );
+    return buscar(uuid, usuarioId);
 }
 
 /**
  * Eliminación LÓGICA (ADR-010): la tarea queda con estado 'inactivo' y deja de verse.
- * En SQL: UPDATE tareas SET estado = 'inactivo' WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'
+ * No es un DELETE: el usuario de la base ni siquiera tiene permiso de borrar filas.
  * @returns {Promise<boolean>} true si se inactivó, false si no existía
  */
 export async function inactivar(uuid, usuarioId) {
-    const tarea = buscarOriginal(uuid, usuarioId);
-    if (!tarea) return false;
-
-    tarea.estado = "inactivo";
-    tarea.actualizado_en = new Date();
-    return true;
+    const [resultado] = await pool.execute(
+        `UPDATE tareas SET estado = 'inactivo', actualizado_en = NOW()
+         WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`,
+        [uuid, usuarioId],
+    );
+    // affectedRows: cuántas filas cumplieron el WHERE (0 = no existía o era ajena).
+    return resultado.affectedRows === 1;
 }

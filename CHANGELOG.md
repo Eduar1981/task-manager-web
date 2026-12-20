@@ -5,6 +5,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Etapa 6 — Base de datos (en curso, desde 2026-12-19)
+
+#### Agregado
+- **Las tareas se guardan en MySQL/MariaDB** (`mysql2` ^3.27, dependencia nueva). `tarea.model.js` se reescribió con consultas preparadas (`pool.execute` con `?`); el controlador no cambió:
+  - Columnas explícitas (sin `SELECT *`) y siempre `usuario_id = ? AND estado = 'activo'`.
+  - Lista: `COUNT(*)` y la página pedida con `LIMIT/OFFSET` desde la base; búsqueda con `LIKE` escapando `%`, `_` y `\`; mayúsculas y tildes las ignora la intercalación `utf8mb4_unicode_ci`.
+  - Orden desde una lista blanca (`?` no sirve para columnas ni para `ASC/DESC`); prioridad con `FIELD()`; sin fecha fin siempre al final; empates con RF-18.
+  - Completar guarda `completada_en = NOW()` solo si estaba pendiente; reabrir la borra.
+- `database/schema.sql`: tablas `usuarios`, `tareas` y `log_accesos` (SDD §4.3) y un usuario de prueba (id 1) hasta que exista el registro (etapa 7).
+- `database/usuario-app.sql`: bases `task_manager` y `task_manager_test` y el usuario `task_manager` con permisos mínimos (sin `DELETE` en producción, sin `DROP`). Las copias con contraseña real (`*.local.sql`) las ignora Git.
+- `config/db.js`: pool de 10 conexiones, fechas `DATE` como texto, hora de Colombia en cada conexión (`SET time_zone = '-05:00'`).
+- `config/env.js`: carga `.env` con `process.loadEnvFile()` (**ADR-018**, en lugar de `dotenv`) y valida `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` y `DB_NAME`; rechaza `DB_USER=root`.
+- `manejarErrores`: `ER_DUP_ENTRY` → 409; base caída o mal configurada → 503 sin detalles técnicos (el detalle va al log).
+- `GET /api/v1/salud` verifica la base (`SELECT 1`) y responde 503 si no responde.
+- Al arrancar, la consola dice `Base de datos conectada` o qué corregir (servicio apagado, contraseña, base o tablas que faltan).
+- README con la instalación de la base y la nota del puerto cuando hay dos servidores; `.env.example` con las variables de la base; SDD 1.12; iteraciones 1.8.
+
+#### Verificado (2026-12-19)
+- Contra `task_manager_test`: foto de la API (48 peticiones) idéntica a la versión en memoria; buscar 20/20; textos dañados 7/7; errores 24/24; flujo en el navegador 38/38; teclado 24/24; 37 comprobaciones nuevas de la base; las tareas siguen idénticas después de reiniciar el servidor.
+
 ### Etapa 5B — Frontend (versión 0.5.0, 2026-12-19)
 
 #### Cierre

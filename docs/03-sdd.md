@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.11 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.12 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -21,6 +21,7 @@
 | 1.8 | 2026-12-15 | **Etapa 5B, primer paso:** `helmet` con CSP estricta y `express.static` (§3, §6); decisión de §6.1 → **ADR-015** (Alpine versión CSP como módulo ES en `public/vendor/alpine-csp.esm.min.js`); iconos Lucide en línea dentro del HTML en lugar de la carpeta `icons/` (§3) | RNF-15 a RNF-18, RF-31, RF-33, RF-36 |
 | 1.9 | 2026-12-15 | **Etapa 5B, segundo paso:** organización del frontend (§2.4, §3): el formulario de crear y editar sale de `tareas.js` a `formulario-tarea.js`; `toast.js` pasa a llamarse `avisos.js` (`Alpine.store('avisos')`); nueva carpeta `js/utilidades/` con `fechas.js` | RF-30, RF-32, RF-34 |
 | 1.10 | 2026-12-17 | **Páginas de error (P-08):** las páginas van en `public/errores/` (404 y 500 ahora; 401 y 403 en la etapa 7; 503 con el despliegue). Nuevo middleware `paginasError.js`: una dirección web que no existe muestra la página 404 y un error del servidor en una ruta web, la 500; la API sigue respondiendo en JSON (§3, §8). "Sin conexión": aviso dentro de la app (`conexion.js`) y página propia servida por un **Service Worker** (`public/sw.js`, ADR-017) al abrir o recargar sin red. Una ruta de la API que no existe muestra la página 404 si la pide el navegador (`Accept: text/html`) y JSON para los programas (ADR-016) | RNF-07, RNF-20 |
+| 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.11 | 2026-12-19 | **Accesibilidad y rendimiento (5B):** compresión de respuestas con `compression` (§1); la lista dibuja solo la vista visible, tarjetas o tabla, con `x-if` (§2.4); `modulepreload` de los módulos del frontend; parche local de Alpine CSP (ADR-015) | RNF-16 |
 
 ---
@@ -38,7 +39,7 @@
 | Sesión | `jsonwebtoken` + `cookie-parser` | JWT en cookie httpOnly |
 | Seguridad HTTP | `helmet`, `express-rate-limit` | Cabeceras seguras y límite de intentos |
 | Compresión | `compression` (middleware oficial de Express) | Respuestas de texto comprimidas con gzip o brotli: la página pasa de ~250 KiB a ~136 KiB (etapa 5B) |
-| Configuración | `dotenv` | Variables de entorno idénticas en local y producción |
+| Configuración | `process.loadEnvFile()` (integrado en Node) | Lee `.env` sin instalar `dotenv`; las variables del sistema (Hostinger, pruebas) tienen prioridad (ADR-018) |
 | Frontend | HTML + CSS (design tokens) + **Alpine.js 3** + Fetch | La API JSON queda intacta; se practica Fetch/async-await; Alpine evita manipular el DOM a mano; herramienta ya conocida |
 | Iconos y fuente | Lucide (SVG) + Inter (`.woff2` local) | Definidos en la guía de diseño |
 | Pruebas | `node:test` (integrado en Node) + `supertest` | Sin instalar frameworks de pruebas pesados |
@@ -456,13 +457,13 @@ La versión estándar de Alpine evalúa las expresiones de los atributos con `ne
 
 ## 7. Configuración (variables de entorno)
 
-`.env.example` (hoy solo están activas `NODE_ENV` y `PORT`; el resto se activa en las etapas 6 y 7):
+`.env.example` (las de JWT y CSRF se activan en la etapa 7):
 ```
 NODE_ENV=development
 PORT=3000
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_USER=root
+DB_USER=task_manager
 DB_PASSWORD=
 DB_NAME=task_manager
 JWT_SECRET=cambiar_por_una_cadena_larga_y_aleatoria
@@ -470,7 +471,8 @@ JWT_EXPIRES_IN=2h
 CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 ```
 
-- `src/config/env.js` lee estas variables y detiene la app con un mensaje claro si falta alguna obligatoria.
+- `src/config/env.js` carga `.env` con `process.loadEnvFile()` (ADR-018; si no hay archivo, usa las variables del sistema), las valida y detiene la app con un mensaje claro si falta alguna obligatoria (`DB_USER`, `DB_NAME`). Valores por defecto: `DB_HOST=127.0.0.1`, `DB_PORT=3306`.
+- **Usuario de la base con permisos mínimos** (estándar de seguridad): la app nunca se conecta con `root` (`env.js` lo rechaza). En local, `database/usuario-app.sql` crea `task_manager@localhost` con `SELECT, INSERT, UPDATE` sobre `task_manager` (sin `DELETE`: la eliminación es lógica, ADR-010; sin `CREATE`/`ALTER`/`DROP`: la estructura la crea un administrador con `schema.sql`) y además `DELETE` sobre `task_manager_test` para vaciar tablas en las pruebas. La copia con la contraseña real se hace como `*.local.sql`, que Git ignora. En Hostinger la base y su usuario se crean en hPanel.
 - La cookie `token` debe durar lo mismo que el JWT (`maxAge` calculado a partir de `JWT_EXPIRES_IN`). Si la cookie durara más, el navegador enviaría un token ya vencido; si durara menos, la sesión se cerraría antes de tiempo.
 
 ## 8. Manejo de errores
@@ -478,6 +480,7 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 - Express 5 captura automáticamente los errores de funciones `async` en rutas y los envía al middleware de errores (en Express 4 había que hacerlo a mano).
 - `noEncontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `public/errores/404.html` con estado 404 (`paginasError.js`, después de `express.static` y de la API). Un error 500 en una ruta web muestra `public/errores/500.html`, sin detalles técnicos; en la API sigue siendo JSON. Excepción (ADR-016): una ruta de la API que no existe, pedida por el navegador (`Accept: text/html`), muestra la página 404.
 - `manejarErrores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
+- **Base de datos no disponible (etapa 6):** si MySQL está apagado, rechaza la contraseña o la base no existe (`ECONNREFUSED`, `ETIMEDOUT`, `ER_ACCESS_DENIED_ERROR`, `ER_BAD_DB_ERROR`…), la API responde **503** "El servicio no está disponible en este momento…" y el detalle va al log; `GET /api/v1/salud` hace `SELECT 1` y también responde 503. Al arrancar, `server.js` revisa la base (`revisarBase()` en `config/db.js`) y escribe en la consola qué corregir; no se detiene, porque el pool se conecta solo cuando MySQL vuelve.
 - **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
 - En el frontend, `api.js` convierte cualquier respuesta de error en un mensaje para el toast; un 401 redirige a `login.html`.
@@ -569,6 +572,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-015](decisiones/ADR-015-alpine-csp-y-csp-estricta.md) | Alpine versión CSP con una CSP estricta (sin `'unsafe-eval'` ni estilos en línea) | Aceptada (2026-12-15) |
 | [ADR-016](decisiones/ADR-016-pagina-404-para-navegadores-en-la-api.md) | Página 404 para personas en rutas de la API que no existen (negociación por `Accept`) | Aceptada (2026-12-17) |
 | [ADR-017](decisiones/ADR-017-service-worker-pagina-sin-conexion.md) | Service Worker "red primero" para la página "Sin conexión" | Aceptada (2026-12-17) |
+| [ADR-018](decisiones/ADR-018-loadenvfile-en-lugar-de-dotenv.md) | `process.loadEnvFile()` de Node en lugar de `dotenv` | Aceptada (2026-12-19) |
 
 ## 14. Trazabilidad
 

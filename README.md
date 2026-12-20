@@ -3,7 +3,7 @@
 Aplicación web para gestionar tareas personales: crear, listar, editar, completar y eliminar tareas, cada usuario con su cuenta.
 Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de Eduar Corrales (Shonna Tech).
 
-> **Estado:** etapa 3 de 10 completada (ver [iteraciones](docs/iteraciones.md)). La API de tareas funciona **en memoria** en `/api/v1/tareas`, con validación completa y errores en JSON (los datos se pierden al reiniciar). La base de datos, el login y la interfaz llegan en las siguientes etapas.
+> **Estado:** etapa 6 en curso (ver [iteraciones](docs/iteraciones.md)). La API `/api/v1/tareas` y la interfaz están completas; las tareas se guardan en MySQL/MariaDB. El login llega en la etapa 7.
 
 ## Stack
 
@@ -19,7 +19,7 @@ Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de E
 
 - Node.js 24 o superior (`node -v`)
 - npm 11 o superior
-- MySQL/MariaDB (XAMPP) — a partir de la etapa 6
+- MySQL 8 o MariaDB 10.6 o superior (XAMPP, o el instalador de MariaDB)
 
 ## Instalación local
 
@@ -27,11 +27,36 @@ Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de E
 git clone https://github.com/Eduar1981/task-manager-web.git
 cd task-manager-web
 npm install
-cp .env.example .env      # completar valores si hace falta
+cp .env.example .env
+```
+
+**Base de datos (una sola vez).** La app usa su propio usuario de MySQL con permisos mínimos, nunca `root`:
+
+1. Copia el script a un archivo que Git ignora y, en la copia, cambia `CAMBIA_ESTA_CLAVE` por una contraseña tuya:
+   ```bash
+   cp database/usuario-app.sql database/usuario-app.local.sql
+   ```
+2. Crea las bases `task_manager` y `task_manager_test` y el usuario `task_manager`, y borra la copia:
+   ```bash
+   mariadb -u root -p < database/usuario-app.local.sql
+   rm database/usuario-app.local.sql
+   ```
+3. Crea las tablas en las dos bases:
+   ```bash
+   mariadb -u root -p task_manager      < database/schema.sql
+   mariadb -u root -p task_manager_test < database/schema.sql
+   ```
+4. En `.env`, pon esa contraseña en `DB_PASSWORD`. El archivo `.env` nunca se sube.
+
+Luego:
+
+```bash
 npm run dev
 ```
 
-Abrir <http://localhost:3000>.
+Abrir <http://localhost:3000>. La consola dice `Base de datos conectada: task_manager`; si algo falta, dice qué corregir.
+
+> Si tienes más de un MySQL/MariaDB instalado (por ejemplo, MAMP y MariaDB), cada uno usa un puerto distinto. Si la app dice "usuario o contraseña incorrectos" pero `mariadb.exe` sí entra, revisa en qué puerto está tu servidor (`SELECT @@port;`) y ponlo en `DB_PORT`.
 
 ## Scripts
 
@@ -43,7 +68,7 @@ Abrir <http://localhost:3000>.
 
 ## Variables de entorno
 
-Ver [.env.example](.env.example). Hoy solo se usan `NODE_ENV` y `PORT` (por defecto 3000).
+Ver [.env.example](.env.example): `NODE_ENV`, `PORT` (por defecto 3000) y las de la base de datos (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`). Node las lee del archivo `.env` con `process.loadEnvFile()` (ADR-018); las variables que ya existen en el sistema tienen prioridad. Después de cambiar `.env`, reinicia el servidor.
 
 Si el puerto 3000 está ocupado, el servidor lo avisa y se detiene. Para usar otro puerto en Git Bash:
 

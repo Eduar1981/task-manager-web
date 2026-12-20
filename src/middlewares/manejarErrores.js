@@ -17,6 +17,16 @@ const ERRORES_DE_ENTRADA = {
     "charset.unsupported": [415, "La codificación de la petición no es compatible. Usa UTF-8."],
 };
 
+// Etapa 6: errores de la base de datos (mysql2 los marca con `code`).
+// La base caída o mal configurada no es culpa del usuario ni un "error inesperado":
+// el servicio no está disponible por ahora (503). Se registran igual en el log,
+// porque alguien tiene que revisarlos; el cliente nunca ve el código ni el mensaje de MySQL.
+const BASE_NO_DISPONIBLE = new Set([
+    "ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "PROTOCOL_CONNECTION_LOST",
+    "ER_ACCESS_DENIED_ERROR", "ER_DBACCESS_DENIED_ERROR", "ER_BAD_DB_ERROR", "ER_CON_COUNT_ERROR",
+]);
+const MENSAJE_NO_DISPONIBLE = "El servicio no está disponible en este momento. Intenta de nuevo en unos minutos.";
+
 // eslint-disable-next-line no-unused-vars
 export function manejarErrores(error, req, res, next) {
     // Si ya se empezó a enviar la respuesta, se deja que Express cierre la conexión.
@@ -28,6 +38,15 @@ export function manejarErrores(error, req, res, next) {
     const conocido = ERRORES_DE_ENTRADA[error?.type];
     if (conocido) {
         [status, mensaje] = conocido;
+    } else if (error?.code === "ER_DUP_ENTRY") {
+        // Un índice UNIQUE rechazó el dato (estándar de BD §1.1). Respaldo: el
+        // validador debería detectarlo antes con un mensaje propio del campo.
+        status = 409;
+        mensaje = "Ya existe un registro con esos datos.";
+    } else if (BASE_NO_DISPONIBLE.has(error?.code)) {
+        registrarError(error, req);
+        status = 503;
+        mensaje = MENSAJE_NO_DISPONIBLE;
     } else if (error?.expose && Number(error.status) >= 400 && Number(error.status) < 500) {
         // Otros errores 4xx de librerías: se respeta el código, con un mensaje propio.
         status = Number(error.status);

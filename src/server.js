@@ -3,6 +3,7 @@
 // y se queda corriendo hasta que se detiene el proceso.
 
 import { env } from "./config/env.js";
+import { revisarBase } from "./config/db.js";
 import app from "./app.js";
 
 // El puerto sale de la variable de entorno PORT (Hostinger asigna el suyo);
@@ -12,7 +13,7 @@ const { PORT } = env;
 // En Express 5, app.listen llama a esta función TAMBIÉN cuando falla
 // (por ejemplo, puerto ocupado) y le pasa el error como primer argumento.
 // Si no se revisa, se imprime "Servidor funcionando" aunque no lo esté.
-app.listen(PORT, (error) => {
+app.listen(PORT, async (error) => {
     if (error) {
         if (error.code === "EADDRINUSE") {
             console.error(`El puerto ${PORT} ya está en uso por otro programa.`);
@@ -24,4 +25,14 @@ app.listen(PORT, (error) => {
     }
 
     console.log(`Servidor funcionando en http://localhost:${PORT}`);
+
+    // Etapa 6: se avisa de inmediato si la base no está lista, en vez de
+    // descubrirlo con el primer error 503 en el navegador.
+    const problema = await revisarBase();
+    if (problema) {
+        console.error(`Atención: la base de datos no está lista. ${problema}`);
+        console.error("Mientras tanto, la API responde 503 (servicio no disponible).");
+    } else {
+        console.log(`Base de datos conectada: ${env.db.database}`);
+    }
 });

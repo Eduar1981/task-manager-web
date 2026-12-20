@@ -6,6 +6,9 @@ node_modules/
 .env.*
 !.env.example
 
+# Copias locales de scripts SQL con contraseñas reales (database/usuario-app.local.sql)
+*.local.sql
+
 # Registros
 *.log
 npm-debug.log*

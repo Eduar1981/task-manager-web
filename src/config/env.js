@@ -1,4 +1,4 @@
-// env.js — Lee y VALIDA las variables de entorno en un solo lugar (etapa 4).
+// env.js — Lee y VALIDA las variables de entorno en un solo lugar (etapas 4 y 6).
 //
 // ¿Por qué? Si cada archivo lee process.env por su cuenta, un valor mal escrito
 // (PORT=abc) se descubre tarde y lejos de la causa. Aquí se revisa todo al
@@ -7,8 +7,18 @@
 // Comparación con PHP: es como un config.php que lee getenv() una vez y el
 // resto del proyecto usa sus constantes.
 //
-// Etapa 6: se agregan las variables de la base de datos (DB_HOST, DB_USER…)
-// y se cargan desde .env con dotenv. Etapa 7: JWT_SECRET y CSRF_SECRET.
+// Etapa 7: JWT_SECRET y CSRF_SECRET.
+
+// Etapa 6 (ADR-018): carga el archivo .env con la función que ya trae Node,
+// sin instalar dotenv. NO pisa las variables que ya existen: en Hostinger
+// (que las define en su panel) o en una prueba con DB_NAME=task_manager_test,
+// manda el valor del sistema. Si no hay archivo .env (ENOENT), se sigue con
+// las variables del sistema; cualquier otro error (permisos, formato) sí detiene.
+try {
+    process.loadEnvFile();
+} catch (error) {
+    if (error.code !== "ENOENT") throw error;
+}
 
 const ENTORNOS = ["development", "production", "test"];
 
@@ -19,10 +29,35 @@ if (!ENTORNOS.includes(NODE_ENV)) {
     errores.push(`NODE_ENV="${NODE_ENV}" no es válido. Usa: ${ENTORNOS.join(", ")}.`);
 }
 
-const textoPuerto = process.env.PORT || "3000";
-const PORT = Number(textoPuerto);
-if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
-    errores.push(`PORT="${textoPuerto}" no es válido. Debe ser un número entero entre 1 y 65535.`);
+/** Número entero entre 1 y 65535 (puertos), o registra el error. */
+function leerPuerto(nombre, porDefecto) {
+    const texto = process.env[nombre] || porDefecto;
+    const numero = Number(texto);
+    if (!Number.isInteger(numero) || numero < 1 || numero > 65535) {
+        errores.push(`${nombre}="${texto}" no es válido. Debe ser un número entero entre 1 y 65535.`);
+    }
+    return numero;
+}
+
+/** Texto obligatorio, o registra el error. */
+function leerObligatoria(nombre, ejemplo) {
+    const valor = process.env[nombre]?.trim();
+    if (!valor) errores.push(`Falta ${nombre}. Agrégala al archivo .env, por ejemplo: ${nombre}=${ejemplo}`);
+    return valor;
+}
+
+const PORT = leerPuerto("PORT", "3000");
+
+// Base de datos (etapa 6). El usuario es el propio de la app, NUNCA root (mínimo privilegio).
+const DB_HOST = process.env.DB_HOST?.trim() || "127.0.0.1";
+const DB_PORT = leerPuerto("DB_PORT", "3306");
+const DB_USER = leerObligatoria("DB_USER", "task_manager");
+const DB_NAME = leerObligatoria("DB_NAME", "task_manager");
+// La contraseña puede ir vacía en local; nunca se imprime, ni siquiera en un error.
+const DB_PASSWORD = process.env.DB_PASSWORD ?? "";
+
+if (DB_USER === "root") {
+    errores.push('DB_USER=root no está permitido: crea el usuario de la aplicación con database/usuario-app.sql y usa DB_USER=task_manager.');
 }
 
 // Fallar rápido y claro: sin stack, solo qué corregir (mismo estilo que server.js
@@ -38,4 +73,5 @@ export const env = Object.freeze({
     NODE_ENV,
     PORT,
     esProduccion: NODE_ENV === "production",
+    db: Object.freeze({ host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }),
 });
