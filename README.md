@@ -3,7 +3,7 @@
 Aplicación web para gestionar tareas personales: crear, listar, editar, completar y eliminar tareas, cada usuario con su cuenta.
 Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de Eduar Corrales (Shonna Tech).
 
-> **Estado:** etapa 7 de 10 completada (ver [iteraciones](docs/iteraciones.md)). Cuentas de usuario con login; cada usuario ve y modifica solo sus tareas, guardadas en MySQL/MariaDB. Siguen las pruebas automáticas (etapa 8) y la salida a producción (etapa 9).
+> **Estado:** etapa 8 de 10 completada (ver [iteraciones](docs/iteraciones.md)). Cuentas de usuario con login; cada usuario ve y modifica solo sus tareas, guardadas en MySQL/MariaDB; 149 pruebas automáticas (`npm test`). Sigue la salida a producción en Hostinger (etapa 9).
 
 ## Stack
 

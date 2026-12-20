@@ -5,7 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Etapa 8 — Pruebas automáticas (en curso, desde 2026-12-19)
+### Etapa 8 — Pruebas automáticas (versión 0.8.0, 2026-12-19)
+
+#### Cierre
+- **Etapa 8 cerrada el 2026-12-19.** Criterio de salida cumplido: `npm test` pasa en verde (149 de 149, cinco corridas seguidas).
+- Versión 0.8.0 en `package.json` (`/api/v1/salud` la informa). Iteraciones 1.11, bitácora del plan y README.
 
 #### Agregado
 - **`npm test` con 149 pruebas** (`node:test` + `supertest` ^7.3, dependencia de desarrollo) contra `task_manager_test`:

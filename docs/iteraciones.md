@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.10 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.11 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -18,6 +18,7 @@
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
+| 1.11 | 2026-12-19 | **Cierre de la iteración 8** (versión 0.8.0): 149 pruebas automáticas | RNF-13 |
 | 1.10 | 2026-12-19 | **Cierre de la iteración 7** (versión 0.7.0). Un 401 lleva a la página 401 (SDD 1.14), no directo al login | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 |
 
 ---
@@ -45,11 +46,11 @@
 | 5B | Frontend | ✅ | 2026-12-15 | — | 2026-12-19 | 0.5.0 |
 | 6 | Base de datos | ✅ | 2026-12-19 | — | 2026-12-19 | 0.6.0 |
 | 7 | Autenticación y seguridad | ✅ | 2026-12-19 | — | 2026-12-19 | 0.7.0 |
-| 8 | Pruebas automáticas | ⏳ | — | Por definir (PA-06) | — | 0.8.0 |
+| 8 | Pruebas automáticas | ✅ | 2026-12-19 | — | 2026-12-19 | 0.8.0 |
 | 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
 
-**Avance:** 9 de 11 iteraciones cerradas (0 a 4, 5A, 5B, 6 y 7).
+**Avance:** 10 de 11 iteraciones cerradas (0 a 4, 5A, 5B, 6, 7 y 8).
 
 Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
 
@@ -246,13 +247,13 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## ⏳ Iteración 8 — Pruebas automáticas
+## ✅ Iteración 8 — Pruebas automáticas
 
 **Objetivo:** `npm test` en verde, sin depender de pruebas manuales.
 
 **Requisitos:** RNF-13; criterios de aceptación de `02-srs.md`.
 
-**Inicio:** 2026-12-19.
+**Inicio:** 2026-12-19. **Cierre:** 2026-12-19. **Versión:** 0.8.0.
 
 **Hecho**
 - [x] `supertest` ^7.3 (solo desarrollo); seis archivos en `tests/` con `node:test` y un apoyo común (`tests/ayudas/preparar.js`) que fuerza la base de pruebas.
@@ -262,7 +263,11 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [x] `npm audit`: 0 vulnerabilidades (también las de desarrollo).
 - [x] 5 corridas seguidas en verde (~20 s cada una).
 
-**Criterio de salida:** `npm test` pasa en verde.
+**Criterio de salida:** `npm test` pasa en verde. ✅ **Cumplido:** 149 de 149, cinco corridas seguidas.
+
+**Aprendido:** los archivos de prueba que comparten una base no pueden correr en paralelo; una prueba de tiempos se mide varias veces y por proporción, no con milisegundos fijos; y una prueba solo vale si falla cuando el código se rompe (se comprobó rompiéndolo a propósito).
+
+**Pendiente para otras iteraciones:** en la 9, correr `npm test` antes de cada subida a producción (estándar de despliegue).
 
 ---
 
