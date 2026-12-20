@@ -8,14 +8,20 @@
 // (ej. Route::get('/tareas', [TareaController::class, 'index'])).
 //
 // .all() al final: si la URL existe pero el método no, responde 405 con la cabecera Allow.
+//
+// Etapa 7: router.use(autenticar) protege TODAS las rutas de este archivo de una vez.
+// Sin sesión válida responden 401 y ningún controlador se ejecuta.
 
 import { Router } from "express";
+import { autenticar } from "../middlewares/autenticar.js";
 import { validar } from "../middlewares/validar.js";
 import { metodoNoPermitido } from "../middlewares/noEncontrado.js";
 import { validarCrear, validarEditar, validarFiltrosLista } from "../validators/tarea.validator.js";
 import * as tareas from "../controllers/tareas.controller.js";
 
 const router = Router();
+
+router.use(autenticar);
 
 router.route("/")
     .get(validar(validarFiltrosLista, "query"), tareas.listar)

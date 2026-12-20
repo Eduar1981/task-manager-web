@@ -5,6 +5,34 @@
 
 @base = http://localhost:3000/api/v1
 
+### ───────────── Cuenta (etapa 7) ─────────────
+### Las tareas exigen sesión. REST Client guarda la cookie del login y la envía
+### en las siguientes peticiones. Contraseñas de ejemplo, no reales.
+
+### Registrarse → 201 (no inicia sesión)
+POST {{base}}/auth/registro
+Content-Type: application/json
+
+{ "nombre": "Ana María", "correo": "ana@correo.com", "password": "clave de ejemplo 1" }
+
+### Iniciar sesión → 200 + cookie token
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "correo": "ana@correo.com", "password": "clave de ejemplo 1" }
+
+### Usuario actual → 200 (401 sin sesión)
+GET {{base}}/auth/me
+
+### Contraseña errónea → 401 "Correo o contraseña incorrectos."
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{ "correo": "ana@correo.com", "password": "otra" }
+
+### Cerrar sesión → 200 (después, /tareas responde 401)
+POST {{base}}/auth/logout
+
 ### ───────────── Salud ─────────────
 GET {{base}}/salud
 

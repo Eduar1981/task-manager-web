@@ -11,16 +11,13 @@
 // `store`, `update` y `destroy`. En Express 5, si una función `async` lanza
 // un error, llega solo a manejarErrores (en PHP haría falta un try/catch).
 //
-// Pendiente: etapa 7 → el usuario sale de la sesión (req.usuario.id).
+// Etapa 7: el usuario sale de la sesión (req.usuario.id), que puso el middleware
+// autenticar. Todas las consultas del modelo filtran por ese id (RN-01).
 
 import * as Tarea from "../models/tarea.model.js";
 import { responderExito, responderError } from "../helpers/respuestas.js";
 import { fechaHoraColombia, hoyColombia } from "../helpers/fechas.js";
 import { revisarRangoFechas } from "../validators/tarea.validator.js";
-
-// Hasta la etapa 7 no hay login: todas las tareas son de este usuario.
-// Ya se filtra por usuario para que la regla de propiedad (RN-01) exista desde hoy.
-const USUARIO_DEMO_ID = 1;
 
 const NO_ENCONTRADA = "No encontramos esa tarea.";
 
@@ -52,7 +49,7 @@ function aRespuesta(tarea) {
 // GET /api/v1/tareas?completada=&buscar=&orden=&dir=&pagina=&por_pagina= — Listar (RF-11, RF-12, RF-18, RF-19, RF-25, RF-26)
 export async function listar(req, res) {
     const { completada, buscar, orden, dir, pagina, porPagina } = req.datosValidados;
-    const { tareas, total } = await Tarea.listar(USUARIO_DEMO_ID, { completada, buscar, orden, dir, pagina, porPagina });
+    const { tareas, total } = await Tarea.listar(req.usuario.id, { completada, buscar, orden, dir, pagina, porPagina });
 
     return responderExito(res, {
         datos: tareas.map(aRespuesta),
@@ -62,7 +59,7 @@ export async function listar(req, res) {
 
 // GET /api/v1/tareas/:uuid — Ver detalle (RF-13, RF-17)
 export async function verDetalle(req, res) {
-    const tarea = await Tarea.buscar(req.params.uuid, USUARIO_DEMO_ID);
+    const tarea = await Tarea.buscar(req.params.uuid, req.usuario.id);
     if (!tarea) return responderError(res, 404, NO_ENCONTRADA);
     return responderExito(res, { datos: aRespuesta(tarea) });
 }
@@ -70,7 +67,7 @@ export async function verDetalle(req, res) {
 // POST /api/v1/tareas — Crear (RF-10, RF-20 a RF-24)
 export async function crear(req, res) {
     // Solo campos validados: el cliente nunca envía id, usuario_id, estado ni completada.
-    const tarea = await Tarea.crear(USUARIO_DEMO_ID, req.datosValidados);
+    const tarea = await Tarea.crear(req.usuario.id, req.datosValidados);
     return responderExito(res, { status: 201, mensaje: "Tarea creada.", datos: aRespuesta(tarea) });
 }
 
@@ -79,7 +76,7 @@ export async function editar(req, res) {
     const { uuid } = req.params;
     const cambios = req.datosValidados;
 
-    const actual = await Tarea.buscar(uuid, USUARIO_DEMO_ID);
+    const actual = await Tarea.buscar(uuid, req.usuario.id);
     if (!actual) return responderError(res, 404, NO_ENCONTRADA);
 
     // El rango se revisa con los valores que quedarían después del cambio:
@@ -95,7 +92,7 @@ export async function editar(req, res) {
         return responderError(res, 400, "Revisa los datos marcados.", { [campo]: texto });
     }
 
-    const tarea = await Tarea.actualizar(uuid, USUARIO_DEMO_ID, cambios);
+    const tarea = await Tarea.actualizar(uuid, req.usuario.id, cambios);
     if (!tarea) return responderError(res, 404, NO_ENCONTRADA);
 
     const campos = Object.keys(cambios);
@@ -108,7 +105,7 @@ export async function editar(req, res) {
 
 // DELETE /api/v1/tareas/:uuid — Eliminar (RF-16): eliminación LÓGICA (ADR-010).
 export async function eliminar(req, res) {
-    const eliminada = await Tarea.inactivar(req.params.uuid, USUARIO_DEMO_ID);
+    const eliminada = await Tarea.inactivar(req.params.uuid, req.usuario.id);
     if (!eliminada) return responderError(res, 404, NO_ENCONTRADA);
     return responderExito(res, { mensaje: "Tarea eliminada." });
 }

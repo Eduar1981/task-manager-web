@@ -5,6 +5,7 @@ import paquete from "../../package.json" with { type: "json" };
 import { baseDisponible } from "../config/db.js";
 import { responderError, responderExito } from "../helpers/respuestas.js";
 import { metodoNoPermitido, rutaNoEncontrada } from "../middlewares/noEncontrado.js";
+import authRouter from "./auth.routes.js";
 import tareasRouter from "./tareas.routes.js";
 
 const router = Router();
@@ -21,6 +22,7 @@ router.route("/salud")
     })
     .all(metodoNoPermitido(["GET"]));
 
+router.use("/auth", authRouter);
 router.use("/tareas", tareasRouter);
 
 // Ninguna ruta de la API coincidió → 404 en JSON (no la página HTML de Express).

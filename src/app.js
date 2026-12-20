@@ -7,6 +7,7 @@
 import express from "express";
 import helmet from "helmet";
 import compression from "compression";
+import cookieParser from "cookie-parser";
 import { fileURLToPath } from "node:url";
 import { env } from "./config/env.js";
 import apiRouter from "./routes/index.js";
@@ -53,6 +54,10 @@ app.use(compression());
 // GET / → public/index.html, GET /css/estilos.css → public/css/estilos.css, etc.
 // En PHP esto lo hacía Apache solo; en Node hay que pedírselo a Express.
 app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
+
+// Etapa 7: convierte la cabecera Cookie en el objeto req.cookies (en PHP: $_COOKIE).
+// Ahí llega el JWT de la sesión (cookie `token`, ADR-004).
+app.use(cookieParser());
 
 // API REST:
 // 1. exigirJson   → rechaza cuerpos que no son JSON (415)

@@ -5,6 +5,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Etapa 7 — Autenticación y seguridad (en curso, desde 2026-12-19)
+
+#### Agregado — paso 1: cuentas y sesión
+- **Registro, login, logout y usuario actual** en `/api/v1/auth` (RF-01 a RF-08), con dependencias nuevas `bcrypt` ^6, `jsonwebtoken` ^9 y `cookie-parser` ^1.4:
+  - Contraseñas con `bcrypt` costo 12 (`$2b$12$…`, RNF-01); de 8 a 72 caracteres y máximo 72 bytes.
+  - Correo en minúsculas y único (RN-02): 409 con el error en el campo.
+  - Login con el **mismo mensaje y el mismo tiempo** si el correo no existe o la contraseña está mal (RF-05): se compara contra un hash ficticio calculado al arrancar.
+  - Sesión: JWT HS256 con solo el uuid, en la cookie `token` `HttpOnly; SameSite=Strict` (`Secure` en producción); cookie y token vencen juntos (`JWT_EXPIRES_IN`, 2 h).
+- Middleware `autenticar`: todas las rutas de tareas exigen sesión; el usuario sale de `req.usuario.id` en lugar de `USUARIO_DEMO_ID`. Un token alterado, vencido, con `alg: none` o de una cuenta inactiva → 401, y se borra la cookie.
+- `validators/auth.validator.js` y `validators/comunes.js` (lo compartido con las tareas); `models/usuario.model.js` (el hash solo sale para el login); `helpers/sesion.js`.
+- `config/env.js` exige `JWT_SECRET` (mínimo 32 caracteres) y valida `JWT_EXPIRES_IN`.
+- `database/pasar-tareas-de-prueba.sql`: pasa las tareas del usuario de prueba a la cuenta de Eduar y lo desactiva, en una transacción (decidido por Eduar el 2026-12-19).
+- **Decidido por Eduar:** límite de 5 intentos fallidos de login cada 15 minutos (se implementa en el paso 2).
+- `api.md` 1.5 y `api.http` con las peticiones de la cuenta.
+- **Verificado:** 59 comprobaciones contra `task_manager_test` (validación, 409, hash, cookies, tiempos, dos usuarios que no se ven, tokens alterados, vencidos y falsos, cuenta inactiva, logout).
+
 ### Etapa 6 — Base de datos (versión 0.6.0, 2026-12-19)
 
 #### Cierre

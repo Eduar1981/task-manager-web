@@ -8,6 +8,7 @@
 //   errores → { campo: "mensaje que explica cómo corregir" } o null si todo está bien
 
 import { esFechaValida, hoyColombia } from "../helpers/fechas.js";
+import { esObjeto, estaDanado, hayErrores, TEXTO_DANADO } from "./comunes.js";
 
 export const LIMITES = {
     titulo: { min: 1, max: 150 },
@@ -22,16 +23,7 @@ export const LIMITES = {
     direcciones: ["asc", "desc"],
 };
 
-const esObjeto = (valor) => valor !== null && typeof valor === "object" && !Array.isArray(valor);
-const hayErrores = (errores) => (Object.keys(errores).length > 0 ? errores : null);
-
 // ---------- Reglas por campo (devuelven el mensaje de error o undefined) ----------
-
-// Cuando llegan bytes que no son UTF-8 válido (ej. una "ó" enviada en Windows-1252),
-// express.json los cambia en silencio por "�" (U+FFFD). Se rechaza en vez de guardar
-// un texto dañado: validar y rechazar, no limpiar a escondidas.
-const TEXTO_DANADO = "El texto tiene caracteres que no se pudieron leer. Envíalo con codificación UTF-8.";
-const estaDanado = (texto) => texto.includes("�");
 
 function revisarTitulo(valor) {
     if (typeof valor !== "string" || valor.trim() === "") return "El título es obligatorio.";

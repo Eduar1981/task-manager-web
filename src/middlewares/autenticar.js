@@ -1,0 +1,38 @@
+// autenticar.js — Middleware que exige una sesión válida (etapa 7, SDD §2.3).
+//
+// Va antes de cualquier ruta privada: si la cookie trae un JWT válido de una
+// cuenta activa, deja el usuario en req.usuario y sigue; si no, responde 401
+// y la ruta nunca se ejecuta.
+//
+// Comparación con PHP: es el "if (!isset($_SESSION['usuario_id'])) { header('Location: login.php'); exit; }"
+// que se pone al inicio de cada página privada, pero escrito una sola vez.
+
+import { responderError } from "../helpers/respuestas.js";
+import { cerrarSesion, leerSesion } from "../helpers/sesion.js";
+import * as Usuario from "../models/usuario.model.js";
+
+const MENSAJES = {
+    sin_sesion: "Inicia sesión para continuar.",
+    expirada: "Tu sesión terminó por inactividad. Inicia sesión de nuevo.",
+    invalida: "Tu sesión no es válida. Inicia sesión de nuevo.",
+};
+
+export async function autenticar(req, res, next) {
+    const sesion = leerSesion(req);
+    if (sesion.error) {
+        // Una cookie vencida o alterada no sirve: se borra para que el navegador no la siga enviando.
+        if (sesion.error !== "sin_sesion") cerrarSesion(res);
+        return responderError(res, 401, MENSAJES[sesion.error]);
+    }
+
+    // Se consulta la cuenta en cada petición: si se desactiva, la sesión deja de servir
+    // de inmediato, sin esperar a que el token venza.
+    const usuario = await Usuario.buscarPorUuid(sesion.uuid);
+    if (!usuario) {
+        cerrarSesion(res);
+        return responderError(res, 401, MENSAJES.invalida);
+    }
+
+    req.usuario = usuario; // { id, uuid, nombre, correo }: id solo para las consultas, nunca se envía
+    next();
+}

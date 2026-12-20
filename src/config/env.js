@@ -6,8 +6,6 @@
 //
 // Comparación con PHP: es como un config.php que lee getenv() una vez y el
 // resto del proyecto usa sus constantes.
-//
-// Etapa 7: JWT_SECRET y CSRF_SECRET.
 
 // Etapa 6 (ADR-018): carga el archivo .env con la función que ya trae Node,
 // sin instalar dotenv. NO pisa las variables que ya existen: en Hostinger
@@ -60,6 +58,27 @@ if (DB_USER === "root") {
     errores.push('DB_USER=root no está permitido: crea el usuario de la aplicación con database/usuario-app.sql y usa DB_USER=task_manager.');
 }
 
+// Sesión (etapa 7, ADR-004). JWT_SECRET firma los tokens: quien lo conozca puede
+// fabricar una sesión de cualquier usuario. Por eso es largo, aleatorio, distinto en
+// cada entorno y nunca se sube a GitHub. Se genera con:
+//   node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+const MINIMO_SECRETO = 32;
+const JWT_SECRET = process.env.JWT_SECRET ?? "";
+if (JWT_SECRET.length < MINIMO_SECRETO || JWT_SECRET.startsWith("cambiar_por")) {
+    errores.push(`JWT_SECRET falta o es muy corto (mínimo ${MINIMO_SECRETO} caracteres aleatorios). Genéralo con: node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`);
+}
+
+// Duración de la sesión: un número y una unidad (s, m, h, d). Ej.: 2h, 30m, 1d.
+// Se convierte a segundos una sola vez y se usa para el JWT Y para la cookie,
+// así los dos vencen al mismo tiempo (SDD §7).
+const UNIDADES = { s: 1, m: 60, h: 3600, d: 86400 };
+const textoDuracion = process.env.JWT_EXPIRES_IN?.trim() || "2h";
+const partes = /^(\d+)([smhd])$/.exec(textoDuracion);
+const SESION_SEGUNDOS = partes ? Number(partes[1]) * UNIDADES[partes[2]] : 0;
+if (!partes || SESION_SEGUNDOS < 60) {
+    errores.push(`JWT_EXPIRES_IN="${textoDuracion}" no es válido. Usa un número y una unidad (s, m, h, d) de mínimo 1 minuto, ej. 2h.`);
+}
+
 // Fallar rápido y claro: sin stack, solo qué corregir (mismo estilo que server.js
 // con el puerto ocupado). Es mejor no arrancar que arrancar con datos malos.
 if (errores.length > 0) {
@@ -74,4 +93,5 @@ export const env = Object.freeze({
     PORT,
     esProduccion: NODE_ENV === "production",
     db: Object.freeze({ host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }),
+    sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS }),
 });

@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.4 | 2026-12-17 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.5 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -13,6 +13,7 @@
 | 1.2 | 2026-12-09 | **Etapa 3:** validación completa (límites, prioridad, fechas reales), 404/405/415 en JSON, errores sin detalles técnicos. **Fechas** (ADR-013): `fecha_inicio` obligatoria, `fecha_fin_estimada` (reemplaza a `fecha_limite`), `completada_en` y `vencida`. **CSRF** (ADR-014): cabecera `X-CSRF-Token` desde la etapa 7. Contraseña de 8 a 72 caracteres (PA-12) | RF-03, RF-10, RF-14, RF-15, RF-18, RF-20 a RF-24, RNF-07, RNF-20 |
 | 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5), implementados en memoria al iniciar la iteración 5B. Textos dañados (`�`) → 400 | RF-25, RF-26, RF-24 |
 | 1.4 | 2026-12-17 | Ruta inexistente abierta desde el navegador: página 404 en vez de JSON (ADR-016); los programas siguen recibiendo JSON | RNF-20 |
+| 1.5 | 2026-12-19 | **Etapa 7, paso 1:** registro, login, logout y `/me` implementados; las rutas de tareas exigen sesión (401). Nombre de 2 a 100 caracteres, solo letras y espacios (estándar UI/UX §3.3; antes decía 1). Registro no inicia sesión. Datos en MySQL desde la etapa 6 | RF-01 a RF-08 |
 
 ---
 
@@ -21,9 +22,10 @@
 | Endpoint | Estado |
 |---|---|
 | `GET /api/v1/salud` | ✅ Etapa 2 |
-| `GET/POST /api/v1/tareas`, `GET/PATCH/DELETE /api/v1/tareas/{uuid}` | ✅ Etapas 2 y 3: validación completa y errores en JSON. Datos **en memoria** (se pierden al reiniciar) y con un usuario fijo de desarrollo hasta la etapa 7 |
-| `buscar`, `orden` y `dir` en `GET /api/v1/tareas` | ✅ Iteración 5B, en memoria (en SQL en la etapa 6) |
-| `/api/v1/auth/*` y el token CSRF | ⏳ Etapa 7 |
+| `GET/POST /api/v1/tareas`, `GET/PATCH/DELETE /api/v1/tareas/{uuid}` | ✅ Etapas 2 y 3: validación completa y errores en JSON. Datos en MySQL/MariaDB (etapa 6). **Exigen sesión** desde la etapa 7: cada usuario solo ve y modifica sus tareas |
+| `buscar`, `orden` y `dir` en `GET /api/v1/tareas` | ✅ Iteración 5B; en SQL desde la etapa 6 |
+| `POST /api/v1/auth/registro`, `login`, `logout`, `GET /api/v1/auth/me` | ✅ Etapa 7, paso 1 |
+| Token CSRF, límite de intentos (429) y `log_accesos` | ⏳ Etapa 7, paso 2 |
 
 Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o curl.
 
@@ -154,24 +156,28 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 
 ## Autenticación (etapa 7)
 
+**Rutas con sesión** (`/tareas/*`, `logout`, `me`): sin cookie, con un token alterado, vencido o de una cuenta inactiva responden **401** y el servidor borra la cookie inválida. Mensajes: "Inicia sesión para continuar.", "Tu sesión terminó por inactividad. Inicia sesión de nuevo." o "Tu sesión no es válida. Inicia sesión de nuevo."
+
 ### POST /api/v1/auth/registro — Registrar usuario (RF-01 a RF-03)
 - Rol: Visitante
 - Cuerpo:
 
 | Campo | Tipo | Obligatorio | Límites |
 |---|---|---|---|
-| nombre | texto | Sí | 1 a 100 caracteres |
+| nombre | texto | Sí | 2 a 100 caracteres; solo letras (con tildes y ñ) y espacios; los espacios repetidos se juntan |
 | correo | texto | Sí | Formato de correo, máx. 150; se guarda en minúsculas (RN-02); único |
-| password | texto | Sí | 8 a 72 caracteres (RF-03) |
+| password | texto | Sí | 8 a 72 caracteres (RF-03); máximo 72 **bytes**, porque bcrypt no usa más (una tilde o una ñ ocupan 2). Nunca se recorta |
 
 - Respuesta 201: `{ "ok": true, "mensaje": "Cuenta creada.", "datos": { "id": "<uuid>", "nombre": "Ana", "correo": "ana@correo.com" } }`
-- Errores: 400, 409 (`errores.correo`: "Ya existe una cuenta con este correo."), 429
+- **No inicia sesión:** después de registrarse se hace login (la interfaz lo hace sola en el paso 3).
+- Errores: 400, 409 (`errores.correo`: "Ya existe una cuenta con este correo. Inicia sesión o usa otro correo."), 429
 
 ### POST /api/v1/auth/login — Iniciar sesión (RF-04 a RF-06)
 - Rol: Visitante
 - Cuerpo: `correo` (texto, obligatorio) y `password` (texto, obligatorio)
-- Respuesta 200: `{ "ok": true, "datos": usuario }` + cookies `token` (`HttpOnly; SameSite=Strict`) y `csrf_token` (`SameSite=Strict`, legible por JavaScript), ambas `Secure` en producción
-- Errores: 400, 401 (el mismo mensaje si el correo o la contraseña son incorrectos), 429
+- Respuesta 200: `{ "ok": true, "mensaje": "Hola, Ana.", "datos": usuario }` + cookies `token` (`HttpOnly; SameSite=Strict`) y `csrf_token` (`SameSite=Strict`, legible por JavaScript), ambas `Secure` en producción
+- Errores: 400 (falta el correo o la contraseña), 401 "Correo o contraseña incorrectos." (el mismo mensaje y el mismo tiempo de respuesta si el correo no existe, la contraseña está mal o la cuenta está inactiva), 429
+- La cookie `token` lleva un JWT HS256 con solo el uuid del usuario (`sub`) y vence con `JWT_EXPIRES_IN` (2 h): `Max-Age` igual a la duración del token
 - Registra `login_exitoso` o `login_fallido` en `log_accesos` (RNF-19)
 
 ### POST /api/v1/auth/logout — Cerrar sesión (RF-07)
