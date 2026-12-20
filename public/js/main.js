@@ -8,11 +8,14 @@ import Alpine from "../vendor/alpine-csp.esm.min.js";
 import { avisos, storeAvisos } from "./componentes/avisos.js";
 import { tareas } from "./componentes/tareas.js";
 import { conexion } from "./componentes/conexion.js";
+import { sesion, storeSesion } from "./componentes/sesion.js";
 
 Alpine.store("avisos", storeAvisos); // estado compartido: this.$store.avisos
+Alpine.store("sesion", storeSesion); // usuario de la sesión: this.$store.sesion (etapa 7)
 Alpine.data("avisos", avisos);
 Alpine.data("tareas", tareas);
 Alpine.data("conexion", conexion);
+Alpine.data("sesion", sesion);
 Alpine.start();
 
 // Service Worker (ADR-017): si luego se abre o recarga Tareas sin internet, el navegador

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tareas no pudo confirmar la acción.">
+  <title>Acceso no permitido · Tareas</title>
+  <!-- Rutas absolutas (/css/...): esta página se muestra en cualquier URL que no exista,
+       por ejemplo /a/b/c, y una ruta relativa (css/...) buscaría /a/b/css/... -->
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/estilos.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="cabecera__contenido">
+      <a class="marca" href="/" aria-label="Tareas, ir al inicio">
+        <img class="marca__logo" src="/img/logo.svg" alt="">
+        <span aria-hidden="true">Tareas</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- P-08: página de error sin JavaScript, para que se vea aunque algo más falle.
+       Etapa 7: api.js la muestra si el token CSRF sigue fallando después de pedir uno nuevo (ADR-014). -->
+  <main class="principal principal--error">
+    <section class="aviso aviso--pagina" aria-labelledby="titulo-error">
+      <p class="aviso__codigo" aria-hidden="true">403</p>
+      <h1 class="aviso__titulo" id="titulo-error">No tienes acceso a esto</h1>
+      <p class="aviso__texto">Por seguridad no pudimos confirmar que la acción venía de ti. Vuelve a tus tareas e inténtalo de nuevo.</p>
+      <a class="boton boton--primario boton--salida" href="/">Ir a mis tareas</a>
+    </section>
+  </main>
+
+  <footer class="pie">Tareas · por Shonna Tech</footer>
+</body>
+</html>

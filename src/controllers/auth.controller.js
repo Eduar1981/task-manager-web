@@ -20,7 +20,7 @@ const COSTO_BCRYPT = 12;
 const CORREO_REPETIDO = "Ya existe una cuenta con este correo. Inicia sesión o usa otro correo.";
 // RF-05: el MISMO mensaje si el correo no existe o si la contraseña está mal.
 // Si fueran distintos, un atacante sabría qué correos están registrados.
-const CREDENCIALES_INCORRECTAS = "Correo o contraseña incorrectos.";
+const CREDENCIALES_INCORRECTAS = "Correo o contraseña incorrectos. Revisa los datos e intenta de nuevo.";
 
 // Hash de una contraseña que nadie tiene. Cuando el correo no existe, se compara
 // contra este para que la respuesta tarde lo mismo que con un correo real:

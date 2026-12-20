@@ -14,6 +14,7 @@
 import { cambiarCompletada, eliminarTarea, listarTareas } from "../api.js";
 import { fechaCorta, fechaLarga } from "../utilidades/fechas.js";
 import { formularioTarea } from "./formulario-tarea.js";
+import { combinar } from "../utilidades/combinar.js";
 
 const PRIORIDADES = { alta: "Alta", media: "Media", baja: "Baja" };
 const POR_PAGINA_VALIDOS = [10, 20, 50];
@@ -26,16 +27,7 @@ const OPCIONES_ORDEN_MOVIL = {
     fecha: { orden: "fecha_fin_estimada", dir: "asc" },
 };
 
-/**
- * Une varias partes en un solo objeto CONSERVANDO los getters.
- * ({ ...a, ...b } los ejecutaría una vez y guardaría el valor, y dejarían de actualizarse.)
- */
-function combinar(...partes) {
-    const resultado = {};
-    for (const parte of partes) Object.defineProperties(resultado, Object.getOwnPropertyDescriptors(parte));
-    return resultado;
-}
-
+// combinar() une las dos partes conservando sus getters (ver utilidades/combinar.js).
 export function tareas() {
     return combinar(lista(), formularioTarea());
 }

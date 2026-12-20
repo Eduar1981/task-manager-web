@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Inicia sesión en Tareas para ver y organizar tus tareas.">
+  <title>Inicia sesión · Tareas</title>
+  <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/estilos.css">
+  <script type="module" src="/js/cuenta.js"></script>
+  <link rel="modulepreload" href="/vendor/alpine-csp.esm.min.js">
+  <link rel="modulepreload" href="/js/componentes/auth.js">
+  <link rel="modulepreload" href="/js/utilidades/combinar.js">
+  <link rel="modulepreload" href="/js/api.js">
+</head>
+<body class="cuenta">
+  <!-- P-01. En escritorio (≥ 1024 px) la marca va en un panel a la izquierda. -->
+  <aside class="cuenta__panel" aria-label="Tareas por Shonna Tech">
+    <div class="cuenta__panel-marca">
+      <span class="cuenta__panel-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11"/><path d="M9.5 5v8.5l3 3L20 8"/></svg>
+      </span>
+      <span>
+        <span class="cuenta__panel-nombre">Tareas</span>
+        <span class="cuenta__panel-empresa">por Shonna Tech</span>
+      </span>
+    </div>
+    <div>
+      <p class="cuenta__lema">Lo que tienes que hacer, en un solo lugar.</p>
+      <p class="cuenta__lema-texto">Anota tus tareas, ponles fecha y márcalas cuando las termines.</p>
+    </div>
+    <p class="cuenta__derechos">© 2026 Shonna Tech</p>
+  </aside>
+
+  <main class="cuenta__principal">
+    <div class="cuenta__caja cuenta__caja--centrada" x-data="login">
+      <div class="cuenta__logo">
+        <img class="cuenta__logo-img" src="/img/logo.svg" alt="">
+        <span>
+          <span class="cuenta__logo-nombre">Tareas</span>
+          <span class="cuenta__logo-empresa">por Shonna Tech</span>
+        </span>
+      </div>
+
+      <h1 class="cuenta__titulo">Inicia sesión</h1>
+      <p class="cuenta__subtitulo">Entra para ver y organizar tus tareas.</p>
+
+      <noscript><p class="alerta-error">Para iniciar sesión necesitas activar JavaScript en tu navegador.</p></noscript>
+
+      <!-- method="post": si el JavaScript no cargara, la contraseña nunca viaja en la URL. -->
+      <form class="cuenta__formulario cuenta__formulario--tarjeta" method="post" novalidate @submit.prevent="enviar">
+        <div class="alerta-error" role="alert" x-show="hayMensaje" x-cloak>
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span x-text="mensaje"></span>
+        </div>
+
+        <div class="campo">
+          <label for="campo-correo" class="campo__etiqueta">Correo electrónico</label>
+          <input id="campo-correo" class="campo__control" type="email" inputmode="email" maxlength="150" required autocomplete="email" autofocus
+                 aria-describedby="ayuda-correo" :aria-invalid="tieneError('correo')"
+                 x-model="formulario.correo" @input="alEscribir('correo')" @blur="alSalir('correo')">
+          <p id="ayuda-correo" class="campo__ayuda" aria-live="polite">
+            <span x-show="!tieneError('correo')">El correo con el que te registraste.</span>
+            <span class="campo__error" x-show="tieneError('correo')" x-cloak>
+              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span x-text="errorDe('correo')"></span>
+            </span>
+          </p>
+        </div>
+
+        <div class="campo">
+          <label for="campo-password" class="campo__etiqueta">Contraseña</label>
+          <input id="campo-password" class="campo__control" type="password" maxlength="72" required autocomplete="current-password"
+                 aria-describedby="ayuda-password" :aria-invalid="tieneError('password')"
+                 x-model="formulario.password" @input="alEscribir('password')" @blur="alSalir('password')">
+          <p id="ayuda-password" class="campo__ayuda" aria-live="polite">
+            <span class="campo__error" x-show="tieneError('password')" x-cloak>
+              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span x-text="errorDe('password')"></span>
+            </span>
+          </p>
+        </div>
+
+        <button type="submit" class="boton boton--primario boton--ancho" :disabled="enviando">
+          <span class="cargador" aria-hidden="true" x-show="enviando" x-cloak></span>
+          <span x-text="textoBoton">Iniciar sesión</span>
+        </button>
+      </form>
+
+      <p class="cuenta__cambio">¿No tienes cuenta? <a class="cuenta__enlace" href="/registro.html">Regístrate</a></p>
+    </div>
+  </main>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.13 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.14 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -23,6 +23,7 @@
 | 1.10 | 2026-12-17 | **Páginas de error (P-08):** las páginas van en `public/errores/` (404 y 500 ahora; 401 y 403 en la etapa 7; 503 con el despliegue). Nuevo middleware `paginasError.js`: una dirección web que no existe muestra la página 404 y un error del servidor en una ruta web, la 500; la API sigue respondiendo en JSON (§3, §8). "Sin conexión": aviso dentro de la app (`conexion.js`) y página propia servida por un **Service Worker** (`public/sw.js`, ADR-017) al abrir o recargar sin red. Una ruta de la API que no existe muestra la página 404 si la pide el navegador (`Accept: text/html`) y JSON para los programas (ADR-016) | RNF-07, RNF-20 |
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
+| 1.14 | 2026-12-19 | **Etapa 7, paso 3 (interfaz):** las páginas privadas se protegen en el servidor con `paginasPrivadas.js`, antes de `express.static`: `/` sin sesión → 303 a `login.html`; con sesión vencida o alterada → página 401; `login.html` y `registro.html` con sesión → 303 a `/` (RF-35). En el frontend un 401 de la API lleva a `errores/401.html` (antes decía `login.html`: así el usuario sabe por qué salió) y un 403 pide un token CSRF nuevo y reintenta una vez antes de ir a `errores/403.html` (§3, §8). Borrador del formulario por usuario (estándar §3.4) y se borra al cerrar sesión | RF-01 a RF-08, RF-35, RNF-20 |
 | 1.11 | 2026-12-19 | **Accesibilidad y rendimiento (5B):** compresión de respuestas con `compression` (§1); la lista dibuja solo la vista visible, tarjetas o tabla, con `x-if` (§2.4); `modulepreload` de los módulos del frontend; parche local de Alpine CSP (ADR-015) | RNF-16 |
 
 ---
@@ -142,10 +143,10 @@ Estado: ✅ existe · ⏳ se crea en la etapa indicada.
 task-manager-web/
 ├── public/                  # 🔶 5B — Frontend (express.static)
 │   ├── index.html           # ✅ 5B — Lista de tareas (P-03, P-04)
-│   ├── login.html
-│   ├── registro.html
+│   ├── login.html           # ✅ 7 — P-01 Inicio de sesión
+│   ├── registro.html        # ✅ 7 — P-02 Registro (entra solo al crear la cuenta)
 │   ├── sw.js                # ✅ 5B — Service Worker: página "Sin conexión" al abrir sin red (ADR-017)
-│   ├── errores/             # ✅ 5B — Páginas P-08 sin JavaScript: 404, 500 y sin-conexion.html (401 y 403 en la etapa 7; 503 en el despliegue)
+│   ├── errores/             # ✅ 5B/7 — Páginas P-08 sin JavaScript: 401, 403, 404, 500 y sin-conexion.html (503 en el despliegue)
 │   ├── css/
 │   │   ├── tokens.css       # ✅ 5B — Design tokens (de la guía de diseño)
 │   │   └── estilos.css      # ✅ 5B — Estilos que usan los tokens (mobile-first)
@@ -155,48 +156,58 @@ task-manager-web/
 │   │   └── alpine-csp.esm.min.js # ✅ 5B — Alpine CSP 3.17.6, local (ADR-008, ADR-015)
 │   └── js/                  # Iconos Lucide: SVG en línea dentro del HTML (sin carpeta icons/)
 │       ├── api.js           # ✅ 5B — Único archivo que usa fetch
-│       ├── main.js          # ✅ 5B — Registra componentes y arranca Alpine
+│       ├── main.js          # ✅ 5B — Registra componentes y arranca Alpine (lista)
+│       ├── cuenta.js        # ✅ 7 — Lo mismo para login.html y registro.html
 │       ├── componentes/
 │       │   ├── tareas.js    # ✅ 5B — Lista, menú ⋮, detalle, completar y eliminar
 │       │   ├── formulario-tarea.js # ✅ 5B — Crear y editar (P-05) con borrador
 │       │   ├── avisos.js    # ✅ 5B — Toasts de éxito y error (P-07)
 │       │   ├── conexion.js  # ✅ 5B — Aviso "Sin conexión" (P-08); al volver se recarga la lista
-│       │   └── auth.js
+│       │   ├── auth.js      # ✅ 7 — Formularios de login y registro con validación en tiempo real
+│       │   └── sesion.js    # ✅ 7 — Nombre del usuario y «Cerrar sesión» en la cabecera
 │       └── utilidades/
-│           └── fechas.js    # ✅ 5B — Hoy en Colombia y formatos es-CO
+│           ├── fechas.js    # ✅ 5B — Hoy en Colombia y formatos es-CO
+│           └── combinar.js  # ✅ 7 — Une dos objetos de Alpine sin perder sus getters
 ├── src/
 │   ├── app.js               # ✅ Crea y configura la app Express (sin listen)
 │   ├── server.js            # ✅ Arranca el servidor (listen) — punto de entrada
 │   ├── config/
 │   │   ├── env.js           # ✅ 4 — Lee y valida PORT y NODE_ENV (BD en la etapa 6)
-│   │   └── db.js            # ⏳ 6 — Pool de conexiones mysql2
+│   │   └── db.js            # ✅ 6 — Pool de conexiones mysql2
 │   ├── helpers/             # ✅ 2–3
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
 │   │   ├── fechas.js        # Fechas en hora de Colombia; validar AAAA-MM-DD
+│   │   ├── sesion.js        # ✅ 7 — Cookie de sesión (JWT) y token CSRF
 │   │   └── registrarError.js # Detalle técnico → storage/logs/errores-AAAA-MM-DD.log
 │   ├── routes/
 │   │   ├── index.js         # ✅ 2 — monta todo bajo /api/v1 + /salud
-│   │   ├── auth.routes.js   # ⏳ 7
+│   │   ├── auth.routes.js   # ✅ 7
 │   │   └── tareas.routes.js # ✅ 4 — solo método + URL + middlewares + controlador
 │   ├── controllers/
-│   │   ├── auth.controller.js   # ⏳ 7
+│   │   ├── auth.controller.js   # ✅ 7
 │   │   └── tareas.controller.js # ✅ 4 — lee la petición, llama al modelo, responde
 │   ├── models/
-│   │   ├── usuario.model.js # ⏳ 7
-│   │   └── tarea.model.js   # ✅ 4 (en memoria) → SQL en la etapa 6
+│   │   ├── usuario.model.js # ✅ 7
+│   │   ├── logAcceso.model.js # ✅ 7 — log_accesos (nunca lanza error)
+│   │   └── tarea.model.js   # ✅ 6 — SQL con consultas preparadas
 │   ├── middlewares/
-│   │   ├── autenticar.js    # ⏳ 7
-│   │   ├── verificarCsrf.js # ⏳ 7 (ADR-014)
+│   │   ├── autenticar.js    # ✅ 7 — 401 sin sesión; deja req.usuario
+│   │   ├── verificarCsrf.js # ✅ 7 (ADR-014) — 403 sin token CSRF válido
+│   │   ├── limitarIntentos.js # ✅ 7 — 429 en login y registro
+│   │   ├── paginasPrivadas.js # ✅ 7 — / exige sesión; login y registro llevan a / si ya la hay
 │   │   ├── validar.js       # ✅ 3 — ejecuta un validador; 400 con errores por campo
 │   │   ├── exigirJson.js    # ✅ 3 — 415 si el cuerpo no es JSON
 │   │   ├── noEncontrado.js  # ✅ 3 — 404 y 405 en JSON (ruta inexistente pedida por el navegador: página 404, ADR-016)
 │   │   ├── paginasError.js  # ✅ 5B — Páginas 404 y 500 para el navegador (P-08)
 │   │   └── manejarErrores.js # ✅ 3 — JSON mal formado 400, >1 MB 413, resto 500 sin detalles
 │   └── validators/
-│       ├── auth.validator.js  # ⏳ 7
+│       ├── comunes.js       # ✅ 7 — Lo compartido por los validadores
+│       ├── auth.validator.js  # ✅ 7
 │       └── tarea.validator.js # ✅ 3 — RF-20 a RF-24 y fechas (ADR-013)
 ├── database/
-│   └── schema.sql           # ⏳ 6 — Creación de tablas
+│   ├── schema.sql           # ✅ 6 — Creación de tablas
+│   ├── usuario-app.sql      # ✅ 6 — Usuario de la app con permisos mínimos
+│   └── pasar-tareas-de-prueba.sql # ✅ 7 — Tareas del usuario de prueba a la cuenta real
 ├── storage/logs/            # ✅ 3 — errores técnicos, uno por día (en .gitignore)
 ├── tests/                   # ⏳ 8
 │   ├── auth.test.js
@@ -484,7 +495,8 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 - **Base de datos no disponible (etapa 6):** si MySQL está apagado, rechaza la contraseña o la base no existe (`ECONNREFUSED`, `ETIMEDOUT`, `ER_ACCESS_DENIED_ERROR`, `ER_BAD_DB_ERROR`…), la API responde **503** "El servicio no está disponible en este momento…" y el detalle va al log; `GET /api/v1/salud` hace `SELECT 1` y también responde 503. Al arrancar, `server.js` revisa la base (`revisarBase()` en `config/db.js`) y escribe en la consola qué corregir; no se detiene, porque el pool se conecta solo cuando MySQL vuelve.
 - **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
-- En el frontend, `api.js` convierte cualquier respuesta de error en un mensaje para el toast; un 401 redirige a `login.html`.
+- En el frontend, `api.js` convierte cualquier respuesta de error en un mensaje para el toast. **Etapa 7:** un 401 lleva a `errores/401.html` ("Tu sesión expiró" + "Iniciar sesión"); un 403 pide `GET /auth/me` (que repone el token CSRF) y reintenta una vez; si vuelve a fallar, lleva a `errores/403.html`. El login y el registro no siguen esta regla: su 401 o 409 se muestra en el formulario.
+- **Páginas privadas (etapa 7, `paginasPrivadas.js`):** se revisan en el servidor antes de entregar el HTML, con `Cache-Control: no-store`. `/` sin cookie → 303 a `login.html`; con un token vencido o alterado → se borra la cookie y se responde la página 401 con estado 401.
 
 ## 9. Estrategia de pruebas
 

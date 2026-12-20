@@ -30,6 +30,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - SDD 1.13, ADR-014 (implementación), `api.md` 1.6; `api.http` con la cabecera `X-CSRF-Token`.
 - **Verificado:** 47 comprobaciones nuevas (3 veces seguidas) y las 59 del paso 1.
 
+#### Agregado — paso 3: interfaz
+- **`login.html` (P-01) y `registro.html` (P-02)** según los mockups M01, M02, D01 y D02: en móvil, logo arriba y formulario (en tarjeta en el login); desde 1024 px, panel de marca terracota a la izquierda y tarjeta centrada. Validación en tiempo real con los mismos límites del servidor y mensajes que dicen cómo corregir ("Te faltan 5 caracteres: usa mínimo 8."), contador del nombre, `autocomplete` correcto y foco en el primer campo con error. Un error nunca borra lo escrito.
+- **Registro que entra solo:** al crear la cuenta se inicia sesión y la lista saluda con "Cuenta creada. Bienvenido, …"; el login saluda con "Hola, …".
+- **Cabecera de la lista con el nombre y "Cerrar sesión"** (`componentes/sesion.js`); en móvil solo el botón, para que quepa a 320 px. Al salir se borran los borradores del navegador.
+- **`api.js`:** envía `X-CSRF-Token` en todo cambio; un 401 lleva a la página 401; un 403 pide un token nuevo y reintenta una vez antes de ir a la página 403.
+- **Páginas 401 y 403** (P-08), sin JavaScript.
+- **Middleware `paginasPrivadas.js`** (RF-35): `/` sin sesión → 303 a `login.html`; con la sesión vencida → página 401; `login.html` y `registro.html` con sesión → 303 a `/`. `cookie-parser` va antes de `express.static`.
+- `componentes/auth.js`, `cuenta.js` (entrada de las páginas de cuenta) y `utilidades/combinar.js` (lo comparten `tareas.js` y `auth.js`).
+
+#### Cambiado — paso 3
+- Login fallido: "Correo o contraseña incorrectos. Revisa los datos e intenta de nuevo." (texto del mockup P-01).
+- El borrador del formulario de tareas se guarda por usuario (`tareas:borrador:crear:<id>`, estándar §3.4): en un computador compartido nadie ve el de otro.
+- Service Worker `v2`, para renovar la copia de `estilos.css`.
+- SDD 1.14 (§3 y §8: un 401 lleva a la página 401 en vez de directo al login), `api.md` 1.7.
+- **Verificado:** 69 comprobaciones en el navegador (login, registro, entrar solo, CSRF perdido y repuesto, cerrar sesión, sesión vencida, sin scroll horizontal de 320 a 1280 px, orden de Tab); flujo 38/38 y teclado 24/24 adaptados para entrar con una cuenta; auth 59/59 y protecciones 47/47.
+
 ### Etapa 6 — Base de datos (versión 0.6.0, 2026-12-19)
 
 #### Cierre

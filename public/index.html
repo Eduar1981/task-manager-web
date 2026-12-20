@@ -18,6 +18,9 @@
   <link rel="modulepreload" href="js/componentes/formulario-tarea.js">
   <link rel="modulepreload" href="js/api.js">
   <link rel="modulepreload" href="js/utilidades/fechas.js">
+  <link rel="modulepreload" href="js/utilidades/combinar.js">
+  <link rel="modulepreload" href="js/componentes/sesion.js">
+  <link rel="modulepreload" href="js/componentes/auth.js">
 </head>
 <body>
   <header class="cabecera">
@@ -26,6 +29,15 @@
         <img class="marca__logo" src="img/logo.svg" alt="">
         <span aria-hidden="true">Tareas</span>
       </a>
+      <!-- Etapa 7 (RF-07, RF-08): quién tiene la sesión abierta y cómo cerrarla.
+           En móvil el nombre se oculta para que el botón quepa a 320 px. -->
+      <div class="usuario" x-data="sesion">
+        <span class="usuario__nombre" x-show="hayNombre" x-text="nombre" x-cloak></span>
+        <button type="button" class="boton boton--secundario" :disabled="saliendo" @click="salir">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          <span x-text="textoSalir">Cerrar sesión</span>
+        </button>
+      </div>
     </div>
   </header>
 

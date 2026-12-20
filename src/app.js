@@ -15,6 +15,7 @@ import { exigirJson } from "./middlewares/exigirJson.js";
 import { manejarErrores } from "./middlewares/manejarErrores.js";
 import { rutaNoEncontrada } from "./middlewares/noEncontrado.js";
 import { paginaNoEncontrada } from "./middlewares/paginasError.js";
+import { paginasPrivadas } from "./middlewares/paginasPrivadas.js";
 
 const app = express();
 
@@ -56,14 +57,19 @@ app.use(
 // En PHP era mod_deflate de Apache o zlib.output_compression.
 app.use(compression());
 
+// Etapa 7: convierte la cabecera Cookie en el objeto req.cookies (en PHP: $_COOKIE).
+// Ahí llega el JWT de la sesión (cookie `token`, ADR-004). Va antes de las páginas
+// y de la API, porque las dos lo necesitan.
+app.use(cookieParser());
+
+// Etapa 7 (RF-35): la app sin sesión lleva al login; el login con sesión lleva a la app.
+// Va ANTES de express.static para decidir antes de entregar index.html.
+app.use(paginasPrivadas);
+
 // Frontend (etapa 5B): express.static entrega los archivos de public/ tal como están.
 // GET / → public/index.html, GET /css/estilos.css → public/css/estilos.css, etc.
 // En PHP esto lo hacía Apache solo; en Node hay que pedírselo a Express.
 app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
-
-// Etapa 7: convierte la cabecera Cookie en el objeto req.cookies (en PHP: $_COOKIE).
-// Ahí llega el JWT de la sesión (cookie `token`, ADR-004).
-app.use(cookieParser());
 
 // API REST:
 // 1. exigirJson   → rechaza cuerpos que no son JSON (415)

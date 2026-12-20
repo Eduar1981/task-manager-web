@@ -12,7 +12,9 @@ import { crearTarea, editarTarea } from "../api.js";
 import { esFechaValida, hoyColombia } from "../utilidades/fechas.js";
 
 export const LIMITES = { titulo: 150, descripcion: 1000 };
-const CLAVE_BORRADOR = "tareas:borrador:crear";
+// Estándar §3.4: un borrador por formulario Y por usuario (etapa 7). El id sale de
+// Alpine.store("sesion"), que llena sesion.js con /auth/me.
+const PREFIJO_BORRADOR = "tareas:borrador:crear:";
 const BORRADOR_DIAS = 7;
 const CAMPOS = ["titulo", "descripcion", "prioridad", "fecha_inicio", "fecha_fin_estimada"];
 
@@ -181,16 +183,17 @@ export function formularioTarea() {
         },
 
         // ---------- Borrador automático (estándar §3.4), solo al crear ----------
+        get claveBorrador() { return PREFIJO_BORRADOR + (this.$store.sesion?.id || "sin-sesion"); },
         guardarBorrador() {
             if (this.modoFormulario !== "crear") return;
             clearTimeout(this.temporizadorBorrador);
             this.temporizadorBorrador = setTimeout(() => {
-                localStorage.setItem(CLAVE_BORRADOR, JSON.stringify({ datos: this.formulario, guardado: Date.now() }));
+                localStorage.setItem(this.claveBorrador, JSON.stringify({ datos: this.formulario, guardado: Date.now() }));
             }, 500);
         },
         leerBorrador() {
             try {
-                const guardado = JSON.parse(localStorage.getItem(CLAVE_BORRADOR));
+                const guardado = JSON.parse(localStorage.getItem(this.claveBorrador));
                 if (!guardado) return null;
                 const vencido = Date.now() - guardado.guardado > BORRADOR_DIAS * 24 * 60 * 60 * 1000;
                 if (vencido) {
@@ -204,7 +207,7 @@ export function formularioTarea() {
         },
         borrarBorrador() {
             clearTimeout(this.temporizadorBorrador);
-            localStorage.removeItem(CLAVE_BORRADOR);
+            localStorage.removeItem(this.claveBorrador);
         },
         descartarBorrador() {
             this.borrarBorrador();

@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.6 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.7 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -14,6 +14,7 @@
 | 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5), implementados en memoria al iniciar la iteración 5B. Textos dañados (`�`) → 400 | RF-25, RF-26, RF-24 |
 | 1.4 | 2026-12-17 | Ruta inexistente abierta desde el navegador: página 404 en vez de JSON (ADR-016); los programas siguen recibiendo JSON | RNF-20 |
 | 1.5 | 2026-12-19 | **Etapa 7, paso 1:** registro, login, logout y `/me` implementados; las rutas de tareas exigen sesión (401). Nombre de 2 a 100 caracteres, solo letras y espacios (estándar UI/UX §3.3; antes decía 1). Registro no inicia sesión. Datos en MySQL desde la etapa 6 | RF-01 a RF-08 |
+| 1.7 | 2026-12-19 | **Etapa 7, paso 3:** mensaje del login fallido igual al mockup P-01 ("…Revisa los datos e intenta de nuevo."); páginas web protegidas por sesión (303 y página 401) | RF-05, RF-35 |
 | 1.6 | 2026-12-19 | **Etapa 7, paso 2:** token CSRF (403), límite de intentos (429 con `Retry-After`) y `log_accesos` implementados. Registro: 5 cuentas creadas por hora por IP; login: 5 fallidos cada 15 min por IP + correo | RNF-06, RNF-19, RNF-20 |
 
 ---
@@ -27,6 +28,7 @@
 | `buscar`, `orden` y `dir` en `GET /api/v1/tareas` | ✅ Iteración 5B; en SQL desde la etapa 6 |
 | `POST /api/v1/auth/registro`, `login`, `logout`, `GET /api/v1/auth/me` | ✅ Etapa 7, paso 1 |
 | Token CSRF (403), límite de intentos (429) y `log_accesos` | ✅ Etapa 7, paso 2 |
+| Páginas web protegidas por sesión (`/`, `login.html`, `registro.html`) | ✅ Etapa 7, paso 3 |
 
 Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o curl.
 
@@ -177,7 +179,7 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 - Rol: Visitante
 - Cuerpo: `correo` (texto, obligatorio) y `password` (texto, obligatorio)
 - Respuesta 200: `{ "ok": true, "mensaje": "Hola, Ana.", "datos": usuario }` + cookies `token` (`HttpOnly; SameSite=Strict`) y `csrf_token` (`SameSite=Strict`, legible por JavaScript), ambas `Secure` en producción
-- Errores: 400 (falta el correo o la contraseña), 401 "Correo o contraseña incorrectos." (el mismo mensaje y el mismo tiempo de respuesta si el correo no existe, la contraseña está mal o la cuenta está inactiva), 429 "Demasiados intentos. Espera N minutos e intenta de nuevo." después de 5 intentos fallidos en 15 minutos para el mismo correo desde la misma IP (los correctos no cuentan)
+- Errores: 400 (falta el correo o la contraseña), 401 "Correo o contraseña incorrectos. Revisa los datos e intenta de nuevo." (el mismo mensaje y el mismo tiempo de respuesta si el correo no existe, la contraseña está mal o la cuenta está inactiva), 429 "Demasiados intentos. Espera N minutos e intenta de nuevo." después de 5 intentos fallidos en 15 minutos para el mismo correo desde la misma IP (los correctos no cuentan)
 - La cookie `token` lleva un JWT HS256 con solo el uuid del usuario (`sub`) y vence con `JWT_EXPIRES_IN` (2 h): `Max-Age` igual a la duración del token
 - Registra `login_exitoso` o `login_fallido` en `log_accesos` (RNF-19)
 
@@ -190,6 +192,16 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 - Rol: Usuario registrado
 - Respuesta 200: `{ "ok": true, "datos": { "id": "<uuid>", "nombre": "Ana", "correo": "ana@correo.com" } }`
 - Errores: 401
+
+### Páginas web y sesión (RF-35)
+No son de la API, pero dependen de la misma cookie. El servidor las revisa antes de entregarlas (`Cache-Control: no-store`):
+
+| Petición | Sin sesión | Sesión vencida o alterada | Con sesión |
+|---|---|---|---|
+| `GET /` o `/index.html` | 303 → `/login.html` | 401 con la página "Tu sesión expiró" (y borra la cookie) | 200, la lista |
+| `GET /login.html`, `/registro.html` | 200 | 200 | 303 → `/` |
+
+En la interfaz, una respuesta 401 de la API lleva a `/errores/401.html`; un 403 pide un token CSRF nuevo con `GET /auth/me` y reintenta una vez antes de ir a `/errores/403.html`.
 
 ---
 

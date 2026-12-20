@@ -9,6 +9,24 @@
 
 const BASE = "/api/v1";
 
+// Etapa 7 (ADR-014): el token CSRF viaja en la cookie csrf_token (legible por
+// JavaScript) y se copia en esta cabecera en cada POST, PATCH y DELETE.
+const METODOS_QUE_CAMBIAN = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+/** Valor de una cookie del sitio, o "" (document.cookie es "a=1; b=2"). */
+function leerCookie(nombre) {
+    const par = document.cookie.split("; ").find((c) => c.startsWith(`${nombre}=`));
+    return par ? decodeURIComponent(par.slice(nombre.length + 1)) : "";
+}
+
+/** Sale de la app hacia una página (401, 403): la API ya no deja seguir. */
+function irA(pagina) {
+    window.location.assign(pagina);
+    // Una promesa que nunca termina: el código que esperaba la respuesta no sigue
+    // (ni muestra un aviso de error) mientras el navegador cambia de página.
+    return new Promise(() => {});
+}
+
 /** Error con la forma de nuestra API: { status, mensaje, errores }. */
 export class ErrorApi extends Error {
     constructor(status, mensaje, errores = null) {
@@ -22,11 +40,24 @@ export class ErrorApi extends Error {
  * Hace la petición y devuelve el cuerpo { ok, mensaje, datos, meta }.
  * Si la API responde ok:false, o no hay conexión, lanza ErrorApi con un mensaje
  * para mostrar al usuario (nunca un detalle técnico).
+ *
+ * Etapa 7:
+ *   - 401 (sesión vencida o inválida) → página 401 "Tu sesión expiró" (RF-35).
+ *     En login y registro NO: ahí un 401 es "correo o contraseña incorrectos".
+ *   - 403 (token CSRF) → se pide un token nuevo con /auth/me y se reintenta UNA vez;
+ *     si vuelve a fallar, página 403.
  */
-async function pedir(ruta, opciones = {}) {
+async function pedir(ruta, opciones = {}, { publica = false, reintento = false } = {}) {
+    const metodo = (opciones.method ?? "GET").toUpperCase();
+    const headers = { Accept: "application/json", ...opciones.headers };
+    if (METODOS_QUE_CAMBIAN.has(metodo)) {
+        const csrf = leerCookie("csrf_token");
+        if (csrf) headers["X-CSRF-Token"] = csrf;
+    }
+
     let respuesta;
     try {
-        respuesta = await fetch(BASE + ruta, { headers: { Accept: "application/json" }, ...opciones });
+        respuesta = await fetch(BASE + ruta, { ...opciones, headers });
     } catch {
         // fetch solo falla así cuando no llega al servidor (sin red, servidor apagado).
         throw new ErrorApi(0, "No pudimos conectarnos. Revisa tu conexión e intenta de nuevo.");
@@ -39,21 +70,53 @@ async function pedir(ruta, opciones = {}) {
         // La respuesta no era JSON (ej. un proxy devolvió HTML).
     }
 
+    if (!publica && respuesta.status === 401) return irA("/errores/401.html");
+    if (!publica && respuesta.status === 403) {
+        if (!reintento) {
+            await fetch(BASE + "/auth/me", { headers: { Accept: "application/json" } }).catch(() => {});
+            return pedir(ruta, opciones, { publica, reintento: true });
+        }
+        return irA("/errores/403.html");
+    }
+
     if (!respuesta.ok || !cuerpo?.ok) {
-        // Etapa 7: aquí un 401 llevará a login.html (RF-35).
         throw new ErrorApi(respuesta.status, cuerpo?.mensaje ?? "Algo salió mal. Intenta de nuevo en un momento.", cuerpo?.errores);
     }
     return cuerpo;
 }
 
 /** Envía un objeto como JSON (POST y PATCH). */
-function enviarJson(metodo, ruta, datos) {
+function enviarJson(metodo, ruta, datos, ajustes) {
     return pedir(ruta, {
         method: metodo,
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(datos),
-    });
+    }, ajustes);
 }
+
+// ---------- Cuenta (etapa 7, RF-01 a RF-08) ----------
+
+/** POST /auth/registro. Público: un 401 o 429 se muestran en el formulario. */
+export function registrarse(datos) {
+    return enviarJson("POST", "/auth/registro", datos, { publica: true });
+}
+
+/** POST /auth/login: el servidor responde con las cookies de sesión y CSRF. */
+export function iniciarSesion(correo, password) {
+    return enviarJson("POST", "/auth/login", { correo, password }, { publica: true });
+}
+
+/** POST /auth/logout (lleva el token CSRF, como todo lo que cambia algo). */
+export function cerrarSesion() {
+    return pedir("/auth/logout", { method: "POST" });
+}
+
+/** GET /auth/me: quién inició sesión (y repone el token CSRF si falta). */
+export function usuarioActual() {
+    return pedir("/auth/me");
+}
+
+// ---------- Tareas ----------
 
 /** POST /tareas (RF-10). */
 export function crearTarea(datos) {
