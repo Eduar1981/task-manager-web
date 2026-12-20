@@ -46,6 +46,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - SDD 1.14 (§3 y §8: un 401 lleva a la página 401 en vez de directo al login), `api.md` 1.7.
 - **Verificado:** 69 comprobaciones en el navegador (login, registro, entrar solo, CSRF perdido y repuesto, cerrar sesión, sesión vencida, sin scroll horizontal de 320 a 1280 px, orden de Tab); flujo 38/38 y teclado 24/24 adaptados para entrar con una cuenta; auth 59/59 y protecciones 47/47.
 
+#### Cambiado — refinamiento: saludo según la hora (pedido por Eduar)
+- Al iniciar sesión, la lista saluda con el nombre de la sesión y la hora de Colombia, sin mostrar la hora: "Hola, Eduar, buenos días." (5:00–11:59), "buenas tardes" (12:00–18:59) o "buenas noches" (19:00–4:59). Aviso de éxito de 4 s, una sola vez: al recargar no se repite.
+- `utilidades/saludo.js` (nuevo) y `horaColombia()` en `utilidades/fechas.js`. El nombre sale de `GET /auth/me` (`sesion.js`); el mensaje del API "Hola, …" no cambia.
+- **Verificado:** las 24 horas y los bordes de cada franja; en el navegador el saludo aparece ~0,5 s después de abrir la lista y se va a los 4 s; cuentas 69/69, flujo 38/38.
+
 ### Etapa 6 — Base de datos (versión 0.6.0, 2026-12-19)
 
 #### Cierre

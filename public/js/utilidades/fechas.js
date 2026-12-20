@@ -20,6 +20,11 @@ export function hoyColombia() {
     return new Date(Date.now() + DESFASE_COLOMBIA_MS).toISOString().slice(0, 10);
 }
 
+/** Hora de Colombia (0 a 23), para el saludo. Mismo truco del desfase: sin Intl. */
+export function horaColombia(ahora = Date.now()) {
+    return new Date(ahora + DESFASE_COLOMBIA_MS).getUTCHours();
+}
+
 /** "2026-12-09" → "9 dic" (con el año solo si no es el actual). */
 export function fechaCorta(texto) {
     const { anio, mes, dia } = partes(texto);

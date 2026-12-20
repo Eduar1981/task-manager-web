@@ -14,8 +14,10 @@ const PATRON_NOMBRE = /^\p{L}+( \p{L}+)*$/u; // letras (con tildes y ñ) separad
 const PATRON_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const bytes = (texto) => new TextEncoder().encode(texto).length; // bcrypt cuenta bytes: "ñ" ocupa 2
 
-/** Mensaje que la app muestra una vez al llegar a la lista (ej. "Hola, Ana."). */
+/** Mensaje que la app muestra una vez al llegar a la lista (ej. "Cuenta creada…"). */
 export const CLAVE_AVISO = "tareas:aviso";
+/** Marca "acaba de iniciar sesión": la lista saluda según la hora (sesion.js). */
+export const CLAVE_SALUDO = "tareas:saludar";
 
 /** Mismas reglas que validarRegistro del servidor. Devuelve { campo: mensaje }. */
 function validarRegistro(f) {
@@ -110,8 +112,9 @@ export function login() {
             campos: ["correo", "password"],
             validar: validarLogin,
             async enviar({ correo, password }) {
-                const respuesta = await iniciarSesion(correo, password);
-                sessionStorage.setItem(CLAVE_AVISO, respuesta.mensaje); // "Hola, Ana."
+                await iniciarSesion(correo, password);
+                // El saludo se arma en la lista con el nombre de la sesión (/auth/me) y la hora.
+                sessionStorage.setItem(CLAVE_SALUDO, "1");
                 window.location.assign("/");
             },
     }), {
