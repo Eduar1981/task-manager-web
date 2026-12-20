@@ -5,6 +5,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Etapa 8 — Pruebas automáticas (en curso, desde 2026-12-19)
+
+#### Agregado
+- **`npm test` con 149 pruebas** (`node:test` + `supertest` ^7.3, dependencia de desarrollo) contra `task_manager_test`:
+  - `auth.test.js` (31): registro, login, mismo mensaje y mismo tiempo en el fallo, cookie y JWT, tokens alterados, vencidos o falsos, cuenta desactivada, logout.
+  - `seguridad.test.js` (23): token CSRF, `log_accesos`, páginas privadas (RF-35) y cabeceras de seguridad.
+  - `limites.test.js` (9): 5 logins fallidos y 5 registros por hora.
+  - `tareas.test.js` (38): crear, validar, ver, editar, completar, vencida, eliminación lógica y tareas ajenas.
+  - `lista.test.js` (31): filtro, orden, búsqueda (mayúsculas, tildes, comodines de LIKE) y paginación.
+  - `errores.test.js` (17): 404/405/400/413/415, texto dañado, 500 sin detalles, salud del servicio.
+- `tests/ayudas/preparar.js`: fuerza la base de pruebas antes de cargar la app, se niega a borrar en otra base, crea usuarios sin gastar el límite de registros y entra con sesión + token CSRF como `api.js`.
+
+#### Cambiado
+- `npm test` corre los archivos uno tras otro (`--test-concurrency=1`): en paralelo se borraban datos entre sí.
+- SDD 1.15 (§3, §9, §10); README (qué necesita `npm test`).
+- **Verificado:** 5 corridas seguidas en verde; las pruebas fallan si se rompe la propiedad de las tareas o se quita el hash ficticio del login; `npm audit` sin vulnerabilidades.
+
 ### Etapa 7 — Autenticación y seguridad (versión 0.7.0, 2026-12-19)
 
 #### Cierre

@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.14 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.15 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -23,6 +23,7 @@
 | 1.10 | 2026-12-17 | **Páginas de error (P-08):** las páginas van en `public/errores/` (404 y 500 ahora; 401 y 403 en la etapa 7; 503 con el despliegue). Nuevo middleware `paginasError.js`: una dirección web que no existe muestra la página 404 y un error del servidor en una ruta web, la 500; la API sigue respondiendo en JSON (§3, §8). "Sin conexión": aviso dentro de la app (`conexion.js`) y página propia servida por un **Service Worker** (`public/sw.js`, ADR-017) al abrir o recargar sin red. Una ruta de la API que no existe muestra la página 404 si la pide el navegador (`Accept: text/html`) y JSON para los programas (ADR-016) | RNF-07, RNF-20 |
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
+| 1.15 | 2026-12-19 | **Etapa 8, pruebas automáticas:** seis archivos en `tests/` y un apoyo común `tests/ayudas/preparar.js` que fuerza `task_manager_test` antes de cargar la app y se niega a borrar en otra base; los archivos corren uno tras otro (`--test-concurrency=1`) porque cada uno vacía la base al empezar (§3, §9, §10) | RNF-13 |
 | 1.14 | 2026-12-19 | **Etapa 7, paso 3 (interfaz):** las páginas privadas se protegen en el servidor con `paginasPrivadas.js`, antes de `express.static`: `/` sin sesión → 303 a `login.html`; con sesión vencida o alterada → página 401; `login.html` y `registro.html` con sesión → 303 a `/` (RF-35). En el frontend un 401 de la API lleva a `errores/401.html` (antes decía `login.html`: así el usuario sabe por qué salió) y un 403 pide un token CSRF nuevo y reintenta una vez antes de ir a `errores/403.html` (§3, §8). Borrador del formulario por usuario (estándar §3.4) y se borra al cerrar sesión | RF-01 a RF-08, RF-35, RNF-20 |
 | 1.11 | 2026-12-19 | **Accesibilidad y rendimiento (5B):** compresión de respuestas con `compression` (§1); la lista dibuja solo la vista visible, tarjetas o tabla, con `x-if` (§2.4); `modulepreload` de los módulos del frontend; parche local de Alpine CSP (ADR-015) | RNF-16 |
 
@@ -209,9 +210,14 @@ task-manager-web/
 │   ├── usuario-app.sql      # ✅ 6 — Usuario de la app con permisos mínimos
 │   └── pasar-tareas-de-prueba.sql # ✅ 7 — Tareas del usuario de prueba a la cuenta real
 ├── storage/logs/            # ✅ 3 — errores técnicos, uno por día (en .gitignore)
-├── tests/                   # ⏳ 8
-│   ├── auth.test.js
-│   └── tareas.test.js
+├── tests/                   # ✅ 8 — npm test (node:test + supertest, base task_manager_test)
+│   ├── ayudas/preparar.js   # Base de pruebas, app sin puerto, usuarios y sesión con CSRF
+│   ├── auth.test.js         # RF-01 a RF-08: registro, login, JWT, tokens alterados, logout
+│   ├── seguridad.test.js    # CSRF, log_accesos, páginas privadas (RF-35), cabeceras
+│   ├── limites.test.js      # Límite de intentos (RNF-06), en su propio proceso
+│   ├── tareas.test.js       # RF-10 a RF-17, RF-20 a RF-24, RN-01 a RN-06
+│   ├── lista.test.js        # RF-12, RF-18, RF-19, RF-25, RF-26
+│   └── errores.test.js      # 404/405/400/413/415, texto dañado, 500 sin detalles
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
 ├── .env.example             # ✅ Plantilla sin secretos (sí se sube)
@@ -508,7 +514,12 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 | Accesibilidad | Checklist de la guía de diseño + Lighthouse (Chrome) | Contraste, teclado, foco, etiquetas |
 
 - Base de datos de pruebas separada: `task_manager_test`.
-- Script: `"test": "node --test"`. Sin argumentos, Node busca solo los archivos `*.test.js` (e ignora `node_modules`). **No usar `node --test tests/`**: desde Node 21 los argumentos son patrones de archivos y una carpeta no se acepta (comprobado en Node 24.21: la prueba falla).
+- Script: `"test": "node --test --test-concurrency=1"`. Sin argumentos de archivos, Node busca solo los `*.test.js` (e ignora `node_modules`). **No usar `node --test tests/`**: desde Node 21 los argumentos son patrones de archivos y una carpeta no se acepta (comprobado en Node 24.21: la prueba falla).
+- **Uno tras otro (`--test-concurrency=1`):** Node corre cada archivo en su propio proceso y, por defecto, varios a la vez. Como todos usan la misma base y cada uno la vacía al empezar, en paralelo se borraban datos entre sí (comprobado: 14 fallos). En serie la suite tarda unos 20 s.
+- **`tests/ayudas/preparar.js`** (el `bootstrap.php` de PHPUnit): pone `DB_NAME=task_manager_test` y `NODE_ENV=test` **antes** de cargar la app (con `import()` dinámico), así el `.env` no puede llevar las pruebas a la base real; `limpiarBase()` comprueba `SELECT DATABASE()` antes de borrar. Crea los usuarios directo en la base (hash de costo 4) para no gastar el límite de registros, y `entrar()` devuelve un cliente que guarda las cookies y envía `X-CSRF-Token`, como `api.js`.
+- **El límite de intentos** se prueba en su propio archivo: el contador vive en la memoria del proceso y así empieza en cero.
+- **Requisitos para correrlas:** el `.env` local (la contraseña de la base y los secretos) y la base `task_manager_test` con sus tablas (README). No tocan `task_manager`.
+- **El navegador** (RF-30 a RF-34, RF-36) sigue con pruebas guiadas: no forma parte de `npm test`.
 
 ## 10. Scripts de npm (`package.json`)
 
@@ -519,7 +530,7 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
   "scripts": {
     "dev": "node --watch-path=src src/server.js",
     "start": "node src/server.js",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1"
   }
 }
 ```

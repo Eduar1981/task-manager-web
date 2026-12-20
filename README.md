@@ -72,7 +72,7 @@ Abrir <http://localhost:3000>: sin sesión te lleva al login, donde puedes crear
 |---|---|
 | `npm run dev` | Arranca con `node --watch-path=src`: se reinicia solo al guardar cambios en `src/` |
 | `npm start` | Arranca en modo normal (el que usa producción) |
-| `npm test` | Ejecuta las pruebas automáticas (`*.test.js`) |
+| `npm test` | Ejecuta las pruebas automáticas de `tests/` (unas 150, ~20 s) contra la base `task_manager_test`, que vacían al empezar; nunca tocan `task_manager`. Necesitan el `.env` local y las tablas creadas en la base de pruebas |
 
 ## Variables de entorno
 
@@ -125,6 +125,7 @@ src/
 public/               Interfaz: index.html, login.html, registro.html, css/, js/, errores/
 database/             schema.sql y scripts de la base
 storage/logs/         Log de errores por día (no se sube a git)
+tests/                Pruebas automáticas (node:test + supertest)
 ```
 
 ## Probar la API

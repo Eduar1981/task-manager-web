@@ -252,11 +252,15 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 **Requisitos:** RNF-13; criterios de aceptación de `02-srs.md`.
 
-**Pendiente**
-- [ ] `supertest`; `tests/tareas.test.js` y `tests/auth.test.js` con `node:test`.
-- [ ] Pasar a pruebas automáticas las 59 comprobaciones con curl de las iteraciones 2 y 3, más las de autenticación, propiedad y CSRF.
-- [ ] Al menos una prueba por endpoint y por criterio de aceptación de prioridad Alta.
-- [ ] `npm audit` sin vulnerabilidades altas.
+**Inicio:** 2026-12-19.
+
+**Hecho**
+- [x] `supertest` ^7.3 (solo desarrollo); seis archivos en `tests/` con `node:test` y un apoyo común (`tests/ayudas/preparar.js`) que fuerza la base de pruebas.
+- [x] Las comprobaciones sueltas de las etapas 2 a 7 pasadas a pruebas automáticas: 149 pruebas, que ahora inician sesión y envían el token CSRF.
+- [x] Al menos una prueba por endpoint y por criterio de aceptación de la API (RF-01 a RF-26, RF-35, RN-01 a RN-06). La interfaz (RF-30 a RF-34, RF-36) sigue con pruebas guiadas (SDD §9).
+- [x] Las pruebas detectan errores: con la regla de propiedad rota o sin el hash ficticio del login, fallan y dicen qué se rompió.
+- [x] `npm audit`: 0 vulnerabilidades (también las de desarrollo).
+- [x] 5 corridas seguidas en verde (~20 s cada una).
 
 **Criterio de salida:** `npm test` pasa en verde.
 

@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "node --watch-path=src src/server.js",
     "start": "node src/server.js",
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1"
   },
   "keywords": [
     "tareas",
@@ -30,5 +30,8 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.27.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }
