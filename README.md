@@ -3,7 +3,7 @@
 Aplicación web para gestionar tareas personales: crear, listar, editar, completar y eliminar tareas, cada usuario con su cuenta.
 Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de Eduar Corrales (Shonna Tech).
 
-> **Estado:** etapa 6 de 10 completada (ver [iteraciones](docs/iteraciones.md)). La API `/api/v1/tareas` y la interfaz están completas; las tareas se guardan en MySQL/MariaDB. El login llega en la etapa 7.
+> **Estado:** etapa 7 de 10 completada (ver [iteraciones](docs/iteraciones.md)). Cuentas de usuario con login; cada usuario ve y modifica solo sus tareas, guardadas en MySQL/MariaDB. Siguen las pruebas automáticas (etapa 8) y la salida a producción (etapa 9).
 
 ## Stack
 
@@ -48,13 +48,21 @@ cp .env.example .env
    ```
 4. En `.env`, pon esa contraseña en `DB_PASSWORD`. El archivo `.env` nunca se sube.
 
+**Secretos de la sesión (una sola vez).** `JWT_SECRET` firma la cookie de sesión y `CSRF_SECRET` el token CSRF; sin ellos el servidor no arranca. Cada uno debe tener mínimo 32 caracteres y ser distinto del otro. Genera uno con este comando, cópialo en `.env` y repite para el segundo:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
+
+Si cambias `JWT_SECRET`, todas las sesiones abiertas se cierran.
+
 Luego:
 
 ```bash
 npm run dev
 ```
 
-Abrir <http://localhost:3000>. La consola dice `Base de datos conectada: task_manager`; si algo falta, dice qué corregir.
+Abrir <http://localhost:3000>: sin sesión te lleva al login, donde puedes crear tu cuenta. La consola dice `Base de datos conectada: task_manager`; si algo falta, dice qué corregir.
 
 > Si tienes más de un MySQL/MariaDB instalado (por ejemplo, MAMP y MariaDB), cada uno usa un puerto distinto. Si la app dice "usuario o contraseña incorrectos" pero `mariadb.exe` sí entra, revisa en qué puerto está tu servidor (`SELECT @@port;`) y ponlo en `DB_PORT`.
 
@@ -68,7 +76,7 @@ Abrir <http://localhost:3000>. La consola dice `Base de datos conectada: task_ma
 
 ## Variables de entorno
 
-Ver [.env.example](.env.example): `NODE_ENV`, `PORT` (por defecto 3000) y las de la base de datos (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`). Node las lee del archivo `.env` con `process.loadEnvFile()` (ADR-018); las variables que ya existen en el sistema tienen prioridad. Después de cambiar `.env`, reinicia el servidor.
+Ver [.env.example](.env.example): `NODE_ENV`, `PORT` (por defecto 3000), las de la base de datos (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) y las de la sesión (`JWT_SECRET`, `JWT_EXPIRES_IN` —por defecto `2h`— y `CSRF_SECRET`). Node las lee del archivo `.env` con `process.loadEnvFile()` (ADR-018); las variables que ya existen en el sistema tienen prioridad. Después de cambiar `.env`, reinicia el servidor.
 
 Si el puerto 3000 está ocupado, el servidor lo avisa y se detiene. Para usar otro puerto en Git Bash:
 
@@ -84,17 +92,27 @@ src/
   app.js              Configura Express (sin abrir puerto)
   server.js           Arranca el servidor — punto de entrada
   config/
-    env.js            Lee y valida PORT y NODE_ENV
+    env.js            Única lectura de process.env; valida puerto, base y secretos
+    db.js             Pool de conexiones mysql2
   routes/
     index.js          Monta la API en /api/v1 (+ /salud, 404 en JSON)
+    auth.routes.js    Registro, login, logout y /me
     tareas.routes.js  Método + URL + middlewares + controlador
   controllers/
+    auth.controller.js    Cuentas y sesión
     tareas.controller.js  Lee la petición, llama al modelo, responde
   models/
-    tarea.model.js    Único que toca los datos (en memoria hasta la etapa 6)
+    tarea.model.js    Tareas en SQL con consultas preparadas
+    usuario.model.js  Cuentas (el hash solo sale para el login)
+    logAcceso.model.js  Registro de accesos (log_accesos)
   validators/
     tarea.validator.js  Reglas de entrada (límites, prioridad, fechas)
+    auth.validator.js   Nombre, correo y contraseña
   middlewares/
+    autenticar.js     401 sin sesión; deja req.usuario
+    verificarCsrf.js  403 sin token CSRF válido
+    limitarIntentos.js  429 en login y registro
+    paginasPrivadas.js  / exige sesión (redirige al login)
     validar.js        Ejecuta un validador → 400 con errores por campo
     exigirJson.js     415 si el cuerpo no es JSON
     noEncontrado.js   404 y 405 en JSON
@@ -102,7 +120,10 @@ src/
   helpers/
     respuestas.js     Formato único { ok, mensaje, datos }
     fechas.js         Fechas en hora de Colombia
+    sesion.js         Cookie de sesión (JWT) y token CSRF
     registrarError.js Detalle técnico → storage/logs/
+public/               Interfaz: index.html, login.html, registro.html, css/, js/, errores/
+database/             schema.sql y scripts de la base
 storage/logs/         Log de errores por día (no se sube a git)
 ```
 
@@ -115,8 +136,14 @@ Con el servidor corriendo (`npm run dev`):
 
 ```bash
 curl http://localhost:3000/api/v1/salud
-curl -X POST http://localhost:3000/api/v1/tareas -H "Content-Type: application/json" -d '{"titulo":"Mi primera tarea"}'
-curl http://localhost:3000/api/v1/tareas
+
+# Las tareas exigen sesión: el login guarda las cookies en sesion.txt (-c) y las siguientes las envían (-b)
+curl -c sesion.txt -H "Content-Type: application/json" -d '{"correo":"tu@correo.com","password":"tu-clave"}' http://localhost:3000/api/v1/auth/login
+curl -b sesion.txt http://localhost:3000/api/v1/tareas
+
+# Crear o cambiar algo exige además el token CSRF (está en la cookie csrf_token de sesion.txt)
+CSRF=$(grep csrf_token sesion.txt | cut -f7)
+curl -b sesion.txt -H "X-CSRF-Token: $CSRF" -H "Content-Type: application/json" -d '{"titulo":"Mi primera tarea"}' http://localhost:3000/api/v1/tareas
 ```
 
 Detalle de cada endpoint: [docs/api.md](docs/api.md).

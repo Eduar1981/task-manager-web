@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.9 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.10 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -18,6 +18,7 @@
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
+| 1.10 | 2026-12-19 | **Cierre de la iteración 7** (versión 0.7.0). Un 401 lleva a la página 401 (SDD 1.14), no directo al login | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 |
 
 ---
 
@@ -43,12 +44,12 @@
 | 5A | Diseño UI | ✅ | 2026-12-05 | — | 2026-12-15 | — |
 | 5B | Frontend | ✅ | 2026-12-15 | — | 2026-12-19 | 0.5.0 |
 | 6 | Base de datos | ✅ | 2026-12-19 | — | 2026-12-19 | 0.6.0 |
-| 7 | Autenticación y seguridad | ⏳ | — | Por definir (PA-06) | — | 0.7.0 |
+| 7 | Autenticación y seguridad | ✅ | 2026-12-19 | — | 2026-12-19 | 0.7.0 |
 | 8 | Pruebas automáticas | ⏳ | — | Por definir (PA-06) | — | 0.8.0 |
 | 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
 
-**Avance:** 8 de 11 iteraciones cerradas (0 a 4, 5A, 5B y 6).
+**Avance:** 9 de 11 iteraciones cerradas (0 a 4, 5A, 5B, 6 y 7).
 
 Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
 
@@ -214,25 +215,34 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## ⏳ Iteración 7 — Autenticación y seguridad
+## ✅ Iteración 7 — Autenticación y seguridad
 
 **Objetivo:** cuentas de usuario, y que cada usuario solo vea y modifique sus tareas.
 
 **Requisitos:** RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20.
 **Decisiones:** ADR-004 (JWT en cookie), ADR-012 (`log_accesos`), ADR-014 (CSRF).
 
-**Pendiente**
-- [ ] `auth.validator.js`: nombre, correo (en minúsculas) y contraseña de 8 a 72 caracteres.
-- [ ] Registro, login, logout y `/me`; `bcrypt` con costo 12; mensaje genérico en login.
-- [ ] JWT en cookie `HttpOnly; SameSite=Strict` (`Secure` en producción); `maxAge` = `JWT_EXPIRES_IN`.
-- [ ] Middleware `autenticar`: reemplaza `USUARIO_DEMO_ID` por el usuario de la sesión.
-- [ ] Token CSRF (ADR-014): cookie `csrf_token`, cabecera `X-CSRF-Token`, middleware `verificarCsrf` y `CSRF_SECRET`.
-- [ ] `express-rate-limit` en login y registro (429 con `Retry-After`); `trust proxy` en producción.
-- [ ] `log_accesos`: `login_exitoso`, `login_fallido`, `logout`, `sesion_expirada`, `cuenta_bloqueada` y `acceso_denegado`.
-- [ ] RF-35: sin sesión, la pantalla principal redirige a login.
-- [ ] *(Trasladado de la 5B)* `login.html` y `registro.html` según los mockups P-01 y P-02, `js/componentes/auth.js`, `api.js`: un 401 lleva a `login.html`, y páginas de error 401 (sesión expirada) y 403 (token CSRF no válido) en `public/errores/`.
+**Inicio:** 2026-12-19. **Cierre:** 2026-12-19. **Versión:** 0.7.0.
 
-**Criterio de salida:** dos usuarios no pueden ver ni modificar las tareas del otro.
+**Hecho**
+- [x] `auth.validator.js`: nombre de 2 a 100 letras, correo en minúsculas (máx. 150) y contraseña de 8 caracteres a 72 bytes.
+- [x] Registro, login, logout y `/me`; `bcrypt` con costo 12; mismo mensaje y mismo tiempo en el login fallido (hash ficticio).
+- [x] JWT en cookie `HttpOnly; SameSite=Strict` (`Secure` en producción); la cookie y el token vencen juntos (`JWT_EXPIRES_IN`, 2 h).
+- [x] Middleware `autenticar`: el usuario sale de la sesión; `USUARIO_DEMO_ID` eliminado.
+- [x] Token CSRF (ADR-014) firmado y atado al usuario: cookie `csrf_token`, cabecera `X-CSRF-Token`, `verificarCsrf` y `CSRF_SECRET`.
+- [x] `express-rate-limit` (decidido por Eduar): login 5 fallidos cada 15 min por IP + correo; registro 5 cuentas por hora por IP; 429 con `Retry-After`. `trust proxy` en producción.
+- [x] `log_accesos` con los 6 eventos, IP y navegador; nunca la contraseña.
+- [x] RF-35: `paginasPrivadas.js` revisa la sesión en el servidor antes de entregar `index.html`.
+- [x] `login.html` y `registro.html` según los mockups (móvil y escritorio), validación en tiempo real, registro que entra solo, nombre y "Cerrar sesión" en la cabecera, páginas 401 y 403. Un 401 lleva a la página 401, que explica qué pasó (SDD 1.14).
+- [x] Borrador del formulario por usuario; se borra al cerrar sesión.
+- [x] Las tareas del usuario de prueba pasan a la cuenta de Eduar (`pasar-tareas-de-prueba.sql`; no había ninguna en la base real) y el usuario de prueba queda inactivo.
+- [x] *(Refinamiento pedido por Eduar)* Saludo según la hora al iniciar sesión: "Hola, Eduar, buenas noches.".
+
+**Aprendido:** una protección también afecta las pruebas: después de crear 5 cuentas en una hora, el registro responde 429; el contador vive en la memoria del servidor y se reinicia con él.
+
+**Criterio de salida:** dos usuarios no pueden ver ni modificar las tareas del otro. ✅ **Cumplido:** con dos cuentas, la tarea de una responde 404 a la otra al leerla, cambiarla o eliminarla, y su lista no la muestra. Comprobaciones: cuentas y sesión 59, protecciones 47, interfaz 69, saludo 7; flujo 38 y teclado 24 adaptados para entrar con una cuenta.
+
+**Pendiente para otras iteraciones:** en la 8, las comprobaciones de la etapa 7 pasan a `tests/auth.test.js` con `node:test` + `supertest` (y las de la etapa 6 deben iniciar sesión primero); en la 9, `JWT_SECRET` y `CSRF_SECRET` nuevos en hPanel (nunca los de desarrollo), `NODE_ENV=production` para la cookie `Secure` y `trust proxy`.
 
 ---
 

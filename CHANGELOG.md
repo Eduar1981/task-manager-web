@@ -5,7 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Etapa 7 — Autenticación y seguridad (en curso, desde 2026-12-19)
+### Etapa 7 — Autenticación y seguridad (versión 0.7.0, 2026-12-19)
+
+#### Cierre
+- **Etapa 7 cerrada el 2026-12-19.** Criterio de salida cumplido: dos usuarios no pueden ver ni modificar las tareas del otro (la tarea ajena responde 404 al leerla, cambiarla o eliminarla).
+- Versión 0.7.0 en `package.json` (`/api/v1/salud` la informa).
+- README: secretos de la sesión en la instalación, estructura y ejemplos con curl que inician sesión. Iteraciones 1.10 y bitácora del plan.
 
 #### Agregado — paso 1: cuentas y sesión
 - **Registro, login, logout y usuario actual** en `/api/v1/auth` (RF-01 a RF-08), con dependencias nuevas `bcrypt` ^6, `jsonwebtoken` ^9 y `cookie-parser` ^1.4:
