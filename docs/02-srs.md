@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.5 | 2026-12-15 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.6 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -16,6 +16,7 @@
 | 1.3 | 2026-12-09 | Decisiones de Eduar: **eliminación lógica** sin restaurar en la v1 (PA-01, ADR-010); **API según el estándar** Shonna (PA-02, ADR-011); **solo registro de accesos** (PA-04, ADR-012). Se modifican RF-16 (texto y criterio), RF-12 y RF-15 (criterios con las rutas nuevas), RN-02 (correo en minúsculas) y RN-04 (decidida). Nuevos RF-19 (paginación) y RNF-19 (registro de accesos). Nueva PA-13 (token CSRF) | RF-12, RF-15, RF-16, RF-19, RN-02, RN-04, RNF-19 |
 | 1.4 | 2026-12-09 | Decisiones de Eduar: **fechas de la tarea** (PA-11, ADR-013): fecha de inicio obligatoria, fecha fin estimada opcional (reemplaza a la fecha límite) y fecha real de cierre al completar; **token CSRF** (PA-13, ADR-014). PA-12 resuelta por el estándar de backend §4 (contraseña de 8 a 72 caracteres). Se modifican RF-03, RF-10, RF-14, RF-15, RF-18, RF-23 y RN-05; nuevos RN-06 y RNF-20 | RF-03, RF-10, RF-14, RF-15, RF-18, RF-23, RN-05, RN-06, RNF-20 |
 | 1.5 | 2026-12-15 | Decisión de Eduar (PA-14 de la guía de diseño): la lista se ajusta al estándar UI/UX §2.1 con **buscador** y **orden por columna**. Nuevos RF-25 (buscar), RF-26 (ordenar) y RF-36 (buscador y orden en la interfaz, con el estado en la URL). Sin `orden`, el orden sigue siendo el de RF-18 | RF-25, RF-26, RF-36 (nuevos); RF-11, RF-18 |
+| 1.6 | 2026-12-21 | Decisiones de Eduar: **pomodoro por tarea** (iteración 11, módulo POMO). El inicio y la duración los guarda y calcula el servidor; el temporizador se recupera al recargar o al volver a iniciar sesión; un solo pomodoro activo por usuario; sin pausa (se termina como «interrumpido»); aviso dentro de la página siempre; tiempo invertido en el detalle; exportación a CSV (UTF-8 con BOM, protegido contra fórmulas) y JSON. Eliminar o completar una tarea conserva sus tiempos y avisa los minutos guardados. Ciclo de 4 para el descanso largo, que se reinicia después del 4.º y al cambiar el día. Fechas y rangos en hora de Colombia aunque la base esté en UTC. La barra no tapa la última tarea (360 × 640). Se modifican RF-13 y RF-16; nuevos RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 | RF-13, RF-16, RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 |
 
 ---
 
@@ -39,6 +40,11 @@ Aplicación web de gestión de tareas personales con autenticación de usuarios,
 | Design tokens | Valores de diseño (colores, tamaños, espacios) definidos como variables CSS |
 | Fecha fin estimada | Fecha aproximada en que se espera terminar la tarea (opcional). El fin **real** es cuando se marca como completada (ADR-013) |
 | Tarea vencida | Tarea pendiente cuya fecha fin estimada ya pasó (ver RN-05) |
+| Pomodoro | Bloque de trabajo de 25 minutos dedicado a una sola tarea, seguido de un descanso (técnica de Francesco Cirillo). Cada bloque de trabajo se guarda como una **sesión** |
+| Sesión de pomodoro | Registro de un bloque de trabajo: tarea, inicio, fin, duración en segundos y resultado (`en_curso`, `completado` o `interrumpido`) |
+| Descanso | Pausa después de un pomodoro completado: 5 minutos, o 15 (descanso largo) cuando se completa el 4.º del ciclo (RN-12). No se guarda (RN-10) |
+| Ciclo | Grupo de 4 pomodoros completados que termina en un descanso largo. «Pomodoro 2 de 4» es la posición dentro del ciclo (RN-12) |
+| Hoja de tiempos | Registro externo (Excel u otro) donde se anotan las horas dedicadas a cada actividad; se alimenta con la exportación (RF-46) |
 
 ## 2. Descripción general
 
@@ -81,10 +87,10 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RF-10 | El usuario autenticado puede crear una tarea con título y fecha de inicio (obligatorios; si no envía la fecha de inicio se usa la de hoy), y descripción, prioridad y fecha fin estimada (opcionales) *(modificado en v1.4)* | Usuario registrado | Alta | Dado un usuario con sesión, cuando crea una tarea enviando solo el título, entonces recibe 201 con la tarea creada, prioridad `media`, estado pendiente y `fecha_inicio` igual a la fecha de hoy en Colombia |
 | RF-11 | El usuario puede listar sus tareas | Usuario registrado | Alta | Dados dos usuarios con tareas, cuando uno lista sus tareas, entonces recibe 200 con **solo** las suyas |
 | RF-12 | El usuario puede filtrar sus tareas por estado (pendiente / completada) | Usuario registrado | Media | Dado un usuario con tareas en ambos estados, cuando lista con `?completada=true`, entonces recibe solo las completadas (con `false`, solo las pendientes); con un valor no válido (`?completada=x`) o un filtro que no existe recibe 400 |
-| RF-13 | El usuario puede ver el detalle de una tarea suya | Usuario registrado | Alta | Dada una tarea del usuario, cuando consulta su id, entonces recibe 200 con todos sus campos |
+| RF-13 | El usuario puede ver el detalle de una tarea suya, con el **tiempo invertido** en pomodoros *(modificado en v1.6)* | Usuario registrado | Alta | Dada una tarea del usuario, cuando consulta su id, entonces recibe 200 con todos sus campos, más `tiempo_invertido_segundos` (suma de sus sesiones terminadas, completadas e interrumpidas), `pomodoros_completados` y `pomodoros_interrumpidos`; una tarea sin sesiones trae los tres en `0` |
 | RF-14 | El usuario puede editar título, descripción, prioridad, fecha de inicio y fecha fin estimada de una tarea suya *(modificado en v1.4)* | Usuario registrado | Alta | Dada una tarea del usuario, cuando la edita con datos válidos, entonces recibe 200 con la tarea actualizada y los cambios persisten; los campos que no envía no cambian |
 | RF-15 | El usuario puede marcar una tarea como completada o pendiente. Al completarla se registra automáticamente la fecha y hora real de cierre; al reabrirla se borra *(modificado en v1.4)* | Usuario registrado | Alta | Dada una tarea pendiente, cuando envía `PATCH` con `{"completada": true}`, entonces recibe 200 con `completada: true` y `completada_en` con la fecha y hora actual; con `false` vuelve a pendiente y `completada_en` queda en `null` |
-| RF-16 | El usuario puede eliminar una tarea suya. La eliminación es **lógica**: la tarea pasa a estado inactivo, deja de mostrarse y no se puede restaurar desde la aplicación en la versión 1 *(modificado en v1.3)* | Usuario registrado | Alta | Dada una tarea del usuario, cuando la elimina, entonces recibe 200, la tarea deja de aparecer en la lista y en los conteos, y verla, editarla o eliminarla de nuevo responde 404. En la base de datos el registro sigue existiendo con `estado = 'inactivo'` (RN-04) |
+| RF-16 | El usuario puede eliminar una tarea suya. La eliminación es **lógica**: la tarea pasa a estado inactivo, deja de mostrarse y no se puede restaurar desde la aplicación en la versión 1 *(modificado en v1.3)* | Usuario registrado | Alta | Dada una tarea del usuario, cuando la elimina, entonces recibe 200, la tarea deja de aparecer en la lista y en los conteos, y verla, editarla o eliminarla de nuevo responde 404. En la base de datos el registro sigue existiendo con `estado = 'inactivo'` (RN-04) y sus sesiones de pomodoro se conservan (RN-11) |
 | RF-17 | Si la tarea no existe o pertenece a otro usuario se responde 404 | Usuario registrado | Alta | Dada una tarea de otro usuario (o un id inexistente), cuando se intenta ver, editar, completar o eliminar, entonces se recibe 404 y la tarea no cambia |
 | RF-18 | Las tareas se listan ordenadas: pendientes primero, luego por fecha fin estimada (las que no tienen van al final de su grupo), luego por fecha de inicio *(modificado en v1.4)* | Usuario registrado | Baja | Dada una lista con tareas pendientes y completadas, con y sin fecha fin estimada, cuando se lista, entonces las pendientes aparecen primero; dentro de cada grupo, por fecha fin estimada ascendente, y las que no tienen fecha fin, al final ordenadas por fecha de inicio |
 | RF-19 | La lista de tareas se entrega paginada: 20 por página por defecto y máximo 100 *(nuevo en v1.3, estándar de APIs §5)* | Usuario registrado | Media | Dadas 25 tareas, cuando se lista sin parámetros, entonces se reciben 20 y `meta` indica `total: 25` y `total_paginas: 2`; con `?pagina=2` se reciben las 5 restantes; con `?por_pagina=500` se usan 100 |
@@ -113,6 +119,23 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RF-35 | Un visitante no autenticado que entra a la pantalla principal es redirigido al inicio de sesión | Visitante | Alta | Dado un visitante sin sesión (o con la sesión vencida), cuando abre `/`, entonces termina en la pantalla de inicio de sesión |
 | RF-36 | Buscador y orden visibles en la lista; la búsqueda, el filtro, el orden y la página quedan en la URL *(nuevo en v1.5)* | Usuario registrado | Media | Dada la lista, cuando el usuario escribe en el buscador, entonces la lista se actualiza sola unos 300 ms después de dejar de escribir y vuelve a la página 1, y el botón ✕ limpia la búsqueda. En escritorio, el clic en el encabezado Tarea, Prioridad o Fechas ordena por esa columna y muestra una flecha con la dirección (no solo color, con `aria-sort`); en móvil se ordena con el selector «Ordenar por». Si no hay resultados se ve «No hay resultados para «texto»» con el botón «Limpiar búsqueda». Al recargar la página, la búsqueda, el filtro, el orden y la página siguen iguales |
 
+### 3.5 Pomodoro (módulo POMO, iteración 11) *(nuevo en v1.6)*
+
+Duraciones fijas en esta versión: **25 min** de trabajo (1500 s), **5 min** de descanso y **15 min** de descanso largo al completar el 4.º pomodoro del ciclo (RN-12). No hay pausa: para detenerse se termina el pomodoro y se inicia otro. Todas las fechas y horas son de Colombia (RNF-23).
+
+| ID | Requisito | Rol | Prioridad | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-40 | El usuario puede **iniciar un pomodoro** en una tarea suya pendiente. El servidor guarda la hora de inicio con su propio reloj; el cliente no la envía | Usuario registrado | Alta | Dada una tarea pendiente, cuando inicia un pomodoro, entonces recibe 201 con la sesión en curso (`inicio`, `fin_planeado`, `segundos_restantes` = 1500) y la fila queda con `resultado = 'en_curso'`. Si la tarea está completada recibe 409 «Esta tarea ya está completada. Reábrela para trabajar en ella.»; si no es suya, está eliminada o no existe, 404 |
+| RF-41 | Solo puede haber **un pomodoro activo por usuario**, aunque tenga varias pestañas o dispositivos abiertos (RN-08) | Usuario registrado | Alta | Dado un usuario con un pomodoro en curso, cuando intenta iniciar otro (en la misma tarea o en otra, desde cualquier pestaña), entonces recibe 409 «Ya tienes un pomodoro en curso en «Pagar arriendo».» y no se crea una segunda sesión. Dos peticiones de inicio simultáneas crean una sola sesión |
+| RF-42 | El usuario puede **consultar su pomodoro activo**, para recuperar el temporizador al recargar la página, abrir otra pestaña o volver a iniciar sesión | Usuario registrado | Alta | Dado un pomodoro iniciado hace 10 min, cuando consulta el activo, entonces recibe 200 con la tarea, `inicio`, `fin_planeado`, `segundos_restantes` ≈ 900 y la hora del servidor (`ahora`). Sin pomodoro activo recibe 200 con `datos: null` |
+| RF-43 | Un pomodoro cuyo tiempo ya venció se **cierra solo** con la duración planeada, nunca con más, la próxima vez que el servidor lee los pomodoros del usuario (RN-09) | Usuario registrado | Alta | Dado un pomodoro iniciado hace 3 horas (se cerró la pestaña o venció la sesión), cuando el usuario vuelve a entrar, entonces el pomodoro queda `completado` con `duracion_segundos = 1500` y `fin = inicio + 25 min`, y la interfaz avisa «Tu pomodoro en «Pagar arriendo» terminó mientras no estabas. Se guardaron 25 min.» |
+| RF-44 | El usuario puede **terminar** su pomodoro antes de tiempo. El servidor calcula la duración en segundos: queda `interrumpido` si no llegó a 25 min y `completado` si llegó | Usuario registrado | Alta | Dado un pomodoro iniciado hace 6 min 18 s, cuando lo termina, entonces recibe 200 con `resultado: "interrumpido"` y `duracion_segundos` = 378 (± 1 s). Terminar uno que ya terminó responde 409; el de otro usuario, 404 |
+| RF-45 | Si la sesión (JWT) vence durante un pomodoro, **el tiempo no se pierde**: el pomodoro sigue guardado en el servidor y se recupera al iniciar sesión de nuevo | Usuario registrado | Alta | Dado un pomodoro en curso, cuando la cookie vence y el usuario vuelve a iniciar sesión antes de los 25 min, entonces el temporizador sigue con el tiempo restante correcto; si vuelve después, se aplica RF-43 |
+| RF-46 | El usuario puede **exportar sus sesiones** terminadas de un rango de fechas a **CSV** o **JSON**, para su hoja de tiempos | Usuario registrado | Alta | Dadas 12 sesiones entre el 1 y el 21 de diciembre, cuando exporta ese rango en CSV, entonces descarga `tiempos-2026-12-01-a-2026-12-21.csv` con el encabezado y 12 filas; en JSON, el mismo contenido como lista de objetos. Solo salen sus sesiones, nunca las de otro usuario ni la que está en curso. Sin fechas: el mes actual. `desde` y `hasta` son días de Colombia: una sesión iniciada el 21 de diciembre a las 11:30 p. m. sale en el rango que termina el 21, no en el del 22. `desde` posterior a `hasta`, una fecha inválida o más de 366 días: 400. Antes de exportar se cierran los pomodoros vencidos (RN-09), así que un pomodoro abandonado sale con sus 25 min |
+| RF-47 | El usuario puede **consultar el resumen** de sus sesiones de un rango (cantidad y tiempo total), para saber qué va a exportar | Usuario registrado | Media | Dado el rango del RF-46, cuando lo consulta, entonces recibe 200 con las sesiones paginadas, `meta.total` = 12 y `meta.total_segundos` con la suma (con los vencidos ya cerrados, RN-09) |
+| RF-48 | Interfaz: «Iniciar pomodoro» en el menú ⋮ de cada tarea pendiente y en «Más detalles»; mientras corre, una **barra del pomodoro** visible en toda la lista con la tarea, el tiempo restante, el avance y el botón «Terminar». El título de la pestaña muestra la cuenta regresiva | Usuario registrado | Alta | Dado un pomodoro en curso, entonces la barra se ve sobre el botón «Nueva tarea» (que sigue visible), el título de la pestaña dice «18:42 · Tareas» y «Iniciar pomodoro» aparece deshabilitado en las demás tareas con el texto «Ya tienes uno en curso». «Terminar» antes de tiempo pide confirmación con los minutos que se guardarán. Los filtros y «Ordenar por» siguen visibles. En una pantalla de 360 × 640, al llegar al final de la lista la última tarea y la paginación se ven completas por encima de la barra y de «Nueva tarea», y lo que recibe el foco con Tab nunca queda tapado |
+| RF-49 | Al **terminar** un pomodoro o un descanso, el aviso se ve **dentro de la página siempre**, aunque no haya permiso de notificaciones o falle el sonido. Si hay permiso, además suena y llega una notificación del sistema | Usuario registrado | Alta | Dado un pomodoro que llega a 0, entonces aparece el aviso «Pomodoro completado» con «25 min en «Pagar arriendo». Llevas 2 de 4 para el descanso largo.» (`role="alertdialog"`) y los botones «Iniciar descanso (5 min)» y «Ahora no», aunque el permiso de notificaciones esté denegado y el audio bloqueado. Al completar el 4.º del ciclo dice «Llevas 4 de 4 para el descanso largo», ofrece «Iniciar descanso largo (15 min)» y el siguiente pomodoro es «1 de 4» (RN-12) |
+
 ## 4. Reglas del negocio
 
 | ID | Regla |
@@ -123,6 +146,12 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RN-04 | Eliminación **lógica** de tareas (RF-16, ADR-010): "eliminar" cambia `estado` a `inactivo`. Las tareas inactivas no aparecen en ninguna consulta del usuario y responden 404. **Nadie puede restaurarlas** desde la aplicación en la versión 1 |
 | RN-05 | Una tarea es **vencida** si está pendiente y su fecha fin estimada es anterior a la fecha de hoy en Colombia. Una tarea sin fecha fin estimada nunca vence. Una tarea con fecha fin **hoy** todavía no está vencida. La API lo calcula y lo entrega en el campo `vencida` *(modificada en v1.4, ADR-013)* |
 | RN-06 | El **cierre real** de una tarea es el momento en que se marca como completada: el servidor guarda esa fecha y hora en `completada_en` (el cliente no puede enviarla). Si la tarea se reabre, el cierre se borra *(nueva en v1.4, ADR-013)* |
+| RN-07 | **El tiempo lo mide el servidor** *(nueva en v1.6, ADR-019)*. El inicio, el fin y la duración en segundos salen del reloj del servidor; el navegador solo muestra la cuenta regresiva. No se acepta ningún dato de tiempo enviado por el cliente. La duración guardada nunca supera la planeada (1500 s) |
+| RN-08 | **Un solo pomodoro activo por usuario** *(nueva en v1.6)*. Lo garantiza la base de datos (índice único sobre los pomodoros en curso), no solo el código, para que dos pestañas que inician a la vez no creen dos |
+| RN-09 | **Cierre del pomodoro vencido** *(nueva en v1.6, ADR-019)*. Un pomodoro `en_curso` de más de 25 min se cierra como `completado`, con `fin = inicio + 25 min` y `duracion_segundos = 1500`, antes de cualquier lectura o escritura de pomodoros de ese usuario: consultar el activo, iniciar, terminar, resumen, exportar y **ver el detalle de una tarea** (el tiempo invertido ya incluye ese pomodoro). Así no importa si el usuario cerró la pestaña, perdió la red o se le venció la sesión |
+| RN-10 | **Los descansos no se guardan** *(nueva en v1.6)*. Solo cuentan los bloques de trabajo. El descanso corre en el navegador; si se recarga la página, se recupera de `localStorage`. Saltar un descanso no cambia el ciclo (RN-12) |
+| RN-11 | **Eliminar o completar una tarea no borra sus tiempos** *(nueva en v1.6)*. Las sesiones se conservan con la eliminación lógica de la tarea y salen en la exportación con «Estado de la tarea: Eliminada». Si la tarea tiene el pomodoro en curso al eliminarla o completarla, ese pomodoro se termina en la misma operación con la regla del RF-44, y la interfaz avisa los minutos guardados: “«Pagar arriendo» eliminada. Se guardaron los 12 min de su pomodoro.” o “«Pagar arriendo» completada. Se guardaron los 12 min de su pomodoro.” |
+| RN-12 | **Ciclo del descanso largo** *(nueva en v1.6)*. El servidor calcula la posición del ciclo: `n` = pomodoros **completados** del usuario cuyo `inicio` cae en el día de hoy en Colombia. El pomodoro en curso es el número `(n mod 4) + 1` de 4. Cuando se completa, `n` sube en 1: si el nuevo `n` es múltiplo de 4, el descanso es largo (15 min); si no, corto (5 min). Ejemplo: con 3 completados hoy, el que corre es el 4 de 4; al completarlo `n = 4` y toca descanso largo; el siguiente es el 1 de 4. Así el conteo **vuelve a 1 después del 4.º** y **se reinicia al cambiar el día** (medianoche de Colombia), sin guardar nada extra. Los interrumpidos no suman ni reinician. Un pomodoro que empieza a las 11:50 p. m. cuenta para el día en que empezó |
 
 ## 5. Requisitos no funcionales
 
@@ -148,6 +177,9 @@ Prioridad: Alta / Media / Baja. Los códigos HTTP están detallados en `api.md`.
 | RNF-18 | Señal débil / disponibilidad | Cero CDN: librerías, fuentes e iconos se sirven desde el propio servidor | La pestaña Red de DevTools no muestra peticiones a otros dominios; en local la app funciona sin internet |
 | RNF-19 | Auditoría y registro de accesos | Se registran en `log_accesos` los inicios de sesión exitosos y fallidos, los cierres de sesión, las sesiones expiradas y los bloqueos por exceso de intentos, con IP, navegador y fecha. Nunca se guarda la contraseña escrita. Se conservan 12 meses. No se audita cada cambio de las tareas (excepción ADR-012) *(nuevo en v1.3)* | Tras un login fallido, `log_accesos` tiene una fila `login_fallido` con el correo intentado y sin contraseña |
 | RNF-20 | Seguridad | Las peticiones que modifican datos (`POST`, `PATCH`, `DELETE`) llevan un token CSRF en la cabecera `X-CSRF-Token`, además de la cookie `SameSite=Strict` (ADR-014) *(nuevo en v1.4)* | Un `PATCH` sin la cabecera o con un token alterado responde 403 y se registra `acceso_denegado` en `log_accesos` |
+| RNF-21 | Seguridad / integridad | La exportación CSV va en **UTF-8 con BOM** (las tildes se ven bien al abrirla con doble clic en Excel), con separador `;`, y **protegida contra inyección de fórmulas**: todo texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro se antepone con un apóstrofo `'` (OWASP, «CSV Injection») *(nuevo en v1.6, ADR-020)* | Prueba automática: una tarea titulada `=HYPERLINK("http://x")` sale en el CSV como `"'=HYPERLINK(""http://x"")"`; el archivo empieza por los bytes `EF BB BF` y «Diseño» se lee bien en Excel |
+| RNF-22 | Exactitud | El temporizador del navegador no se atrasa aunque la pestaña quede en segundo plano: calcula el tiempo restante desde `fin_planeado` y la diferencia con el reloj del servidor, no contando segundos *(nuevo en v1.6)* | Con la pestaña en segundo plano 10 min, al volver el tiempo restante coincide con el del servidor (± 1 s) |
+| RNF-23 | Exactitud | **Todo en hora de Colombia (UTC−5)**: inicio y fin de las sesiones, los días de `desde` y `hasta`, el ciclo del día (RN-12) y las horas del CSV y del JSON. El resultado no cambia si el servidor de la base de datos o el sistema operativo del servidor están en UTC u otra zona *(nuevo en v1.6)* | Prueba automática con el proceso de Node en `TZ=UTC` (y en otra zona lejana): la conexión a la base informa `time_zone = '-05:00'`, `NOW()` va 5 horas detrás de `UTC_TIMESTAMP()`, y una sesión de las 11:30 p. m. del 21 de diciembre sale en el CSV como `2026-12-21;23:30:00` y en el rango del 21, no en el del 22 |
 
 Falta una categoría mínima del estándar, que queda como pregunta: **disponibilidad** con una meta medible (PA-08).
 
@@ -162,6 +194,8 @@ Falta una categoría mínima del estándar, que queda como pregunta: **disponibi
 | Listar, filtrar y ver **sus** tareas | No | Sí |
 | Editar, completar y eliminar **sus** tareas | No | Sí |
 | Ver o modificar tareas **de otro** usuario | No | No (responde 404) |
+| Iniciar, terminar y consultar **sus** pomodoros; exportar **sus** tiempos | No | Sí |
+| Ver, terminar o exportar pomodoros **de otro** usuario | No | No (responde 404 o no salen) |
 | Consultar `/api/v1/salud` | Sí | Sí |
 
 ## 7. Interfaces externas
@@ -180,12 +214,17 @@ Rutas según el estándar de APIs (ADR-011): prefijo `/api/v1` y tareas identifi
 | POST | `/api/v1/tareas` | Crear | Sí | RF-10, RF-20 a RF-24 |
 | PATCH | `/api/v1/tareas/{uuid}` | Editar y completar / reabrir | Sí | RF-14, RF-15, RF-17, RF-20 a RF-24 |
 | DELETE | `/api/v1/tareas/{uuid}` | Eliminar (lógico) | Sí | RF-16, RF-17 |
+| POST | `/api/v1/tareas/{uuid}/pomodoros` | Iniciar un pomodoro en la tarea | Sí | RF-40, RF-41 |
+| GET | `/api/v1/pomodoros/activo` | Pomodoro en curso del usuario (o `null`) | Sí | RF-42, RF-43, RF-45 |
+| POST | `/api/v1/pomodoros/{uuid}/terminar` | Terminar el pomodoro | Sí | RF-44 |
+| GET | `/api/v1/pomodoros?desde=&hasta=&pagina=&por_pagina=` | Sesiones terminadas de un rango, con resumen | Sí | RF-47 |
+| GET | `/api/v1/pomodoros/exportar?formato=&desde=&hasta=` | Descargar las sesiones en `csv` o `json` (archivo) | Sí | RF-46, RNF-21 |
 | GET | `/api/v1/salud` | Verificar que el servicio está en línea | No | — (operación) |
 
 El detalle de cada endpoint está en `api.md`, y el diseño, en `03-sdd.md` §5.
 
 ### 7.2 Interfaz de usuario
-Las pantallas, colores, tipografía y componentes están definidos en `04-guia-diseno.md` (pantallas P-01 a P-08).
+Las pantallas, colores, tipografía y componentes están definidos en `04-guia-diseno.md` (pantallas P-01 a P-08; el pomodoro, P-09 a P-11).
 
 ## 8. Matriz de trazabilidad (requisito → etapa del plan)
 
@@ -201,6 +240,7 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | RNF-13 | 8 |
 | RNF-05, despliegue | 9 |
 | RNF-14 | 1 y 10 |
+| RF-13 (tiempo invertido), RF-16 (tiempos conservados), RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 | 11 |
 
 La trazabilidad hacia tablas y rutas está en `03-sdd.md` §14.
 

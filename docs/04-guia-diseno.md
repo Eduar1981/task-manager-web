@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.9 | 2026-12-19 | Aprobada (mockups de móvil y escritorio aprobados; iteración 5A cerrada) | Eduar Corrales — Shonna Tech |
+| 1.10 | 2026-12-21 | En revisión (P-01 a P-08 aprobadas; pomodoro P-09 a P-11 por aprobar) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -20,6 +20,7 @@
 
 | 1.8 | 2026-12-15 | **Construcción (5B):** tokens nuevos `--tactil`, `--ancho-buscador` y `--borde-control` (§6). Orden por encabezado: el tercer clic vuelve al orden por defecto (§5). Regla de tokens precisada: colores siempre con tokens; medidas de un solo componente, bordes de 1–2 px y `@media` escritos directamente (§6) | RF-36 |
 | 1.9 | 2026-12-19 | Checklist de accesibilidad (§8) verificado en la interfaz real; resultados de Lighthouse | RNF-16 |
+| 1.10 | 2026-12-21 | **Pomodoro (iteración 11):** colores del trabajo y del descanso (§2.6); componentes Barra del pomodoro, Aviso al terminar, Confirmar «Terminar», Tiempo invertido y Exportar tiempos (§5); «Iniciar pomodoro» en el menú ⋮ y en Más detalles; orden de tabulación (§5.1); pantallas P-09 a P-11 con mockups móviles **aprobados por Eduar el 2026-12-21** (con sus correcciones: filtros y orden visibles, «Llevas 2 de 4 para el descanso largo», aviso al completar, pie fijo que no tapa la lista a 360 × 640) y mockup de escritorio con el pomodoro en curso, pendiente de aprobar (§7) | RF-13, RF-40 a RF-49, RNF-21 a RNF-23 |
 
 ---
 
@@ -157,6 +158,18 @@ Una persona que no distinga colores igual identifica la prioridad por la **palab
 | Vencida | Icono de reloj con signo de exclamación + texto "Vencida" junto a la fecha fin estimada. El dato viene calculado de la API (`vencida`, RN-05) |
 | Completada (cierre) | Además de lo anterior: "Cerrada el 9 dic 2026" (fecha real de cierre, `completada_en`, RN-06) en texto secundario |
 
+### 2.6 Pomodoro: trabajo y descanso (iteración 11)
+No se agregan colores nuevos: se reutilizan tokens que ya pasaron el contraste.
+
+| Estado | Señales visuales | Color |
+|---|---|---|
+| Trabajando | Icono de reloj (`timer`) + palabra «Trabajando» + nombre de la tarea + cuenta regresiva | Barra de avance `--color-primario` sobre `--color-borde`; tiempo en `--color-texto` |
+| Descanso | Icono de taza (`coffee`) + palabra «Descanso» o «Descanso largo» | Barra de avance `--color-exito` sobre `--color-borde`; fondo de la barra `--color-exito-suave` |
+| Completado (aviso) | Icono de check en círculo + «Pomodoro completado» | `--color-exito` |
+| Interrumpido (en listas y exportación) | Palabra «Interrumpido» + icono de cuadrado (`square`, el de «detener») | `--color-texto-secundario` |
+
+La cuenta regresiva usa números tabulares (`font-variant-numeric: tabular-nums`) para que no «baile» al cambiar cada segundo.
+
 ---
 
 ## 3. Tipografía
@@ -235,7 +248,7 @@ Sin scroll horizontal en ningún ancho (probado desde 320 px).
 | **Campo de texto** | Normal, enfocado, con error, deshabilitado | Siempre con `<label>` visible y help text debajo. Error: borde de error + icono de alerta + mensaje que explica cómo corregir |
 | **Select de prioridad** | — | Opciones con texto "Alta / Media / Baja"; por defecto "Media" |
 | **Casilla de completar** | Vacía / marcada | Área clicable de 44×44 px |
-| **Tarjeta de tarea** | Pendiente / Completada / Vencida | Título, descripción (máx. 2 líneas), etiqueta de prioridad, fechas ("9 dic → 12 dic": inicio → fin estimada; si no hay fin: "Desde 9 dic") y menú ⋮ (Más detalles, Editar, Eliminar). Toda la tarjeta abre "Más detalles", que también muestra la fecha de cierre real |
+| **Tarjeta de tarea** | Pendiente / Completada / Vencida | Título, descripción (máx. 2 líneas), etiqueta de prioridad, fechas ("9 dic → 12 dic": inicio → fin estimada; si no hay fin: "Desde 9 dic") y menú ⋮ (Más detalles, Iniciar pomodoro, Editar, Eliminar; ver «Menú ⋮ de la tarea»). Toda la tarjeta abre "Más detalles", que también muestra la fecha de cierre real |
 | **Tabla de tareas** (≥ 1024 px) | Pendiente / Completada / Vencida / Fila con menú abierto | 5 columnas: casilla de completar · Tarea (título + descripción en una línea con «…») · Prioridad · Fechas · Opciones ⋮. Toda la fila abre "Más detalles" (`cursor: pointer`; el clic en la casilla y en ⋮ no abre la fila). Debajo: "Mostrando 1–20 de 45", selector "Por página" 10 / 20 / 50 y "Anterior" / "Siguiente" (paginación del servidor, RF-19). Cargando: filas skeleton con la forma de la tabla. **Orden (RF-26):** los encabezados Tarea, Prioridad y Fechas son botones; el clic ordena por esa columna y el segundo clic invierte la dirección y el tercero vuelve al orden por defecto. La columna activa muestra una flecha ↑ o ↓ y `aria-sort`; las demás, un icono ↕ tenue. Sin columna activa se usa el orden de RF-18 (lo urgente primero) |
 | **Buscador** | Vacío / con texto / buscando | Encima de la lista, con lupa y la etiqueta "Buscar tareas". Placeholder: "Buscar por título o descripción". Busca unos 300 ms después de dejar de escribir y vuelve a la página 1; botón ✕ ("Limpiar búsqueda", 44 px) cuando hay texto. Máximo 100 caracteres (RF-25) |
 | **Ordenar por** (móvil y tableta) | — | Select junto a los filtros, porque las tarjetas no tienen encabezados: "Más urgentes" (por defecto, RF-18), "Título (A–Z)", "Prioridad (alta primero)", "Fecha fin (más cercana)" |
@@ -247,10 +260,17 @@ Sin scroll horizontal en ningún ancho (probado desde 320 px).
 | **Estado vacío** | Sin tareas / Sin resultados del filtro / Sin resultados de la búsqueda | Icono + mensaje + botón de acción. Búsqueda: "No hay resultados para «texto»" + botón "Limpiar búsqueda" |
 | **Barra superior** | — | Logo a la izquierda; nombre del usuario y botón "Cerrar sesión" a la derecha |
 | **Filtros** | Todas / Pendientes / Completadas | Botones segmentados; el activo se marca con fondo, **texto en negrita** y `aria-pressed="true"` |
+| **Menú ⋮ de la tarea** *(1.10)* | Tarea pendiente / completada / con otro pomodoro en curso | Más detalles · **Iniciar pomodoro** (icono `timer`) · Editar · Eliminar. En una tarea completada no aparece «Iniciar pomodoro». Si ya hay un pomodoro en curso en otra tarea, aparece deshabilitado con la ayuda «Ya tienes uno en curso». En la tarea del pomodoro en curso se cambia por «Ver pomodoro» |
+| **Barra del pomodoro** *(1.10)* | Trabajando / Descanso / Descanso terminado | Fija abajo, **encima** del botón «Nueva tarea» en móvil (la acción principal sigue visible, estándar §1); en escritorio, tarjeta fija abajo a la derecha de 360 px. Los filtros y «Ordenar por» siguen visibles: la barra no reemplaza nada de la lista. **Nunca tapa la última tarea:** barra y «Nueva tarea» van en un solo pie fijo cuyo alto real se reserva al final de la lista (+16 px) y en `scroll-padding-bottom`, también a 360 × 640 y con zoom (SDD §2.4). Contenido: icono + «Trabajando · Pomodoro 2 de 4» (el número dentro del ciclo de 4 del día), título de la tarea (una línea con «…»), cuenta regresiva grande «18:42», barra de avance (`role="progressbar"` con `aria-valuenow` en minutos) y botón secundario «Terminar». La cuenta no se anuncia cada segundo (`aria-live="off"`); el lector de pantalla oye el inicio, los 5 minutos finales y el final. Mientras el permiso de notificaciones esté sin decidir, enlace «Activar avisos del sistema». En descanso: «Descanso · 5 min» y botón «Saltar descanso» |
+| **Confirmar «Terminar»** *(1.10)* | Modal | «¿Terminar el pomodoro?» + «Se guardarán 6 min 18 s en «Pagar arriendo» como interrumpido.» + «Seguir trabajando» (secundario, a la izquierda, con el foco al abrir) / «Sí, terminar» (primario). No es acción de peligro: no se borra nada |
+| **Aviso al terminar** *(1.10)* | Pomodoro completado / Descanso terminado / Terminó mientras no estabas | Modal `role="alertdialog"` que **siempre** aparece, haya o no sonido y notificación (RF-49). «Pomodoro completado» + «25 min en «Pagar arriendo». Llevas 2 de 4 para el descanso largo. Te toca un descanso de 5 minutos.» + «Iniciar descanso (5 min)» / «Ahora no» (botones uno encima del otro en móvil, el principal arriba). Al completar el 4.º: «Llevas 4 de 4 para el descanso largo» y «Iniciar descanso largo (15 min)»; el siguiente vuelve a «1 de 4». El ciclo también vuelve a 1 al cambiar el día (RN-12). Descanso terminado: «Descanso terminado» + «Iniciar otro pomodoro» / «Ahora no». Al volver con un pomodoro vencido: toast de información «Tu pomodoro en «Pagar arriendo» terminó mientras no estabas. Se guardaron 25 min.» Al eliminar o completar la tarea del pomodoro en curso: toast de éxito ««Pagar arriendo» eliminada. Se guardaron los 12 min de su pomodoro.» o ««Pagar arriendo» completada. Se guardaron los 12 min de su pomodoro.» (RN-11) |
+| **Tiempo invertido** *(1.10)* | Con sesiones / sin sesiones | En «Más detalles», debajo de las fechas: «Tiempo invertido» → «1 h 21 min» y debajo «en 4 pomodoros (3 completados)». Sin sesiones: «Aún sin pomodoros». En la tarea del pomodoro en curso, el botón cambia a «Ver pomodoro», que lleva a la barra. Botón primario «Iniciar pomodoro» en tareas pendientes |
+| **Exportar tiempos** *(1.10)* | Modal con resumen / sin sesiones en el rango / descargando | Se abre con el botón secundario «Exportar tiempos» (icono `download`) junto al título «Mis tareas». Campos «Desde» y «Hasta» (por defecto, del 1 del mes a hoy; help text «Máximo un año»), formato con dos opciones de radio: «CSV para Excel» (por defecto) / «JSON». Resumen en vivo: «12 sesiones · 5 h 0 min». Botón primario «Descargar 12 sesiones». Sin sesiones: «No hay pomodoros en estas fechas» y el botón deshabilitado |
 
 ### 5.1 Foco y teclado
 - Todo elemento interactivo muestra un **contorno de foco visible**: 2 px sólido color primario con separación de 2 px (`:focus-visible`).
 - Orden de tabulación lógico: barra superior → "Nueva tarea" → buscador → filtros y orden → lista → paginación.
+- Con un pomodoro en curso, la barra del pomodoro va **después** de la paginación y antes de "Nueva tarea" en el orden del HTML, igual que se ve en pantalla. Al abrir el aviso al terminar, el foco va a su botón principal; al cerrarlo vuelve a donde estaba.
 - Es posible crear, completar y eliminar tareas usando solo el teclado.
 
 ---
@@ -335,6 +355,9 @@ Regla: en `estilos.css` **no se escriben colores sueltos** y los espacios, radio
 | P-06 | Más detalles y confirmar eliminación | Modales | RF-13, RF-16, RF-32 |
 | P-07 | Mensajes | Toasts de éxito y de error | RF-34 |
 | P-08 | Páginas de error | 404, 401 (sesión expirada), 403 (token CSRF no válido: "Tu sesión no es válida. Recarga la página."), 500, 503 (mantenimiento) y sin conexión | RNF-20 |
+| P-09 | Iniciar pomodoro y pomodoro en curso *(1.10)* | Móvil: menú ⋮ con «Iniciar pomodoro»; lista con la barra del pomodoro (con filtros y orden); final de la lista a 360 × 640. Escritorio: tabla con la tarjeta del pomodoro y el menú ⋮ de otra tarea con «Iniciar pomodoro» deshabilitado | RF-40, RF-41, RF-48, RNF-22 |
+| P-10 | Terminar, completado y descanso *(1.10)* | Móvil: confirmar «Terminar», aviso «Pomodoro completado», barra de descanso y aviso de «terminó mientras no estabas» | RF-43, RF-44, RF-49, RN-10 |
+| P-11 | Tiempo invertido y exportar tiempos *(1.10)* | Móvil: «Más detalles» con tiempo invertido; modal «Exportar tiempos» | RF-13, RF-46, RF-47 |
 
 El formulario de tarea tiene 5 campos (título, descripción, prioridad, fecha de inicio y fecha fin estimada), así que no requiere pasos (el estándar los exige a partir de ~6 campos o varios grupos). El registro tampoco.
 
@@ -352,6 +375,15 @@ El campo de fin usa `min` igual a la fecha de inicio, para que el calendario no 
 2. **Mockups** (alta fidelidad) aplicando esta guía → se aprueba el aspecto. ✓ **Aprobados el 9 dic 2026** (versión móvil de P-01 a P-08, en el mismo lienzo, sección "Mockups móvil · terracota"). ✓ **Escritorio aprobado (15 dic 2026):** sección "Mockups escritorio · P-01 a P-03" del lienzo: P-01 y P-02 con panel de marca a la izquierda; P-03 como tabla. ✓ **Ajuste ADR-013 aprobado (15 dic 2026):** P-03 ("9 dic → 12 dic", "Desde 10 dic", "Cerrada el 8 dic"), P-05 (fecha de inicio con hoy + fecha fin aproximada opcional, cada una con su help text) y P-06 (inicio, fin aproximado y cierre real en "Más detalles"). ✓ **Buscador y orden (PA-14), aprobados el 15 dic 2026:** P-03 escritorio con buscador y encabezados ordenables; P-03 móvil con buscador y "Ordenar por"; P-04 escritorio "Sin resultados de la búsqueda".
 3. **Prototipo** navegable (opcional) → se valida el flujo.
 4. Construcción en HTML + CSS + Alpine.js (Etapa 5B).
+
+**Pomodoro (P-09 a P-11), 2026-12-21:** mockups en el mismo lienzo, sección «Mockups pomodoro · P-09 a P-11». ✓ **Móvil aprobado por Eduar el 2026-12-21**, con 8 correcciones aplicadas el mismo día:
+- filtros y orden visibles con el pomodoro en curso;
+- «Llevas 2 de 4 para el descanso largo», con el ciclo que vuelve a 1;
+- aviso al completar una tarea con pomodoro;
+- vista de 360 × 640 sin tapar la última tarea;
+- recuadro de notas de P-10 corregido.
+
+✓ **Escritorio aprobado por Eduar el 2026-12-21:** P-09 con la tarjeta del pomodoro fija abajo a la derecha y el menú ⋮ en el mismo orden que en el celular (Más detalles, Iniciar pomodoro, Editar, Eliminar).
 
 ### 7.2 Herramientas posibles
 | Herramienta | Tipo | Nota |

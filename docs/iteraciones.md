@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.14 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.15 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -18,6 +18,7 @@
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
+| 1.15 | 2026-12-21 | **Iteración 11 (pomodoro) iniciada**, antes de la 10 y la 9 (orden decidido por Eduar). Paso 1: requisitos, diseño y mockups | RF-13, RF-16, RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 |
 | 1.14 | 2026-12-21 | Iteración 9 **en pausa** por decisión de Eduar: la app sigue en local por ahora | RNF-05 |
 | 1.13 | 2026-12-21 | Iteración 9 iniciada: preparación local (modo mantenimiento, nombres en minúsculas, `schema.sql` sin usuario de prueba) | RNF-05 |
 | 1.12 | 2026-12-19 | Versión 1.1 planeada: función de pomodoro (decidido por Eduar) | — |
@@ -34,7 +35,7 @@
   - **Fin estimada:** aproximada; se ajusta cuando haga falta.
   - **Cierre:** la fecha real en que se cumplió el criterio de salida.
 - Se actualiza **al cerrar cada iteración**, en el mismo commit que el código, junto con el `CHANGELOG.md` y la bitácora del plan.
-- Estados: ✅ Cerrada · 🔶 En curso · ⏳ Pendiente.
+- Estados: ✅ Cerrada · 🔶 En curso · ⏳ Pendiente · ⏸️ En pausa.
 
 ## Resumen
 
@@ -50,11 +51,13 @@
 | 6 | Base de datos | ✅ | 2026-12-19 | — | 2026-12-19 | 0.6.0 |
 | 7 | Autenticación y seguridad | ✅ | 2026-12-19 | — | 2026-12-19 | 0.7.0 |
 | 8 | Pruebas automáticas | ✅ | 2026-12-19 | — | 2026-12-19 | 0.8.0 |
-| 9 | Producción en Hostinger | ⏸️ En pausa | — | Por definir (PA-06) | — | 1.0.0 |
-| 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
-| 1.1 | Pomodoro (después de publicar) | 📋 Planeada | — | — | — | 1.1.0 |
+| 11 | Pomodoro | 🔶 En curso | 2026-12-21 | Por definir (PA-06) | — | 0.9.0 |
+| 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 0.10.0 |
+| 9 | Producción en Hostinger | ⏸️ En pausa | 2026-12-21 | Por definir (PA-06) | — | 1.0.0 |
 
-**Avance:** 10 de 11 iteraciones cerradas (0 a 4, 5A, 5B, 6, 7 y 8).
+**Avance:** 10 de 12 iteraciones cerradas (0 a 4, 5A, 5B, 6, 7 y 8).
+
+**Orden decidido por Eduar el 2026-12-21:** 11 → 10 → 9. La tabla sigue ese orden. El pomodoro, que estaba planeado como «versión 1.1» después de publicar, pasa a ser la iteración 11 y lleva la versión 0.9.0; la 1.0.0 queda para el día en que se publique.
 
 Las versiones futuras son una propuesta: una versión MENOR por iteración (SemVer) y la 1.0.0 al salir a producción.
 
@@ -314,17 +317,55 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## 📋 Versión 1.1 — Pomodoro (planeada)
+## 🔶 Iteración 11 — Pomodoro
 
-**Decidido por Eduar el 2026-12-19:** después de publicar la app (iteración 9), agregar un pomodoro dentro de Tareas, para medir el tiempo real dedicado a cada tarea y llevarlo a su hoja de tiempos.
+**Objetivo:** medir el tiempo real dedicado a cada tarea con la técnica pomodoro y llevarlo a la hoja de tiempos.
 
-**Propuesta aceptada (los detalles se definen al empezar, actualizando el SRS y el SDD):**
-- Botón "Iniciar pomodoro" en cada tarea; reloj de 25 minutos de trabajo y 5 de descanso (descanso largo cada 4), con Pausar y Terminar.
-- Cada sesión se guarda en MySQL (tabla nueva `sesiones_pomodoro`: tarea, usuario, inicio, fin y pausas).
-- En el detalle de la tarea, el tiempo dedicado ("4 pomodoros · 1 h 40 min").
-- Exportar las sesiones a CSV o JSON, para pasarlas a la hoja de tiempos.
+**Inicio:** 2026-12-21. **Fin estimada:** por definir (PA-06).
 
-**Más adelante, si hace falta:** leer las sesiones con un conector propio (API por HTTPS + servidor MCP). Escribir directo en la hoja de tiempos no se recomienda para empezar (exige credenciales y permisos).
+**Origen:** planeada el 2026-12-19 como «versión 1.1» después de publicar. El 2026-12-21 Eduar decidió hacerla ahora, en local, antes de la 10 y la 9, y fijó las reglas:
+- el servidor guarda el inicio y calcula la duración en segundos;
+- el temporizador se recupera al recargar o al volver a entrar, y un pomodoro vencido se cierra con 25 min, nunca más;
+- un JWT vencido no pierde el tiempo;
+- un solo pomodoro activo por usuario;
+- sin pausa;
+- el aviso se ve siempre dentro de la página;
+- el CSV va en UTF-8 con BOM y protegido contra fórmulas;
+- eliminar una tarea no borra sus tiempos.
+
+**Requisitos:** RF-13 y RF-16 (modificados), RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 (SRS 1.6). **Decisiones:** ADR-019, ADR-020.
+
+**Hecho**
+- [x] Paso 1 (diseño): ámbito 1.5, SRS 1.6, SDD 1.17, ADR-019 y ADR-020, guía 1.10, plan, y mockups móviles P-09 a P-11 en el lienzo de diseño.
+- [x] Mockups móviles **aprobados por Eduar el 2026-12-21**, con 8 correcciones aplicadas:
+  - filtros visibles;
+  - ciclo «2 de 4 para el descanso largo», que se reinicia después del 4.º y al cambiar el día (RN-12);
+  - aviso al completar;
+  - 360 × 640 sin tapar la última tarea;
+  - notas de P-10;
+  - zona horaria de Colombia (RNF-23, SDD §4.5);
+  - cierre de vencidos antes del total y la exportación;
+  - mockup de escritorio.
+- [x] Mockup de escritorio (P-09) **aprobado por Eduar el 2026-12-21**, con el menú ⋮ en el mismo orden que en el celular.
+
+**Pendiente**
+- [ ] Paso 2 (backend):
+  - migración `sesiones_pomodoro` con su reversión, y `schema.sql`;
+  - `pomodoro.model.js`, validador, controlador y rutas;
+  - tiempo invertido en el detalle;
+  - cierre del pomodoro al eliminar o completar la tarea;
+  - `pomodoro.test.js` y `zona-horaria.test.js`;
+  - `api.md` y `api.http`.
+- [ ] Paso 3 (interfaz): store y barra del pomodoro, aviso al terminar, descanso, sincronización entre pestañas, avisos del sistema y tiempo invertido en «Más detalles». Prueba guiada en el navegador.
+- [ ] Paso 4 (exportación): `helpers/csv.js`, `GET /pomodoros` y `/pomodoros/exportar`, modal «Exportar tiempos» y `exportar.test.js`.
+- [ ] Cierre: versión 0.9.0, CHANGELOG, bitácora y esta sección.
+
+**Más adelante, si hace falta:** leer las sesiones con un conector propio (API por HTTPS + servidor MCP). Escribir directo en la hoja de tiempos no se recomienda para empezar, porque exige credenciales y permisos.
+
+**Criterio de salida:**
+- `npm test` en verde, con las pruebas de RF-40 a RF-47;
+- el flujo completo en el navegador igual a los mockups aprobados: iniciar, recargar, dos pestañas, terminar, descanso y exportar;
+- un CSV exportado abre en Excel con las tildes bien.
 
 ---
 

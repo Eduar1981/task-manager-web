@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.4 | 2026-12-09 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.5 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -13,13 +13,14 @@
 | 1.2 | 2026-12-09 | Formato del estándar de documentación: encabezado, control de versiones, sección de usuarios y roles, riesgos con ID y probabilidad, fases enlazadas al plan, preguntas abiertas. Nuevo riesgo R-06 (versión de Node en Hostinger). Nombres de archivo actualizados | R-01 a R-06 |
 | 1.3 | 2026-12-09 | API bajo `/api/v1` según el estándar (ADR-011); eliminación lógica (ADR-010) y registro de accesos (ADR-012) incluidos en el alcance; el objetivo 2 indica el número real de endpoints | Alcance: API, Tareas, Seguridad |
 | 1.4 | 2026-12-09 | Fechas de la tarea (ADR-013): inicio obligatorio, fin estimada y cierre real. Token CSRF en seguridad (ADR-014). Se agrega el documento de iteraciones (`iteraciones.md`) | Alcance: Organización, Seguridad, Documentación |
+| 1.5 | 2026-12-21 | Decisión de Eduar: **pomodoro por tarea** (iteración 11), antes de la documentación final (10) y de publicar (9). Nuevo módulo POMODORO, objetivo 10, fase y riesgo R-07. Las notificaciones del navegador del pomodoro entran al alcance; las de correo, push o WhatsApp siguen fuera | Alcance: POMODORO; objetivos; fuera de alcance; fases; R-07 |
 
 ---
 
 ## 1. Resumen
 
 - **Problema:** se necesita un proyecto real para aprender Node.js de punta a punta (local → pruebas → GitHub → producción).
-- **Solución:** `task-manager-web`, una aplicación web para gestionar tareas personales: crear, consultar, editar, completar y eliminar. Cada usuario tiene su cuenta y solo ve sus propias tareas.
+- **Solución:** `task-manager-web`, una aplicación web para gestionar tareas personales: crear, consultar, editar, completar y eliminar. Cada usuario tiene su cuenta y solo ve sus propias tareas. Desde la iteración 11, cada tarea tiene un **pomodoro** que mide el tiempo real de trabajo y lo exporta a la hoja de tiempos.
 - **Para quién:** Eduar Corrales, como aprendizaje y como portafolio. Usuarios finales: cualquier persona registrada.
 
 ## 2. Objetivos
@@ -39,6 +40,7 @@ Construir y publicar una aplicación web de gestión de tareas con Node.js, Expr
 | 7 | Escribir pruebas automáticas de la API | `npm test` pasa en verde |
 | 8 | Mantener un repositorio público en GitHub con commits por etapa | Historial con al menos un commit por etapa |
 | 9 | Desplegar la aplicación en Hostinger | La app funciona en la URL pública con HTTPS |
+| 10 | Usar funciones del navegador (temporizadores, Notification API, Web Audio, `BroadcastChannel`, descargas con `Blob`) y dejar que la base garantice reglas (índice único) | El pomodoro cumple RF-40 a RF-49 con sus pruebas automáticas y guiadas |
 
 ## 3. Usuarios y roles
 
@@ -59,6 +61,7 @@ No hay rol de administrador en esta versión.
 | API | API REST JSON bajo `/api/v1`, con el formato del estándar de APIs de Shonna Tech (ADR-011) |
 | Diseño | Guía de estilo UI (identidad, colores, tipografía, componentes, design tokens) y mockups de las pantallas |
 | UI — Frontend | Interfaz web responsiva en HTML + CSS + Alpine.js + Fetch, servida por el mismo servidor Express |
+| POMODORO | Pomodoro de 25 min por tarea con descanso de 5 o 15 min; un solo pomodoro activo por usuario; tiempo medido por el servidor y recuperable al recargar o volver a iniciar sesión; tiempo invertido en el detalle; aviso dentro de la página (y del sistema, si hay permiso); exportación a CSV y JSON para la hoja de tiempos (ADR-019, ADR-020) |
 | Base de datos | MySQL/MariaDB (local en XAMPP, remota en Hostinger) |
 | Calidad | Validaciones, manejo centralizado de errores, pruebas automáticas |
 | Seguridad | Contraseñas con hash, JWT en cookie httpOnly, variables de entorno, consultas preparadas, registro de accesos (ADR-012), token CSRF (ADR-014) |
@@ -69,7 +72,9 @@ No hay rol de administrador en esta versión.
 
 - Tareas compartidas entre usuarios o equipos.
 - Recuperación de contraseña por correo.
-- Notificaciones (correo, push, WhatsApp).
+- Notificaciones por correo, push o WhatsApp. *(El aviso del navegador al terminar un pomodoro sí está incluido.)*
+- Pausar un pomodoro, cambiar sus duraciones o guardar los descansos.
+- Escribir directo en la hoja de tiempos (conector con credenciales): por ahora se exporta un archivo.
 - Adjuntar archivos a las tareas.
 - Aplicación móvil nativa.
 - Frameworks de frontend con compilación (React, Vue, Angular, etc.).
@@ -98,7 +103,8 @@ Las fases son las etapas de `plan-de-aprendizaje.md` §4.
 | Interfaz (5A–5B) | Guía de diseño y mockups aprobados; frontend funcionando | Por definir (PA-06) |
 | Datos y seguridad (6–7) | Script SQL de creación de la BD; autenticación | Por definir (PA-06) |
 | Calidad (8) | Suite de pruebas automáticas | Por definir (PA-06) |
-| Producción y cierre (9–10) | App en la URL pública de Hostinger; README y documentación finales | Por definir (PA-06) |
+| Pomodoro (11) | Pomodoro por tarea, tiempo invertido y exportación de tiempos | Por definir (PA-06) |
+| Cierre y producción (10, luego 9) | README y documentación finales; app en la URL pública de Hostinger. Orden decidido por Eduar el 2026-12-21: 11 → 10 → 9 | Por definir (PA-06) |
 
 Entregables finales:
 1. Código fuente en `github.com/Eduar1981/task-manager-web` (público).
@@ -132,6 +138,7 @@ Entregables finales:
 | R-04 | La CSP de `helmet` bloquea Alpine.js | Alta | Medio: la interfaz no responde | Usar la versión CSP de Alpine o ajustar la política (se decide en la etapa 5B, ver `03-sdd.md` §6.1) |
 | R-05 | Avanzar sin entender | Media | Alto: aprendizaje superficial | Verificación obligatoria por etapa |
 | R-06 | Hostinger no ofrece Node.js 24 en la Web App | Baja | Medio: diferencias entre local y producción | Confirmar las versiones disponibles antes de la etapa 9 (PA-05); si no está, desarrollar con la LTS que ofrezca |
+| R-07 | La base de Hostinger no admite columnas generadas con índice (necesarias para «un solo pomodoro activo», ADR-019) | Baja | Medio: habría que garantizar la regla de otra forma | MySQL ≥ 5.7 y MariaDB ≥ 10.2 las admiten; se confirma la versión en la iteración 9. Plan B: bloqueo de la fila del usuario (`SELECT … FOR UPDATE`) antes de insertar |
 
 > La probabilidad es una estimación inicial para revisar.
 

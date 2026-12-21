@@ -5,8 +5,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Planeado
-- **Versión 1.1 — Pomodoro** (decidido por Eduar el 2026-12-19): reloj de trabajo y descanso por tarea, sesiones guardadas en MySQL y exportación a CSV/JSON para la hoja de tiempos. Va después de publicar la app (etapa 9). Ver `docs/iteraciones.md`.
+### Iteración 11 — Pomodoro (en curso desde 2026-12-21)
+
+- **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
+
+#### Agregado (paso 1: diseño, sin código)
+- **Requisitos (SRS 1.6):** módulo POMO con RF-40 a RF-49, reglas RN-07 a RN-12 y RNF-21 a RNF-23. Se modifican RF-13 (el detalle muestra el tiempo invertido) y RF-16 (eliminar una tarea conserva sus tiempos). Decisiones de Eduar:
+  - el servidor guarda el inicio y calcula la duración en segundos;
+  - el temporizador se recupera al recargar o al volver a iniciar sesión, y un pomodoro vencido se cierra con 25 min, nunca más;
+  - un solo pomodoro activo por usuario;
+  - sin pausa;
+  - el aviso se ve siempre dentro de la página;
+  - el CSV va en UTF-8 con BOM y protegido contra fórmulas.
+- **Diseño (SDD 1.17):**
+  - tabla `sesiones_pomodoro`, con un índice único sobre una columna generada para que no haya dos pomodoros en curso, y migración con su reversión;
+  - cinco endpoints nuevos;
+  - temporizador que calcula con la hora del servidor, sincronización entre pestañas con `BroadcastChannel`, y sonido y notificación opcionales;
+  - pruebas que «adelantan el reloj» en la base de pruebas.
+- **ADR-019:** el tiempo del pomodoro lo lleva el servidor (cierre del vencido al leerlo; un solo activo por usuario). **ADR-020:** exportación como archivo descargable, CSV con BOM, `;` y protección contra inyección de fórmulas.
+- **Ámbito 1.5:** módulo POMODORO, objetivo 10, fase del pomodoro y riesgo R-07 (columnas generadas en la base de Hostinger).
+- **Guía de diseño 1.10:** colores de trabajo y descanso con los tokens que ya existían; componentes nuevos (barra del pomodoro, aviso al terminar, confirmar «Terminar», tiempo invertido, exportar tiempos); pantallas P-09 a P-11.
+- **Mockups P-09 a P-11** en el lienzo de diseño:
+  - móvil aprobado por Eduar con 8 correcciones (filtros visibles, ciclo del descanso largo RN-12, aviso al completar, vista de 360 × 640, notas de P-10, zona horaria RNF-23, cierre de vencidos antes del total y la exportación);
+  - escritorio con el pomodoro en curso, aprobado el 2026-12-21; el menú ⋮ tiene el mismo orden en celular y escritorio (Más detalles, Iniciar pomodoro, Editar, Eliminar).
+- Plan de aprendizaje (etapa 11 y bitácora) e iteraciones 1.15.
 
 ### Etapa 9 — Producción en Hostinger (en pausa desde 2026-12-21)
 
