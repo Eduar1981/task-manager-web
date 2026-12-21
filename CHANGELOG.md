@@ -5,6 +5,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Planeado
+- **Versión 1.1 — Pomodoro** (decidido por Eduar el 2026-12-19): reloj de trabajo y descanso por tarea, sesiones guardadas en MySQL y exportación a CSV/JSON para la hoja de tiempos. Va después de publicar la app (etapa 9). Ver `docs/iteraciones.md`.
+
 ### Etapa 8 — Pruebas automáticas (versión 0.8.0, 2026-12-19)
 
 #### Cierre

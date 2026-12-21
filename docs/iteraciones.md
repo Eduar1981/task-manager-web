@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.11 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.12 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -18,6 +18,7 @@
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
+| 1.12 | 2026-12-19 | Versión 1.1 planeada: función de pomodoro (decidido por Eduar) | — |
 | 1.11 | 2026-12-19 | **Cierre de la iteración 8** (versión 0.8.0): 149 pruebas automáticas | RNF-13 |
 | 1.10 | 2026-12-19 | **Cierre de la iteración 7** (versión 0.7.0). Un 401 lleva a la página 401 (SDD 1.14), no directo al login | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 |
 
@@ -49,6 +50,7 @@
 | 8 | Pruebas automáticas | ✅ | 2026-12-19 | — | 2026-12-19 | 0.8.0 |
 | 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
+| 1.1 | Pomodoro (después de publicar) | 📋 Planeada | — | — | — | 1.1.0 |
 
 **Avance:** 10 de 11 iteraciones cerradas (0 a 4, 5A, 5B, 6, 7 y 8).
 
@@ -299,6 +301,20 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [ ] Informe final: tiempo estimado frente al real por iteración (con las fechas de este documento).
 
 **Criterio de salida:** repositorio listo como portafolio.
+
+---
+
+## 📋 Versión 1.1 — Pomodoro (planeada)
+
+**Decidido por Eduar el 2026-12-19:** después de publicar la app (iteración 9), agregar un pomodoro dentro de Tareas, para medir el tiempo real dedicado a cada tarea y llevarlo a su hoja de tiempos.
+
+**Propuesta aceptada (los detalles se definen al empezar, actualizando el SRS y el SDD):**
+- Botón "Iniciar pomodoro" en cada tarea; reloj de 25 minutos de trabajo y 5 de descanso (descanso largo cada 4), con Pausar y Terminar.
+- Cada sesión se guarda en MySQL (tabla nueva `sesiones_pomodoro`: tarea, usuario, inicio, fin y pausas).
+- En el detalle de la tarea, el tiempo dedicado ("4 pomodoros · 1 h 40 min").
+- Exportar las sesiones a CSV o JSON, para pasarlas a la hoja de tiempos.
+
+**Más adelante, si hace falta:** leer las sesiones con un conector propio (API por HTTPS + servidor MCP). Escribir directo en la hoja de tiempos no se recomienda para empezar (exige credenciales y permisos).
 
 ---
 
