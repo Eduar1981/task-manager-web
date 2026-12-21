@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.13 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.14 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -18,6 +18,7 @@
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
+| 1.14 | 2026-12-21 | Iteración 9 **en pausa** por decisión de Eduar: la app sigue en local por ahora | RNF-05 |
 | 1.13 | 2026-12-21 | Iteración 9 iniciada: preparación local (modo mantenimiento, nombres en minúsculas, `schema.sql` sin usuario de prueba) | RNF-05 |
 | 1.12 | 2026-12-19 | Versión 1.1 planeada: función de pomodoro (decidido por Eduar) | — |
 | 1.11 | 2026-12-19 | **Cierre de la iteración 8** (versión 0.8.0): 149 pruebas automáticas | RNF-13 |
@@ -49,7 +50,7 @@
 | 6 | Base de datos | ✅ | 2026-12-19 | — | 2026-12-19 | 0.6.0 |
 | 7 | Autenticación y seguridad | ✅ | 2026-12-19 | — | 2026-12-19 | 0.7.0 |
 | 8 | Pruebas automáticas | ✅ | 2026-12-19 | — | 2026-12-19 | 0.8.0 |
-| 9 | Producción en Hostinger | ⏳ | — | Por definir (PA-06) | — | 1.0.0 |
+| 9 | Producción en Hostinger | ⏸️ En pausa | — | Por definir (PA-06) | — | 1.0.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 1.0.x |
 | 1.1 | Pomodoro (después de publicar) | 📋 Planeada | — | — | — | 1.1.0 |
 
@@ -274,13 +275,15 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## ⏳ Iteración 9 — Producción en Hostinger
+## ⏸️ Iteración 9 — Producción en Hostinger (en pausa)
 
 **Objetivo:** la app funcionando en la URL pública con HTTPS.
 
 **Requisitos:** RNF-05; SDD §12.2.
 
-**Inicio:** 2026-12-21.
+**Inicio:** 2026-12-21. **En pausa desde:** 2026-12-21, por decisión de Eduar: la app sigue en local por ahora.
+
+**Para retomarla:** el 2026-12-21 Eduar eliminó el subdominio `tareas.shonnatech.com`, que había quedado como sitio PHP ("Próximamente"); en Hostinger no queda nada de Tareas (el DNS aún apunta al servidor, pero ya no responde). Al retomar se crea desde cero: base de datos MySQL en hPanel + `schema.sql` por phpMyAdmin; Web App de Node (revisar si ofrece Node 24, PA-05) con el subdominio asignado desde ella; luego conectarla a GitHub con las variables de producción.
 
 **Hecho**
 - [x] *(Trasladado de la 5B)* Página 503 y modo mantenimiento: `MANTENIMIENTO=true` en las variables de la Web App y reiniciar (5 pruebas nuevas).

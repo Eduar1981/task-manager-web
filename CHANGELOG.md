@@ -8,7 +8,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 ### Planeado
 - **Versión 1.1 — Pomodoro** (decidido por Eduar el 2026-12-19): reloj de trabajo y descanso por tarea, sesiones guardadas en MySQL y exportación a CSV/JSON para la hoja de tiempos. Va después de publicar la app (etapa 9). Ver `docs/iteraciones.md`.
 
-### Etapa 9 — Producción en Hostinger (en curso, desde 2026-12-21)
+### Etapa 9 — Producción en Hostinger (en pausa desde 2026-12-21)
+
+- **En pausa por decisión de Eduar:** la app sigue en local por ahora. Lo preparado (modo mantenimiento, nombres, `schema.sql`) ya está en `main`. Ver `docs/iteraciones.md` para retomarla.
 
 #### Agregado
 - **Modo mantenimiento** (P-08, estándar de despliegue §5): con `MANTENIMIENTO=true` todo responde 503 "Estamos mejorando el sistema. Vuelve en unos minutos." (la página `errores/503.html` a las personas y JSON a la API), con `Retry-After` y sin caché. Middleware `mantenimiento.js`; variable nueva en `env.js` y `.env.example`; 5 pruebas nuevas (`tests/mantenimiento.test.js`).
