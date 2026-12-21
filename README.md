@@ -104,24 +104,24 @@ src/
   models/
     tarea.model.js    Tareas en SQL con consultas preparadas
     usuario.model.js  Cuentas (el hash solo sale para el login)
-    logAcceso.model.js  Registro de accesos (log_accesos)
+    log-acceso.model.js  Registro de accesos (log_accesos)
   validators/
     tarea.validator.js  Reglas de entrada (límites, prioridad, fechas)
     auth.validator.js   Nombre, correo y contraseña
   middlewares/
     autenticar.js     401 sin sesión; deja req.usuario
-    verificarCsrf.js  403 sin token CSRF válido
-    limitarIntentos.js  429 en login y registro
-    paginasPrivadas.js  / exige sesión (redirige al login)
+    verificar-csrf.js  403 sin token CSRF válido
+    limitar-intentos.js  429 en login y registro
+    paginas-privadas.js  / exige sesión (redirige al login)
     validar.js        Ejecuta un validador → 400 con errores por campo
-    exigirJson.js     415 si el cuerpo no es JSON
-    noEncontrado.js   404 y 405 en JSON
-    manejarErrores.js Errores sin detalles técnicos (RNF-07)
+    exigir-json.js     415 si el cuerpo no es JSON
+    no-encontrado.js   404 y 405 en JSON
+    manejar-errores.js Errores sin detalles técnicos (RNF-07)
   helpers/
     respuestas.js     Formato único { ok, mensaje, datos }
     fechas.js         Fechas en hora de Colombia
     sesion.js         Cookie de sesión (JWT) y token CSRF
-    registrarError.js Detalle técnico → storage/logs/
+    registrar-error.js Detalle técnico → storage/logs/
 public/               Interfaz: index.html, login.html, registro.html, css/, js/, errores/
 database/             schema.sql y scripts de la base
 storage/logs/         Log de errores por día (no se sube a git)

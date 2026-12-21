@@ -9,7 +9,7 @@
 
 import bcrypt from "bcrypt";
 import * as Usuario from "../models/usuario.model.js";
-import * as LogAcceso from "../models/logAcceso.model.js";
+import * as LogAcceso from "../models/log-acceso.model.js";
 import { responderError, responderExito } from "../helpers/respuestas.js";
 import { cerrarSesion, csrfValido, entregarCsrf, iniciarSesion, NOMBRE_COOKIE_CSRF } from "../helpers/sesion.js";
 

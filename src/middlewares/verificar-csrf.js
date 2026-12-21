@@ -1,4 +1,4 @@
-// verificarCsrf.js — Exige el token CSRF en las peticiones que cambian datos (ADR-014, RNF-20).
+// verificar-csrf.js — Exige el token CSRF en las peticiones que cambian datos (ADR-014, RNF-20).
 //
 // Va DESPUÉS de autenticar (necesita req.usuario). GET, HEAD y OPTIONS solo leen,
 // así que pasan sin token. POST, PATCH y DELETE necesitan la cabecera X-CSRF-Token
@@ -9,7 +9,7 @@
 
 import { responderError } from "../helpers/respuestas.js";
 import { revisarCsrf } from "../helpers/sesion.js";
-import * as LogAcceso from "../models/logAcceso.model.js";
+import * as LogAcceso from "../models/log-acceso.model.js";
 
 const SOLO_LECTURA = new Set(["GET", "HEAD", "OPTIONS"]);
 

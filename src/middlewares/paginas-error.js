@@ -1,5 +1,5 @@
-// paginasError.js — Páginas de error para el NAVEGADOR (P-08, etapa 5B).
-// La API (/api/...) responde sus errores en JSON (noEncontrado.js, manejarErrores.js);
+// paginas-error.js — Páginas de error para el NAVEGADOR (P-08, etapa 5B).
+// La API (/api/...) responde sus errores en JSON (no-encontrado.js, manejar-errores.js);
 // una persona que escribe mal una dirección necesita una página, no un JSON.
 //
 // Las páginas viven en public/errores/ y son HTML sin JavaScript: así se ven

@@ -1,4 +1,4 @@
-// limitarIntentos.js — Límite de intentos contra la fuerza bruta (RNF-06, SDD §6, etapa 7).
+// limitar-intentos.js — Límite de intentos contra la fuerza bruta (RNF-06, SDD §6, etapa 7).
 //
 // Decidido por Eduar el 2026-12-19:
 //   - Login: 5 intentos FALLIDOS cada 15 minutos por IP + correo. Los exitosos no cuentan,
@@ -14,7 +14,7 @@
 
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { responderError } from "../helpers/respuestas.js";
-import * as LogAcceso from "../models/logAcceso.model.js";
+import * as LogAcceso from "../models/log-acceso.model.js";
 
 const MINUTO = 60 * 1000;
 

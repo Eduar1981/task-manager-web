@@ -20,11 +20,11 @@
 | 1.7 | 2026-12-15 | **Buscar y ordenar** la lista (PA-14, SRS 1.5): parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (§5), cómo se hacen en SQL sin abrir la puerta a inyección (§5) y nota de rendimiento de la búsqueda (§4.2) | RF-25, RF-26, RF-36 |
 | 1.8 | 2026-12-15 | **Etapa 5B, primer paso:** `helmet` con CSP estricta y `express.static` (§3, §6); decisión de §6.1 → **ADR-015** (Alpine versión CSP como módulo ES en `public/vendor/alpine-csp.esm.min.js`); iconos Lucide en línea dentro del HTML en lugar de la carpeta `icons/` (§3) | RNF-15 a RNF-18, RF-31, RF-33, RF-36 |
 | 1.9 | 2026-12-15 | **Etapa 5B, segundo paso:** organización del frontend (§2.4, §3): el formulario de crear y editar sale de `tareas.js` a `formulario-tarea.js`; `toast.js` pasa a llamarse `avisos.js` (`Alpine.store('avisos')`); nueva carpeta `js/utilidades/` con `fechas.js` | RF-30, RF-32, RF-34 |
-| 1.10 | 2026-12-17 | **Páginas de error (P-08):** las páginas van en `public/errores/` (404 y 500 ahora; 401 y 403 en la etapa 7; 503 con el despliegue). Nuevo middleware `paginasError.js`: una dirección web que no existe muestra la página 404 y un error del servidor en una ruta web, la 500; la API sigue respondiendo en JSON (§3, §8). "Sin conexión": aviso dentro de la app (`conexion.js`) y página propia servida por un **Service Worker** (`public/sw.js`, ADR-017) al abrir o recargar sin red. Una ruta de la API que no existe muestra la página 404 si la pide el navegador (`Accept: text/html`) y JSON para los programas (ADR-016) | RNF-07, RNF-20 |
+| 1.10 | 2026-12-17 | **Páginas de error (P-08):** las páginas van en `public/errores/` (404 y 500 ahora; 401 y 403 en la etapa 7; 503 con el despliegue). Nuevo middleware `paginas-error.js`: una dirección web que no existe muestra la página 404 y un error del servidor en una ruta web, la 500; la API sigue respondiendo en JSON (§3, §8). "Sin conexión": aviso dentro de la app (`conexion.js`) y página propia servida por un **Service Worker** (`public/sw.js`, ADR-017) al abrir o recargar sin red. Una ruta de la API que no existe muestra la página 404 si la pide el navegador (`Accept: text/html`) y JSON para los programas (ADR-016) | RNF-07, RNF-20 |
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
 | 1.15 | 2026-12-19 | **Etapa 8, pruebas automáticas:** seis archivos en `tests/` y un apoyo común `tests/ayudas/preparar.js` que fuerza `task_manager_test` antes de cargar la app y se niega a borrar en otra base; los archivos corren uno tras otro (`--test-concurrency=1`) porque cada uno vacía la base al empezar (§3, §9, §10) | RNF-13 |
-| 1.14 | 2026-12-19 | **Etapa 7, paso 3 (interfaz):** las páginas privadas se protegen en el servidor con `paginasPrivadas.js`, antes de `express.static`: `/` sin sesión → 303 a `login.html`; con sesión vencida o alterada → página 401; `login.html` y `registro.html` con sesión → 303 a `/` (RF-35). En el frontend un 401 de la API lleva a `errores/401.html` (antes decía `login.html`: así el usuario sabe por qué salió) y un 403 pide un token CSRF nuevo y reintenta una vez antes de ir a `errores/403.html` (§3, §8). Borrador del formulario por usuario (estándar §3.4) y se borra al cerrar sesión | RF-01 a RF-08, RF-35, RNF-20 |
+| 1.14 | 2026-12-19 | **Etapa 7, paso 3 (interfaz):** las páginas privadas se protegen en el servidor con `paginas-privadas.js`, antes de `express.static`: `/` sin sesión → 303 a `login.html`; con sesión vencida o alterada → página 401; `login.html` y `registro.html` con sesión → 303 a `/` (RF-35). En el frontend un 401 de la API lleva a `errores/401.html` (antes decía `login.html`: así el usuario sabe por qué salió) y un 403 pide un token CSRF nuevo y reintenta una vez antes de ir a `errores/403.html` (§3, §8). Borrador del formulario por usuario (estándar §3.4) y se borra al cerrar sesión | RF-01 a RF-08, RF-35, RNF-20 |
 | 1.11 | 2026-12-19 | **Accesibilidad y rendimiento (5B):** compresión de respuestas con `compression` (§1); la lista dibuja solo la vista visible, tarjetas o tabla, con `x-if` (§2.4); `modulepreload` de los módulos del frontend; parche local de Alpine CSP (ADR-015) | RNF-16 |
 
 ---
@@ -179,7 +179,7 @@ task-manager-web/
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
 │   │   ├── fechas.js        # Fechas en hora de Colombia; validar AAAA-MM-DD
 │   │   ├── sesion.js        # ✅ 7 — Cookie de sesión (JWT) y token CSRF
-│   │   └── registrarError.js # Detalle técnico → storage/logs/errores-AAAA-MM-DD.log
+│   │   └── registrar-error.js # Detalle técnico → storage/logs/errores-AAAA-MM-DD.log
 │   ├── routes/
 │   │   ├── index.js         # ✅ 2 — monta todo bajo /api/v1 + /salud
 │   │   ├── auth.routes.js   # ✅ 7
@@ -189,18 +189,18 @@ task-manager-web/
 │   │   └── tareas.controller.js # ✅ 4 — lee la petición, llama al modelo, responde
 │   ├── models/
 │   │   ├── usuario.model.js # ✅ 7
-│   │   ├── logAcceso.model.js # ✅ 7 — log_accesos (nunca lanza error)
+│   │   ├── log-acceso.model.js # ✅ 7 — log_accesos (nunca lanza error)
 │   │   └── tarea.model.js   # ✅ 6 — SQL con consultas preparadas
 │   ├── middlewares/
 │   │   ├── autenticar.js    # ✅ 7 — 401 sin sesión; deja req.usuario
-│   │   ├── verificarCsrf.js # ✅ 7 (ADR-014) — 403 sin token CSRF válido
-│   │   ├── limitarIntentos.js # ✅ 7 — 429 en login y registro
-│   │   ├── paginasPrivadas.js # ✅ 7 — / exige sesión; login y registro llevan a / si ya la hay
+│   │   ├── verificar-csrf.js # ✅ 7 (ADR-014) — 403 sin token CSRF válido
+│   │   ├── limitar-intentos.js # ✅ 7 — 429 en login y registro
+│   │   ├── paginas-privadas.js # ✅ 7 — / exige sesión; login y registro llevan a / si ya la hay
 │   │   ├── validar.js       # ✅ 3 — ejecuta un validador; 400 con errores por campo
-│   │   ├── exigirJson.js    # ✅ 3 — 415 si el cuerpo no es JSON
-│   │   ├── noEncontrado.js  # ✅ 3 — 404 y 405 en JSON (ruta inexistente pedida por el navegador: página 404, ADR-016)
-│   │   ├── paginasError.js  # ✅ 5B — Páginas 404 y 500 para el navegador (P-08)
-│   │   └── manejarErrores.js # ✅ 3 — JSON mal formado 400, >1 MB 413, resto 500 sin detalles
+│   │   ├── exigir-json.js    # ✅ 3 — 415 si el cuerpo no es JSON
+│   │   ├── no-encontrado.js  # ✅ 3 — 404 y 405 en JSON (ruta inexistente pedida por el navegador: página 404, ADR-016)
+│   │   ├── paginas-error.js  # ✅ 5B — Páginas 404 y 500 para el navegador (P-08)
+│   │   └── manejar-errores.js # ✅ 3 — JSON mal formado 400, >1 MB 413, resto 500 sin detalles
 │   └── validators/
 │       ├── comunes.js       # ✅ 7 — Lo compartido por los validadores
 │       ├── auth.validator.js  # ✅ 7
@@ -451,7 +451,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | Inyección SQL | Solo `pool.execute(sql, [params])`; nunca concatenar strings |
 | XSS / robo del token | JWT en cookie `httpOnly`; el texto del usuario se muestra con `x-text` (no `x-html`) |
 | CSRF | Cookie `sameSite: 'strict'` + API solo JSON (415 a otros formatos) + **token CSRF** firmado en la cabecera `X-CSRF-Token` en `POST`/`PATCH`/`DELETE` (ADR-014, etapa 7). El token cubre el caso de subdominios hermanos, que `SameSite` no protege. Sin token válido → 403 y `acceso_denegado` en `log_accesos`. **Implementado:** formato `<aleatorio>.<HMAC-SHA256(uuid + aleatorio, CSRF_SECRET)>`, así el token de otra cuenta no sirve; comparación en tiempo constante (`timingSafeEqual`); se entrega al iniciar sesión, `GET /auth/me` lo repone si falta y el logout lo borra |
-| Fuerza bruta | `express-rate-limit` (`middlewares/limitarIntentos.js`, decidido por Eduar el 2026-12-19): **login, 5 intentos fallidos cada 15 minutos por IP + correo** (los exitosos no cuentan); **registro, 5 cuentas creadas por hora por IP** (los errores de validación no cuentan). Al superarlo: 429 "Demasiados intentos. Espera N minutos…" con `Retry-After` y cabeceras `RateLimit` estándar. El primer bloqueo de cada ventana se registra en `log_accesos` como `cuenta_bloqueada`. Los contadores están en memoria: la app corre en un solo proceso |
+| Fuerza bruta | `express-rate-limit` (`middlewares/limitar-intentos.js`, decidido por Eduar el 2026-12-19): **login, 5 intentos fallidos cada 15 minutos por IP + correo** (los exitosos no cuentan); **registro, 5 cuentas creadas por hora por IP** (los errores de validación no cuentan). Al superarlo: 429 "Demasiados intentos. Espera N minutos…" con `Retry-After` y cabeceras `RateLimit` estándar. El primer bloqueo de cada ventana se registra en `log_accesos` como `cuenta_bloqueada`. Los contadores están en memoria: la app corre en un solo proceso |
 | Cuerpos enormes | `express.json({ limit: "1mb" })`: más grande responde 413 (aplicado en la etapa 2, con mensaje JSON desde la etapa 3) |
 | Huella del servidor | `app.disable("x-powered-by")` (etapa 3); el resto de cabeceras con `helmet` (etapa 5B) |
 | Datos inválidos | Validación en el servidor con lista blanca de campos y rechazo, no "limpieza" (estándar de backend §1, etapa 3) |
@@ -496,13 +496,13 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 ## 8. Manejo de errores
 
 - Express 5 captura automáticamente los errores de funciones `async` en rutas y los envía al middleware de errores (en Express 4 había que hacerlo a mano).
-- `noEncontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `public/errores/404.html` con estado 404 (`paginasError.js`, después de `express.static` y de la API). Un error 500 en una ruta web muestra `public/errores/500.html`, sin detalles técnicos; en la API sigue siendo JSON. Excepción (ADR-016): una ruta de la API que no existe, pedida por el navegador (`Accept: text/html`), muestra la página 404.
-- `manejarErrores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
+- `no-encontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `public/errores/404.html` con estado 404 (`paginas-error.js`, después de `express.static` y de la API). Un error 500 en una ruta web muestra `public/errores/500.html`, sin detalles técnicos; en la API sigue siendo JSON. Excepción (ADR-016): una ruta de la API que no existe, pedida por el navegador (`Accept: text/html`), muestra la página 404.
+- `manejar-errores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
 - **Base de datos no disponible (etapa 6):** si MySQL está apagado, rechaza la contraseña o la base no existe (`ECONNREFUSED`, `ETIMEDOUT`, `ER_ACCESS_DENIED_ERROR`, `ER_BAD_DB_ERROR`…), la API responde **503** "El servicio no está disponible en este momento…" y el detalle va al log; `GET /api/v1/salud` hace `SELECT 1` y también responde 503. Al arrancar, `server.js` revisa la base (`revisarBase()` en `config/db.js`) y escribe en la consola qué corregir; no se detiene, porque el pool se conecta solo cuando MySQL vuelve.
 - **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
 - En el frontend, `api.js` convierte cualquier respuesta de error en un mensaje para el toast. **Etapa 7:** un 401 lleva a `errores/401.html` ("Tu sesión expiró" + "Iniciar sesión"); un 403 pide `GET /auth/me` (que repone el token CSRF) y reintenta una vez; si vuelve a fallar, lleva a `errores/403.html`. El login y el registro no siguen esta regla: su 401 o 409 se muestra en el formulario.
-- **Páginas privadas (etapa 7, `paginasPrivadas.js`):** se revisan en el servidor antes de entregar el HTML, con `Cache-Control: no-store`. `/` sin cookie → 303 a `login.html`; con un token vencido o alterado → se borra la cookie y se responde la página 401 con estado 401.
+- **Páginas privadas (etapa 7, `paginas-privadas.js`):** se revisan en el servidor antes de entregar el HTML, con `Cache-Control: no-store`. `/` sin cookie → 303 a `login.html`; con un token vencido o alterado → se borra la cookie y se responde la página 401 con estado 401.
 
 ## 9. Estrategia de pruebas
 

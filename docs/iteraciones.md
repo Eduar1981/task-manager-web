@@ -115,8 +115,8 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 **Hecho**
 - `src/validators/tarea.validator.js`: título de 1 a 150, descripción hasta 1000, prioridad permitida, fechas reales `AAAA-MM-DD`, fin ≥ inicio, `completada` booleano, cuerpo debe ser un objeto. Errores por campo con un mensaje que explica cómo corregir.
-- `src/middlewares/validar.js`, `exigirJson.js` (415), `noEncontrado.js` (404 y 405 con la cabecera `Allow`) y `manejarErrores.js` (400 por JSON mal formado, 413, 500 genérico).
-- `src/helpers/registrarError.js`: detalle técnico en `storage/logs/errores-AAAA-MM-DD.log` (fuera de git).
+- `src/middlewares/validar.js`, `exigir-json.js` (415), `no-encontrado.js` (404 y 405 con la cabecera `Allow`) y `manejar-errores.js` (400 por JSON mal formado, 413, 500 genérico).
+- `src/helpers/registrar-error.js`: detalle técnico en `storage/logs/errores-AAAA-MM-DD.log` (fuera de git).
 - Tareas con `fecha_inicio` (obligatoria, por defecto hoy), `fecha_fin_estimada`, `completada_en` (cierre real) y `vencida` (calculado).
 - Sin la cabecera `X-Powered-By`.
 
@@ -235,7 +235,7 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [x] Token CSRF (ADR-014) firmado y atado al usuario: cookie `csrf_token`, cabecera `X-CSRF-Token`, `verificarCsrf` y `CSRF_SECRET`.
 - [x] `express-rate-limit` (decidido por Eduar): login 5 fallidos cada 15 min por IP + correo; registro 5 cuentas por hora por IP; 429 con `Retry-After`. `trust proxy` en producción.
 - [x] `log_accesos` con los 6 eventos, IP y navegador; nunca la contraseña.
-- [x] RF-35: `paginasPrivadas.js` revisa la sesión en el servidor antes de entregar `index.html`.
+- [x] RF-35: `paginas-privadas.js` revisa la sesión en el servidor antes de entregar `index.html`.
 - [x] `login.html` y `registro.html` según los mockups (móvil y escritorio), validación en tiempo real, registro que entra solo, nombre y "Cerrar sesión" en la cabecera, páginas 401 y 403. Un 401 lleva a la página 401, que explica qué pasó (SDD 1.14).
 - [x] Borrador del formulario por usuario; se borra al cerrar sesión.
 - [x] Las tareas del usuario de prueba pasan a la cuenta de Eduar (`pasar-tareas-de-prueba.sql`; no había ninguna en la base real) y el usuario de prueba queda inactivo.

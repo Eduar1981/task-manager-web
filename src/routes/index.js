@@ -4,7 +4,7 @@ import { Router } from "express";
 import paquete from "../../package.json" with { type: "json" };
 import { baseDisponible } from "../config/db.js";
 import { responderError, responderExito } from "../helpers/respuestas.js";
-import { metodoNoPermitido, rutaNoEncontrada } from "../middlewares/noEncontrado.js";
+import { metodoNoPermitido, rutaNoEncontrada } from "../middlewares/no-encontrado.js";
 import authRouter from "./auth.routes.js";
 import tareasRouter from "./tareas.routes.js";
 

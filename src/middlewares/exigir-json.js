@@ -1,4 +1,4 @@
-// exigirJson.js — La API solo acepta cuerpos en JSON (estándar de APIs §7).
+// exigir-json.js — La API solo acepta cuerpos en JSON (estándar de APIs §7).
 // Si una petición POST/PATCH trae cuerpo en otro formato (formulario, texto…)
 // responde 415 en lugar de ignorarlo en silencio.
 

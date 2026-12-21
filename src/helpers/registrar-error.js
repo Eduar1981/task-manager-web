@@ -1,4 +1,4 @@
-// registrarError.js — Guarda el detalle técnico de un error en storage/logs/,
+// registrar-error.js — Guarda el detalle técnico de un error en storage/logs/,
 // un archivo por día: errores-AAAA-MM-DD.log (una línea JSON por error).
 // El usuario nunca ve este detalle (RNF-07, estándar de backend §9).
 // No se registra el cuerpo de la petición: podría traer contraseñas.

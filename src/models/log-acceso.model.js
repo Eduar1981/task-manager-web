@@ -1,4 +1,4 @@
-// logAcceso.model.js — Registro de accesos (RNF-19, ADR-012, etapa 7).
+// log-acceso.model.js — Registro de accesos (RNF-19, ADR-012, etapa 7).
 //
 // Guarda quién entró, quién falló y desde dónde, para detectar ataques de fuerza
 // bruta. NUNCA guarda la contraseña escrita, ni el token, ni el cuerpo de la petición.
@@ -8,7 +8,7 @@
 // después de password_verify(), con $_SERVER['REMOTE_ADDR'] y $_SERVER['HTTP_USER_AGENT'].
 
 import { pool } from "../config/db.js";
-import { registrarError } from "../helpers/registrarError.js";
+import { registrarError } from "../helpers/registrar-error.js";
 
 /** Eventos permitidos (ADR-012): una lista cerrada, como un ENUM. */
 export const EVENTOS = Object.freeze({

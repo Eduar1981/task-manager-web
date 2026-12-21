@@ -17,7 +17,7 @@ La API es para programas (`fetch` de la app, curl, una app móvil futura), que n
 | `api.js` de la app | `application/json` | JSON `{ ok:false, mensaje }`, estado 404 |
 | curl, Thunder Client, otros programas | `*/*` | JSON (con `*/*` gana el primero de la lista: `json`) |
 
-Se hace en `src/middlewares/noEncontrado.js` con `req.accepts(["json", "html"])`, y se envía `Vary: Accept` para que ninguna caché mezcle las dos respuestas.
+Se hace en `src/middlewares/no-encontrado.js` con `req.accepts(["json", "html"])`, y se envía `Vary: Accept` para que ninguna caché mezcle las dos respuestas.
 
 **Alcance:** solo la ruta inexistente (`/api`, `/api/tareas`, `/api/v1/nada`). Todo lo demás sigue siempre en JSON: una tarea que no existe (`/api/v1/tareas/<uuid>` → 404 "No encontramos esa tarea."), 400, 405, 413, 415 y 500.
 

@@ -4,7 +4,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
 import { app, pool, request, API, limpiarBase, usuarioConSesion } from "./ayudas/preparar.js";
-import { manejarErrores } from "../src/middlewares/manejarErrores.js";
+import { manejarErrores } from "../src/middlewares/manejar-errores.js";
 
 const http = () => request(app);
 const NAVEGADOR = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";

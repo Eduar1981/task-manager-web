@@ -1,4 +1,4 @@
-// manejarErrores.js — Manejo centralizado de errores (SDD §8, RNF-07).
+// manejar-errores.js — Manejo centralizado de errores (SDD §8, RNF-07).
 // Express reconoce un middleware de errores porque recibe 4 parámetros.
 // En Express 5, si una ruta (incluso async) lanza un error, llega aquí solo.
 //
@@ -6,8 +6,8 @@
 // el detalle (stack) va a storage/logs/ con registrarError.
 
 import { responderError } from "../helpers/respuestas.js";
-import { registrarError } from "../helpers/registrarError.js";
-import { enviarPaginaError } from "./paginasError.js";
+import { registrarError } from "../helpers/registrar-error.js";
+import { enviarPaginaError } from "./paginas-error.js";
 
 // Errores conocidos que genera express.json() (body-parser): no son fallas del servidor.
 const ERRORES_DE_ENTRADA = {

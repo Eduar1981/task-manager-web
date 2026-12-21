@@ -1,8 +1,8 @@
-// noEncontrado.js — Respuestas para rutas de la API que no existen (404)
+// no-encontrado.js — Respuestas para rutas de la API que no existen (404)
 // o que existen pero no aceptan ese método (405).
 
 import { responderError } from "../helpers/respuestas.js";
-import { enviarPaginaError } from "./paginasError.js";
+import { enviarPaginaError } from "./paginas-error.js";
 
 // Va al final de /api/v1 y de /api: ninguna ruta coincidió.
 //

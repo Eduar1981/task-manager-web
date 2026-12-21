@@ -14,9 +14,9 @@
 
 import { Router } from "express";
 import { autenticar } from "../middlewares/autenticar.js";
-import { verificarCsrf } from "../middlewares/verificarCsrf.js";
+import { verificarCsrf } from "../middlewares/verificar-csrf.js";
 import { validar } from "../middlewares/validar.js";
-import { metodoNoPermitido } from "../middlewares/noEncontrado.js";
+import { metodoNoPermitido } from "../middlewares/no-encontrado.js";
 import { validarCrear, validarEditar, validarFiltrosLista } from "../validators/tarea.validator.js";
 import * as tareas from "../controllers/tareas.controller.js";
 

@@ -11,11 +11,11 @@ import cookieParser from "cookie-parser";
 import { fileURLToPath } from "node:url";
 import { env } from "./config/env.js";
 import apiRouter from "./routes/index.js";
-import { exigirJson } from "./middlewares/exigirJson.js";
-import { manejarErrores } from "./middlewares/manejarErrores.js";
-import { rutaNoEncontrada } from "./middlewares/noEncontrado.js";
-import { paginaNoEncontrada } from "./middlewares/paginasError.js";
-import { paginasPrivadas } from "./middlewares/paginasPrivadas.js";
+import { exigirJson } from "./middlewares/exigir-json.js";
+import { manejarErrores } from "./middlewares/manejar-errores.js";
+import { rutaNoEncontrada } from "./middlewares/no-encontrado.js";
+import { paginaNoEncontrada } from "./middlewares/paginas-error.js";
+import { paginasPrivadas } from "./middlewares/paginas-privadas.js";
 
 const app = express();
 

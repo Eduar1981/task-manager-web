@@ -10,7 +10,7 @@
 import { responderError } from "../helpers/respuestas.js";
 import { cerrarSesion, leerSesion } from "../helpers/sesion.js";
 import * as Usuario from "../models/usuario.model.js";
-import * as LogAcceso from "../models/logAcceso.model.js";
+import * as LogAcceso from "../models/log-acceso.model.js";
 
 const MENSAJES = {
     sin_sesion: "Inicia sesión para continuar.",

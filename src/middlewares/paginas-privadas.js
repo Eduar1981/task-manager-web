@@ -1,4 +1,4 @@
-// paginasPrivadas.js — Quién puede abrir cada PÁGINA (etapa 7, RF-35).
+// paginas-privadas.js — Quién puede abrir cada PÁGINA (etapa 7, RF-35).
 //
 // Va ANTES de express.static: decide antes de entregar el HTML.
 //   - La app (/ o /index.html) sin sesión → redirige a /login.html, sin mostrar
@@ -13,7 +13,7 @@
 // al inicio de index.php, y el contrario al inicio de login.php.
 
 import { cerrarSesion, leerSesion } from "../helpers/sesion.js";
-import { enviarPaginaError } from "./paginasError.js";
+import { enviarPaginaError } from "./paginas-error.js";
 
 const PAGINAS_APP = new Set(["/", "/index.html"]);
 const PAGINAS_CUENTA = new Set(["/login.html", "/registro.html"]);

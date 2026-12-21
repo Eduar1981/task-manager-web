@@ -5,9 +5,9 @@
 import { Router } from "express";
 import { validar } from "../middlewares/validar.js";
 import { autenticar } from "../middlewares/autenticar.js";
-import { verificarCsrf } from "../middlewares/verificarCsrf.js";
-import { limitarLogin, limitarRegistro } from "../middlewares/limitarIntentos.js";
-import { metodoNoPermitido } from "../middlewares/noEncontrado.js";
+import { verificarCsrf } from "../middlewares/verificar-csrf.js";
+import { limitarLogin, limitarRegistro } from "../middlewares/limitar-intentos.js";
+import { metodoNoPermitido } from "../middlewares/no-encontrado.js";
 import { validarLogin, validarRegistro } from "../validators/auth.validator.js";
 import * as auth from "../controllers/auth.controller.js";
 
