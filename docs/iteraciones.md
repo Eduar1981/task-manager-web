@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.12 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.13 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -18,6 +18,7 @@
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
+| 1.13 | 2026-12-21 | Iteración 9 iniciada: preparación local (modo mantenimiento, nombres en minúsculas, `schema.sql` sin usuario de prueba) | RNF-05 |
 | 1.12 | 2026-12-19 | Versión 1.1 planeada: función de pomodoro (decidido por Eduar) | — |
 | 1.11 | 2026-12-19 | **Cierre de la iteración 8** (versión 0.8.0): 149 pruebas automáticas | RNF-13 |
 | 1.10 | 2026-12-19 | **Cierre de la iteración 7** (versión 0.7.0). Un 401 lleva a la página 401 (SDD 1.14), no directo al login | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 |
@@ -279,8 +280,14 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 **Requisitos:** RNF-05; SDD §12.2.
 
+**Inicio:** 2026-12-21.
+
+**Hecho**
+- [x] *(Trasladado de la 5B)* Página 503 y modo mantenimiento: `MANTENIMIENTO=true` en las variables de la Web App y reiniciar (5 pruebas nuevas).
+- [x] Revisión local antes de publicar (estándar de despliegue §2 y §3): `.env` nunca subido, `npm audit` sin vulnerabilidades, sin CDN ni `localhost`, los 97 `import` coinciden exactamente con el nombre de su archivo (Linux distingue mayúsculas).
+- [x] Archivos en minúsculas con guiones (regla del proyecto); `schema.sql` sin el usuario de prueba.
+
 **Pendiente**
-- [ ] *(Trasladado de la 5B)* Página 503 de mantenimiento en `public/errores/` (P-08) y cómo activarla durante una actualización.
 - [ ] PA-05: confirmar que la Web App ofrece Node.js 24.
 - [ ] BD de producción y `schema.sql`; Web App conectada al repositorio; variables de producción (secretos nuevos).
 - [ ] `trust proxy`, dominio o subdominio y SSL.

@@ -8,6 +8,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 ### Planeado
 - **Versión 1.1 — Pomodoro** (decidido por Eduar el 2026-12-19): reloj de trabajo y descanso por tarea, sesiones guardadas en MySQL y exportación a CSV/JSON para la hoja de tiempos. Va después de publicar la app (etapa 9). Ver `docs/iteraciones.md`.
 
+### Etapa 9 — Producción en Hostinger (en curso, desde 2026-12-21)
+
+#### Agregado
+- **Modo mantenimiento** (P-08, estándar de despliegue §5): con `MANTENIMIENTO=true` todo responde 503 "Estamos mejorando el sistema. Vuelve en unos minutos." (la página `errores/503.html` a las personas y JSON a la API), con `Retry-After` y sin caché. Middleware `mantenimiento.js`; variable nueva en `env.js` y `.env.example`; 5 pruebas nuevas (`tests/mantenimiento.test.js`).
+
+#### Cambiado
+- Los 9 archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto: `registrar-error.js`, `exigir-json.js`, `limitar-intentos.js`, `manejar-errores.js`, `no-encontrado.js`, `paginas-error.js`, `paginas-privadas.js`, `verificar-csrf.js` y `log-acceso.model.js`; también `fonts/licencia-inter.txt`.
+- `schema.sql` ya no crea el "Usuario de prueba": desde la etapa 7 las cuentas salen del registro.
+- En producción, la consola dice "Servidor funcionando en el puerto N" (no `localhost`) y avisa si el modo mantenimiento está activo.
+- SDD 1.16, iteraciones 1.13, README.
+- **Verificado:** `npm test` 154/154; los 97 `import` coinciden exactamente con el nombre de su archivo.
+
 ### Etapa 8 — Pruebas automáticas (versión 0.8.0, 2026-12-19)
 
 #### Cierre

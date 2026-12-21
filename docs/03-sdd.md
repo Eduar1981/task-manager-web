@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.15 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.16 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -23,6 +23,7 @@
 | 1.10 | 2026-12-17 | **Páginas de error (P-08):** las páginas van en `public/errores/` (404 y 500 ahora; 401 y 403 en la etapa 7; 503 con el despliegue). Nuevo middleware `paginas-error.js`: una dirección web que no existe muestra la página 404 y un error del servidor en una ruta web, la 500; la API sigue respondiendo en JSON (§3, §8). "Sin conexión": aviso dentro de la app (`conexion.js`) y página propia servida por un **Service Worker** (`public/sw.js`, ADR-017) al abrir o recargar sin red. Una ruta de la API que no existe muestra la página 404 si la pide el navegador (`Accept: text/html`) y JSON para los programas (ADR-016) | RNF-07, RNF-20 |
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
+| 1.16 | 2026-12-21 | **Etapa 9, preparación:** modo mantenimiento con la variable `MANTENIMIENTO` (middleware `mantenimiento.js` y página `503.html`, §3, §7, §8, §12.2); los archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto (`registrar-error.js`, `verificar-csrf.js`, `log-acceso.model.js`…, §3); `schema.sql` ya no crea el usuario de prueba | RNF-05, RNF-07 |
 | 1.15 | 2026-12-19 | **Etapa 8, pruebas automáticas:** seis archivos en `tests/` y un apoyo común `tests/ayudas/preparar.js` que fuerza `task_manager_test` antes de cargar la app y se niega a borrar en otra base; los archivos corren uno tras otro (`--test-concurrency=1`) porque cada uno vacía la base al empezar (§3, §9, §10) | RNF-13 |
 | 1.14 | 2026-12-19 | **Etapa 7, paso 3 (interfaz):** las páginas privadas se protegen en el servidor con `paginas-privadas.js`, antes de `express.static`: `/` sin sesión → 303 a `login.html`; con sesión vencida o alterada → página 401; `login.html` y `registro.html` con sesión → 303 a `/` (RF-35). En el frontend un 401 de la API lleva a `errores/401.html` (antes decía `login.html`: así el usuario sabe por qué salió) y un 403 pide un token CSRF nuevo y reintenta una vez antes de ir a `errores/403.html` (§3, §8). Borrador del formulario por usuario (estándar §3.4) y se borra al cerrar sesión | RF-01 a RF-08, RF-35, RNF-20 |
 | 1.11 | 2026-12-19 | **Accesibilidad y rendimiento (5B):** compresión de respuestas con `compression` (§1); la lista dibuja solo la vista visible, tarjetas o tabla, con `x-if` (§2.4); `modulepreload` de los módulos del frontend; parche local de Alpine CSP (ADR-015) | RNF-16 |
@@ -147,7 +148,7 @@ task-manager-web/
 │   ├── login.html           # ✅ 7 — P-01 Inicio de sesión
 │   ├── registro.html        # ✅ 7 — P-02 Registro (entra solo al crear la cuenta)
 │   ├── sw.js                # ✅ 5B — Service Worker: página "Sin conexión" al abrir sin red (ADR-017)
-│   ├── errores/             # ✅ 5B/7 — Páginas P-08 sin JavaScript: 401, 403, 404, 500 y sin-conexion.html (503 en el despliegue)
+│   ├── errores/             # ✅ 5B/7 — Páginas P-08 sin JavaScript: 401, 403, 404, 500, 503 (mantenimiento) y sin-conexion.html
 │   ├── css/
 │   │   ├── tokens.css       # ✅ 5B — Design tokens (de la guía de diseño)
 │   │   └── estilos.css      # ✅ 5B — Estilos que usan los tokens (mobile-first)
@@ -196,6 +197,7 @@ task-manager-web/
 │   │   ├── verificar-csrf.js # ✅ 7 (ADR-014) — 403 sin token CSRF válido
 │   │   ├── limitar-intentos.js # ✅ 7 — 429 en login y registro
 │   │   ├── paginas-privadas.js # ✅ 7 — / exige sesión; login y registro llevan a / si ya la hay
+│   │   ├── mantenimiento.js # ✅ 9 — Con MANTENIMIENTO=true todo responde 503
 │   │   ├── validar.js       # ✅ 3 — ejecuta un validador; 400 con errores por campo
 │   │   ├── exigir-json.js    # ✅ 3 — 415 si el cuerpo no es JSON
 │   │   ├── no-encontrado.js  # ✅ 3 — 404 y 405 en JSON (ruta inexistente pedida por el navegador: página 404, ADR-016)
@@ -498,6 +500,7 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 - Express 5 captura automáticamente los errores de funciones `async` en rutas y los envía al middleware de errores (en Express 4 había que hacerlo a mano).
 - `no-encontrado.js` responde 404 en formato JSON a rutas de API inexistentes (405 si la ruta existe pero el método no); las rutas web inexistentes muestran `public/errores/404.html` con estado 404 (`paginas-error.js`, después de `express.static` y de la API). Un error 500 en una ruta web muestra `public/errores/500.html`, sin detalles técnicos; en la API sigue siendo JSON. Excepción (ADR-016): una ruta de la API que no existe, pedida por el navegador (`Accept: text/html`), muestra la página 404.
 - `manejar-errores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
+- **Modo mantenimiento (etapa 9):** con `MANTENIMIENTO=true`, `mantenimiento.js` (después de helmet y compression, antes que todo lo demás) responde 503 a todo: la página `errores/503.html` a las personas y JSON "Estamos mejorando el sistema. Vuelve en unos minutos." a la API, con `Retry-After: 600` y `Cache-Control: no-store`. Solo deja pasar `/css`, `/img` y `/fonts`, que usa la propia página. Se activa en las variables de la Web App y reiniciando (§12.2).
 - **Base de datos no disponible (etapa 6):** si MySQL está apagado, rechaza la contraseña o la base no existe (`ECONNREFUSED`, `ETIMEDOUT`, `ER_ACCESS_DENIED_ERROR`, `ER_BAD_DB_ERROR`…), la API responde **503** "El servicio no está disponible en este momento…" y el detalle va al log; `GET /api/v1/salud` hace `SELECT 1` y también responde 503. Al arrancar, `server.js` revisa la base (`revisarBase()` en `config/db.js`) y escribe en la consola qué corregir; no se detiene, porque el pool se conecta solo cuando MySQL vuelve.
 - **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
@@ -566,7 +569,8 @@ El plan de Hostinger **admite Web Apps Node.js** (confirmado el 2026-12-05). Las
 Pasos previstos (se confirmarán en la etapa 9 contra el panel real):
 1. Crear la base de datos MySQL de producción en hPanel y ejecutar `schema.sql`.
 2. Crear la Web App Node.js, conectar el repo `Eduar1981/task-manager-web` y elegir la versión de Node 24 (confirmar disponibilidad: PA-05).
-3. Configurar el comando de inicio (`npm start`) y las variables de entorno de producción (`NODE_ENV=production`, datos de BD, `JWT_SECRET` nuevo).
+3. Configurar el comando de inicio (`npm start`) y las variables de entorno de producción (`NODE_ENV=production`, datos de BD, `JWT_SECRET` y `CSRF_SECRET` nuevos, `MANTENIMIENTO=false`).
+   - **Para una actualización con cambios en la base:** poner `MANTENIMIENTO=true` y reiniciar la app; aplicar los cambios; volver a `false` y reiniciar.
 4. Verificar que la app activa `trust proxy` en producción.
 5. Asignar dominio o subdominio (p. ej. `tareas.shonnatech.com`, por confirmar) y activar SSL.
 6. Verificar `GET /api/v1/salud` y el flujo completo en el navegador.

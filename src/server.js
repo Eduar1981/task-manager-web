@@ -24,7 +24,9 @@ app.listen(PORT, async (error) => {
         process.exit(1);
     }
 
-    console.log(`Servidor funcionando en http://localhost:${PORT}`);
+    // En producción el servidor no está en localhost: Hostinger lo publica en el dominio.
+    console.log(env.esProduccion ? `Servidor funcionando en el puerto ${PORT}` : `Servidor funcionando en http://localhost:${PORT}`);
+    if (env.mantenimiento) console.log("MODO MANTENIMIENTO ACTIVO: todo responde 503 (MANTENIMIENTO=true).");
 
     // Etapa 6: se avisa de inmediato si la base no está lista, en vez de
     // descubrirlo con el primer error 503 en el navegador.

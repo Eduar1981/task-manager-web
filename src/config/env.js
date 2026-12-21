@@ -87,6 +87,13 @@ if (!partes || SESION_SEGUNDOS < 60) {
     errores.push(`JWT_EXPIRES_IN="${textoDuracion}" no es válido. Usa un número y una unidad (s, m, h, d) de mínimo 1 minuto, ej. 2h.`);
 }
 
+// Modo mantenimiento (etapa 9, P-08): con MANTENIMIENTO=true la app responde 503 a todo
+// mientras se actualiza. En Hostinger se cambia en las variables de la Web App y se reinicia.
+const textoMantenimiento = process.env.MANTENIMIENTO?.trim().toLowerCase() || "false";
+if (!["true", "false"].includes(textoMantenimiento)) {
+    errores.push(`MANTENIMIENTO="${process.env.MANTENIMIENTO}" no es válido. Usa true o false.`);
+}
+
 // Fallar rápido y claro: sin stack, solo qué corregir (mismo estilo que server.js
 // con el puerto ocupado). Es mejor no arrancar que arrancar con datos malos.
 if (errores.length > 0) {
@@ -100,6 +107,7 @@ export const env = Object.freeze({
     NODE_ENV,
     PORT,
     esProduccion: NODE_ENV === "production",
+    mantenimiento: textoMantenimiento === "true",
     db: Object.freeze({ host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }),
     sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS, secretoCsrf: CSRF_SECRET }),
 });

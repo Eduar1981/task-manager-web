@@ -64,11 +64,6 @@ CREATE TABLE IF NOT EXISTS log_accesos (
   INDEX idx_log_accesos_fecha (fecha_hora)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Usuario de prueba (id = 1) hasta la etapa 7.
--- Cada tarea necesita un dueño (llave foránea usuario_id → usuarios.id) y todavía no hay
--- registro ni login: el controlador usa USUARIO_DEMO_ID = 1. El password_hash no es un
--- hash bcrypt válido a propósito: con él nadie puede iniciar sesión. En la etapa 7 este
--- usuario se reemplaza por los que se registren.
--- INSERT IGNORE: si ya existe (el script se ejecutó antes), no hace nada.
-INSERT IGNORE INTO usuarios (id, uuid, nombre, correo, password_hash, estado)
-VALUES (1, '00000000-0000-4000-8000-000000000001', 'Usuario de prueba', 'prueba@tareas.local', '!sin-inicio-de-sesion-hasta-la-etapa-7', 'activo');
+-- Hasta la etapa 7 aquí se creaba un "Usuario de prueba" (id 1) dueño de las tareas, porque
+-- no había login. Desde la etapa 9 ya no se crea: las cuentas salen del registro. En las bases
+-- que ya lo tenían quedó inactivo (database/pasar-tareas-de-prueba.sql) y no estorba.

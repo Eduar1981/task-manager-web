@@ -76,7 +76,7 @@ Abrir <http://localhost:3000>: sin sesión te lleva al login, donde puedes crear
 
 ## Variables de entorno
 
-Ver [.env.example](.env.example): `NODE_ENV`, `PORT` (por defecto 3000), las de la base de datos (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) y las de la sesión (`JWT_SECRET`, `JWT_EXPIRES_IN` —por defecto `2h`— y `CSRF_SECRET`). Node las lee del archivo `.env` con `process.loadEnvFile()` (ADR-018); las variables que ya existen en el sistema tienen prioridad. Después de cambiar `.env`, reinicia el servidor.
+Ver [.env.example](.env.example): `NODE_ENV`, `PORT` (por defecto 3000), las de la base de datos (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`) las de la sesión (`JWT_SECRET`, `JWT_EXPIRES_IN` —por defecto `2h`— y `CSRF_SECRET`) y `MANTENIMIENTO` (`true` hace que todo responda la página 503 mientras se actualiza producción). Node las lee del archivo `.env` con `process.loadEnvFile()` (ADR-018); las variables que ya existen en el sistema tienen prioridad. Después de cambiar `.env`, reinicia el servidor.
 
 Si el puerto 3000 está ocupado, el servidor lo avisa y se detiene. Para usar otro puerto en Git Bash:
 

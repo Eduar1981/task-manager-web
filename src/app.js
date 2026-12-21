@@ -16,6 +16,7 @@ import { manejarErrores } from "./middlewares/manejar-errores.js";
 import { rutaNoEncontrada } from "./middlewares/no-encontrado.js";
 import { paginaNoEncontrada } from "./middlewares/paginas-error.js";
 import { paginasPrivadas } from "./middlewares/paginas-privadas.js";
+import { mantenimiento } from "./middlewares/mantenimiento.js";
 
 const app = express();
 
@@ -56,6 +57,10 @@ app.use(
 // ya vienen comprimidas y compression las deja como están.
 // En PHP era mod_deflate de Apache o zlib.output_compression.
 app.use(compression());
+
+// Etapa 9: con MANTENIMIENTO=true todo responde 503 (menos el CSS, el logo y las fuentes
+// que usa la propia página 503). Va antes de la sesión, las páginas y la API.
+app.use(mantenimiento);
 
 // Etapa 7: convierte la cabecera Cookie en el objeto req.cookies (en PHP: $_COOKIE).
 // Ahí llega el JWT de la sesión (cookie `token`, ADR-004). Va antes de las páginas
