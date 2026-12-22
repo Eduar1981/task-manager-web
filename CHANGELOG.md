@@ -9,6 +9,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
+#### Agregado (paso 2, parte 1: base de datos)
+- **Migración `database/migraciones/2026-12-21-sesiones-pomodoro.sql`** y su reversión `…_revertir.sql` (avisa que borra los tiempos). Es la primera carpeta de migraciones del proyecto: cambios a bases que ya existen, cada uno con su SQL para volver atrás (estándar de despliegue §1).
+- **`schema.sql`:** incluye la tabla `sesiones_pomodoro`, para las bases nuevas.
+- Sin cambios de permisos: el usuario de la app ya tiene `SELECT, INSERT, UPDATE` sobre `task_manager.*`, y sigue sin `DELETE`.
+- **Verificada en `task_manager_test`** (aún no en la base real): 27 de 27 casos con el usuario de la app (4 CHECK, 2 llaves foráneas RESTRICT, un solo pomodoro en curso por usuario, borrado lógico que conserva los tiempos, hora de Colombia). Hallazgo: MariaDB responde a un CHECK que falla con errno **4025**, pero `mysql2` le pone un nombre de MySQL que no corresponde (`ER_INNODB_AUTOEXTEND_SIZE_OUT_OF_RANGE`). Por eso esos errores se reconocen por `errno` y no por `code`.
+
+#### Corregido (revisión de Eduar, antes de aplicar la migración)
+- **Regla de cierre `chk_sesiones_pomodoro_cierre` (SDD 1.18):** la versión del SDD 1.17 comparaba dos condiciones con `=` y aceptaba un pomodoro cerrado al que le faltaba solo el fin o solo la duración («falso = falso» da verdadero). Ahora: en curso, sin fin y sin duración; cerrado, con los dos. Corregida en la migración, `schema.sql` y el SDD.
+- **`schema.sql`:** al copiar la tabla se había colado parte del encabezado de la migración, con una línea que no era SQL válido. Se rehízo el bloque.
+- La migración se fecha el **2026-12-21** (día de Colombia), no el 22.
+- El encabezado de la migración avisa que `CREATE TABLE IF NOT EXISTS` no actualiza una tabla existente con otra estructura, y por qué las llaves foráneas no usan `CASCADE` ni `SET NULL`.
+
 #### Agregado (paso 1: diseño, sin código)
 - **Requisitos (SRS 1.6):** módulo POMO con RF-40 a RF-49, reglas RN-07 a RN-12 y RNF-21 a RNF-23. Se modifican RF-13 (el detalle muestra el tiempo invertido) y RF-16 (eliminar una tarea conserva sus tiempos). Decisiones de Eduar:
   - el servidor guarda el inicio y calcula la duración en segundos;

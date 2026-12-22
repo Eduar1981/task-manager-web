@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.17 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.18 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -24,6 +24,7 @@
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
 | 1.16 | 2026-12-21 | **Etapa 9, preparación:** modo mantenimiento con la variable `MANTENIMIENTO` (middleware `mantenimiento.js` y página `503.html`, §3, §7, §8, §12.2); los archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto (`registrar-error.js`, `verificar-csrf.js`, `log-acceso.model.js`…, §3); `schema.sql` ya no crea el usuario de prueba | RNF-05, RNF-07 |
+| 1.18 | 2026-12-21 | **Iteración 11, base de datos (revisión de Eduar):** se corrige la regla `chk_sesiones_pomodoro_cierre` (la versión 1.17 aceptaba una sesión cerrada sin fin o sin duración); la migración se fecha el 2026-12-21; se documenta que `CREATE TABLE IF NOT EXISTS` no actualiza una tabla existente y que las llaves foráneas no usan `CASCADE` ni `SET NULL` por la columna generada (§4.3) | RF-44, RN-07 |
 | 1.17 | 2026-12-21 | **Iteración 11, pomodoro (diseño):** tabla `sesiones_pomodoro` con un solo pomodoro en curso por usuario garantizado por un índice único sobre una columna generada, y migración con su reversión (§4); cinco endpoints nuevos y tiempo invertido en el detalle de la tarea (§5); el reloj del servidor manda y el pomodoro vencido se cierra al leerlo (**ADR-019**); exportación CSV/JSON como archivo, con BOM y protección contra fórmulas (**ADR-020**, §6); store `pomodoro`, sincronización entre pestañas y avisos del navegador (§2.4); pie fijo que no tapa la lista (§2.4); ciclo del descanso largo calculado por el servidor; **zona horaria de Colombia** documentada y exigida aunque la base esté en UTC (§4.5); pruebas nuevas, también de zona horaria y del cierre de vencidos antes del total y la exportación (§9) | RF-13, RF-16, RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 |
 | 1.15 | 2026-12-19 | **Etapa 8, pruebas automáticas:** seis archivos en `tests/` y un apoyo común `tests/ayudas/preparar.js` que fuerza `task_manager_test` antes de cargar la app y se niega a borrar en otra base; los archivos corren uno tras otro (`--test-concurrency=1`) porque cada uno vacía la base al empezar (§3, §9, §10) | RNF-13 |
 | 1.14 | 2026-12-19 | **Etapa 7, paso 3 (interfaz):** las páginas privadas se protegen en el servidor con `paginas-privadas.js`, antes de `express.static`: `/` sin sesión → 303 a `login.html`; con sesión vencida o alterada → página 401; `login.html` y `registro.html` con sesión → 303 a `/` (RF-35). En el frontend un 401 de la API lleva a `errores/401.html` (antes decía `login.html`: así el usuario sabe por qué salió) y un 403 pide un token CSRF nuevo y reintenta una vez antes de ir a `errores/403.html` (§3, §8). Borrador del formulario por usuario (estándar §3.4) y se borra al cerrar sesión | RF-01 a RF-08, RF-35, RNF-20 |
@@ -234,8 +235,8 @@ task-manager-web/
 ├── database/
 │   ├── schema.sql           # ✅ 6 — Creación de tablas (en la 11: + sesiones_pomodoro)
 │   ├── migraciones/         # ⏳ 11 — Cambios a bases que ya existen, cada uno con su reversión
-│   │   ├── 2026-12-22-sesiones-pomodoro.sql
-│   │   └── 2026-12-22-sesiones-pomodoro_revertir.sql
+│   │   ├── 2026-12-21-sesiones-pomodoro.sql
+│   │   └── 2026-12-21-sesiones-pomodoro_revertir.sql
 │   ├── usuario-app.sql      # ✅ 6 — Usuario de la app con permisos mínimos
 │   └── pasar-tareas-de-prueba.sql # ✅ 7 — Tareas del usuario de prueba a la cuenta real
 ├── storage/logs/            # ✅ 3 — errores técnicos, uno por día (en .gitignore)
@@ -394,7 +395,7 @@ Solo recibe INSERT. Nunca guarda contraseñas. Retención de 12 meses (§4.4).
 | estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Por el estándar; las sesiones no se eliminan en esta versión |
 | creado_en / actualizado_en | DATETIME | — | Como en `tareas` | — | — |
 
-Además: `CHECK ((resultado = 'en_curso') = (fin IS NULL AND duracion_segundos IS NULL))`, para que no exista una sesión terminada sin fin ni una en curso con fin.
+Además, la regla de cierre `chk_sesiones_pomodoro_cierre`: en curso, sin `fin` y sin `duracion_segundos`; cerrada (completado o interrumpido), con los dos. Así no existe una sesión terminada a la que le falte el fin, la duración o ambos, ni una en curso con fin. *(Corregida el 2026-12-21: la versión anterior, `(resultado = 'en_curso') = (fin IS NULL AND duracion_segundos IS NULL)`, aceptaba una sesión cerrada con solo uno de los dos, porque «falso = falso» da verdadero.)*
 
 Índices: `idx_sesiones_pomodoro_usuario (usuario_id, resultado, inicio)` para el activo, el resumen y la exportación por rango; `idx_sesiones_pomodoro_tarea (tarea_id, resultado)` para el tiempo invertido de una tarea.
 
@@ -460,7 +461,7 @@ CREATE TABLE IF NOT EXISTS log_accesos (
   INDEX idx_log_accesos_fecha (fecha_hora)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Iteración 11 (también en database/migraciones/2026-12-22-sesiones-pomodoro.sql)
+-- Iteración 11 (también en database/migraciones/2026-12-21-sesiones-pomodoro.sql)
 CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   uuid CHAR(36) NOT NULL,
@@ -482,7 +483,11 @@ CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
   CONSTRAINT fk_sesiones_pomodoro_tareas FOREIGN KEY (tarea_id)
     REFERENCES tareas(id) ON DELETE RESTRICT,
   CONSTRAINT chk_sesiones_pomodoro_resultado CHECK (resultado IN ('en_curso', 'completado', 'interrumpido')),
-  CONSTRAINT chk_sesiones_pomodoro_cierre CHECK ((resultado = 'en_curso') = (fin IS NULL AND duracion_segundos IS NULL)),
+  CONSTRAINT chk_sesiones_pomodoro_cierre CHECK (
+    (resultado = 'en_curso' AND fin IS NULL AND duracion_segundos IS NULL)
+    OR
+    (resultado <> 'en_curso' AND fin IS NOT NULL AND duracion_segundos IS NOT NULL)
+  ),
   CONSTRAINT chk_sesiones_pomodoro_duracion CHECK (duracion_segundos IS NULL OR duracion_segundos <= duracion_planeada_segundos),
   CONSTRAINT chk_sesiones_pomodoro_estado CHECK (estado IN ('activo', 'inactivo')),
   INDEX idx_sesiones_pomodoro_usuario (usuario_id, resultado, inicio),
@@ -490,7 +495,7 @@ CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
 
-**Migración (estándar de despliegue §1):** la base `task_manager` que ya existe recibe la tabla con `database/migraciones/2026-12-22-sesiones-pomodoro.sql`, ejecutada por un administrador (el usuario de la app no tiene `CREATE`). Su reversión, `…_revertir.sql`, hace `DROP TABLE IF EXISTS sesiones_pomodoro` y **avisa en su encabezado que borra los tiempos guardados**: antes de usarla se exporta. Los permisos del usuario `task_manager` (`SELECT, INSERT, UPDATE` sobre `task_manager.*`) ya cubren la tabla nueva.
+**Migración (estándar de despliegue §1):** la base `task_manager` que ya existe recibe la tabla con `database/migraciones/2026-12-21-sesiones-pomodoro.sql`, ejecutada por un administrador (el usuario de la app no tiene `CREATE`). Su reversión, `…_revertir.sql`, hace `DROP TABLE IF EXISTS sesiones_pomodoro` y **avisa en su encabezado que borra los tiempos guardados**: antes de usarla se exporta. Los permisos del usuario `task_manager` (`SELECT, INSERT, UPDATE` sobre `task_manager.*`) ya cubren la tabla nueva. `CREATE TABLE IF NOT EXISTS` **no actualiza** una tabla que ya existe con otra estructura: solo evita el error. Por eso, después de aplicarla se comprueba la estructura (la verificación revisa en `information_schema.CHECK_CONSTRAINTS` que esté la regla de cierre vigente), y un cambio a una tabla con datos se hace con una migración nueva con `ALTER TABLE`, nunca revirtiendo la base real. Las llaves foráneas son `ON DELETE RESTRICT`, nunca `CASCADE` ni `SET NULL`: `usuario_id` alimenta la columna generada `en_curso_de`, y MariaDB no deja que una acción de llave foránea cambie una columna de la que depende una columna generada `STORED`.
 
 > MySQL aplica los `CHECK` desde la versión 8.0.16 y MariaDB desde la 10.2. En versiones anteriores se ignoran, y la validación del backend sigue siendo la protección principal.
 
