@@ -35,6 +35,9 @@ export async function limpiarBase() {
         throw new Error(`Las pruebas solo borran en task_manager_test, y la conexión es a «${base}».`);
     }
     await pool.query("DELETE FROM log_accesos");
+    // Las sesiones van ANTES que las tareas: sus llaves foráneas son ON DELETE RESTRICT,
+    // así que la base no deja borrar una tarea (ni un usuario) que todavía tiene tiempos.
+    await pool.query("DELETE FROM sesiones_pomodoro");
     await pool.query("DELETE FROM tareas");
     await pool.query("DELETE FROM usuarios WHERE id <> 1");
 }

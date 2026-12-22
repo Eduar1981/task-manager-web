@@ -9,6 +9,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
+#### Agregado (paso 2, parte 2: modelo)
+- **`src/models/sesion-pomodoro.model.js`:** iniciar (`INSERT … SELECT`; el índice único decide «ya hay uno en curso»), activo, terminar, cerrar vencidos (RN-09), terminar el pomodoro de una tarea dentro de una transacción (RN-11), tiempo invertido (RF-13), resumen paginado y exportación por rango de días de Colombia (RF-46, RF-47). Todos los tiempos salen de `NOW()` en la base. El modelo devuelve `{ sesion }` o `{ error }`, y el controlador decide el código HTTP.
+- **Ciclo del descanso largo (RN-12)** calculado al leer, sin guardar nada: cuenta los completados del día en que empezó la sesión.
+- **`tests/sesion-pomodoro.test.js`:** 34 pruebas del modelo, sin HTTP. Incluyen dos inicios simultáneos, el cierre del vencido una sola vez, el ciclo, el pomodoro de las 11:50 p. m., ROLLBACK y el proceso en UTC y en Asia/Tokyo. Total: 188 pruebas.
+- **`limpiarBase()`** borra `sesiones_pomodoro` antes que `tareas`, por el `ON DELETE RESTRICT`.
+
+#### Cambiado (SDD 1.19)
+- El modelo se llama `sesion-pomodoro.model.js`, como su tabla, y no `pomodoro.model.js`.
+- El ciclo cuenta el día del inicio de la sesión y no `CURDATE()`, para cumplir el caso de las 11:50 p. m. del SRS.
+- Terminar no cierra vencidos antes: su fórmula ya cierra un vencido igual que RN-09.
+
 #### Agregado (paso 2, parte 1: base de datos)
 - **Migración `database/migraciones/2026-12-21-sesiones-pomodoro.sql`** y su reversión `…_revertir.sql` (avisa que borra los tiempos). Es la primera carpeta de migraciones del proyecto: cambios a bases que ya existen, cada uno con su SQL para volver atrás (estándar de despliegue §1).
 - **`schema.sql`:** incluye la tabla `sesiones_pomodoro`, para las bases nuevas.

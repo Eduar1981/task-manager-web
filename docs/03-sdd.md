@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.18 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.19 | 2026-12-22 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -24,6 +24,7 @@
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
 | 1.16 | 2026-12-21 | **Etapa 9, preparación:** modo mantenimiento con la variable `MANTENIMIENTO` (middleware `mantenimiento.js` y página `503.html`, §3, §7, §8, §12.2); los archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto (`registrar-error.js`, `verificar-csrf.js`, `log-acceso.model.js`…, §3); `schema.sql` ya no crea el usuario de prueba | RNF-05, RNF-07 |
+| 1.19 | 2026-12-22 | **Iteración 11, modelo:** el modelo se llama `sesion-pomodoro.model.js`, como su tabla (igual que `log-acceso.model.js`), y tiene sus propias pruebas `sesion-pomodoro.test.js`; el ciclo del descanso largo cuenta el **día del inicio de la sesión** y solo los completados que empezaron antes que ella, no `CURDATE()`, para que el de las 11:50 p. m. cuente para su día (§4.5); terminar no cierra vencidos antes, porque su fórmula ya cierra un vencido igual que RN-09 (§4.2); un CHECK que falla en MariaDB se reconoce por `errno` 4025 y no por `code` (§9) | RF-44, RN-09, RN-12 |
 | 1.18 | 2026-12-21 | **Iteración 11, base de datos (revisión de Eduar):** se corrige la regla `chk_sesiones_pomodoro_cierre` (la versión 1.17 aceptaba una sesión cerrada sin fin o sin duración); la migración se fecha el 2026-12-21; se documenta que `CREATE TABLE IF NOT EXISTS` no actualiza una tabla existente y que las llaves foráneas no usan `CASCADE` ni `SET NULL` por la columna generada (§4.3) | RF-44, RN-07 |
 | 1.17 | 2026-12-21 | **Iteración 11, pomodoro (diseño):** tabla `sesiones_pomodoro` con un solo pomodoro en curso por usuario garantizado por un índice único sobre una columna generada, y migración con su reversión (§4); cinco endpoints nuevos y tiempo invertido en el detalle de la tarea (§5); el reloj del servidor manda y el pomodoro vencido se cierra al leerlo (**ADR-019**); exportación CSV/JSON como archivo, con BOM y protección contra fórmulas (**ADR-020**, §6); store `pomodoro`, sincronización entre pestañas y avisos del navegador (§2.4); pie fijo que no tapa la lista (§2.4); ciclo del descanso largo calculado por el servidor; **zona horaria de Colombia** documentada y exigida aunque la base esté en UTC (§4.5); pruebas nuevas, también de zona horaria y del cierre de vencidos antes del total y la exportación (§9) | RF-13, RF-16, RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 |
 | 1.15 | 2026-12-19 | **Etapa 8, pruebas automáticas:** seis archivos en `tests/` y un apoyo común `tests/ayudas/preparar.js` que fuerza `task_manager_test` antes de cargar la app y se niega a borrar en otra base; los archivos corren uno tras otro (`--test-concurrency=1`) porque cada uno vacía la base al empezar (§3, §9, §10) | RNF-13 |
@@ -215,7 +216,7 @@ task-manager-web/
 │   │   ├── usuario.model.js # ✅ 7
 │   │   ├── log-acceso.model.js # ✅ 7 — log_accesos (nunca lanza error)
 │   │   ├── tarea.model.js   # ✅ 6 — SQL con consultas preparadas (en la 11: tiempo invertido y cierre del pomodoro al eliminar o completar)
-│   │   └── pomodoro.model.js # ⏳ 11 — sesiones_pomodoro; el reloj es el de la base (NOW())
+│   │   └── sesion-pomodoro.model.js # ✅ 11 — sesiones_pomodoro; el reloj es el de la base (NOW())
 │   ├── middlewares/
 │   │   ├── autenticar.js    # ✅ 7 — 401 sin sesión; deja req.usuario
 │   │   ├── verificar-csrf.js # ✅ 7 (ADR-014) — 403 sin token CSRF válido
@@ -248,7 +249,8 @@ task-manager-web/
 │   ├── tareas.test.js       # RF-10 a RF-17, RF-20 a RF-24, RN-01 a RN-06
 │   ├── lista.test.js        # RF-12, RF-18, RF-19, RF-25, RF-26
 │   ├── errores.test.js      # 404/405/400/413/415, texto dañado, 500 sin detalles
-│   ├── pomodoro.test.js     # ⏳ 11 — RF-40 a RF-45, RN-07 a RN-09, RN-11
+│   ├── sesion-pomodoro.test.js # ✅ 11 — el modelo, sin HTTP: RF-13, RF-40 a RF-47, RN-07 a RN-09, RN-11, RN-12
+│   ├── pomodoro.test.js     # ⏳ 11 — los endpoints: RF-40 a RF-45, RN-07 a RN-09, RN-11
 │   ├── exportar.test.js     # ⏳ 11 — RF-46, RF-47, RNF-21 (BOM, fórmulas, otros usuarios), con TZ=UTC
 │   └── zona-horaria.test.js # ⏳ 11 — RNF-23 con el proceso en Asia/Tokyo
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
@@ -402,7 +404,7 @@ Además, la regla de cierre `chk_sesiones_pomodoro_cierre`: en curso, sin `fin` 
 **Consultas clave** (todas con el reloj de la base, `NOW()`, que es el mismo durante toda una sentencia):
 - **Cerrar vencidos (RN-09),** al empezar cada operación de pomodoros del usuario:
   `UPDATE sesiones_pomodoro SET fin = inicio + INTERVAL duracion_planeada_segundos SECOND, duracion_segundos = duracion_planeada_segundos, resultado = 'completado' WHERE usuario_id = ? AND resultado = 'en_curso' AND inicio + INTERVAL duracion_planeada_segundos SECOND <= NOW()`
-- **Terminar (RF-44):** `fin = LEAST(NOW(), inicio + INTERVAL … SECOND)`, `duracion_segundos = LEAST(TIMESTAMPDIFF(SECOND, inicio, NOW()), duracion_planeada_segundos)` y `resultado = IF(TIMESTAMPDIFF(…) >= duracion_planeada_segundos, 'completado', 'interrumpido')`, con `WHERE uuid = ? AND usuario_id = ? AND resultado = 'en_curso'`. **Ojo:** MySQL evalúa las asignaciones del `SET` de izquierda a derecha y cada una ve lo que cambió la anterior; por eso ninguna usa una columna que otra acaba de modificar (todas parten de `inicio` y `NOW()`).
+- **Terminar (RF-44):** `fin = LEAST(NOW(), inicio + INTERVAL … SECOND)`, `duracion_segundos = LEAST(TIMESTAMPDIFF(SECOND, inicio, NOW()), duracion_planeada_segundos)` y `resultado = IF(TIMESTAMPDIFF(…) >= duracion_planeada_segundos, 'completado', 'interrumpido')`, con `WHERE uuid = ? AND usuario_id = ? AND resultado = 'en_curso'`. **Ojo:** MySQL evalúa las asignaciones del `SET` de izquierda a derecha y cada una ve lo que cambió la anterior; por eso ninguna usa una columna que otra acaba de modificar (todas parten de `inicio` y `NOW()`). Con un pomodoro vencido esta fórmula da exactamente lo de RN-09 (`completado`, 1500 s, `fin = inicio + 25 min`): por eso cerrar vencidos usa la misma, y terminar **no** cierra vencidos antes (si lo hiciera, terminar justo al llegar a 0 respondería 409 «ya terminado»).
 - **Iniciar (RF-40):** `INSERT … SELECT` desde `tareas` con `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo' AND completada = 0`. Si no inserta nada, una segunda consulta dice si fue 404 (no existe o no es suya) o 409 (completada). Si choca con `uq_sesiones_pomodoro_en_curso` (`ER_DUP_ENTRY`), 409 con el título de la tarea del pomodoro en curso.
 
 ### 4.3 Script base (`database/schema.sql`, etapa 6)
@@ -532,7 +534,7 @@ Colombia está siempre en **UTC−5**: no tiene horario de verano desde 1993. Po
 **Reglas para el pomodoro (RNF-23):**
 - Los `DATETIME` de `sesiones_pomodoro` se guardan en hora de Colombia (los pone `NOW()` en la sesión de la capa 1).
 - **Rango de exportación y resumen:** `desde` y `hasta` son días de Colombia. Se convierten en `inicio >= 'desde 00:00:00' AND inicio < 'hasta + 1 día 00:00:00'`, comparando `DATETIME` locales con parámetros `?`, sin `DATE(inicio)` (así se usa el índice) y sin `CONVERT_TZ`.
-- **Ciclo del día (RN-12):** `inicio >= CURDATE() AND inicio < CURDATE() + INTERVAL 1 DAY`. `CURDATE()` es el día de Colombia gracias a la capa 1.
+- **Ciclo del día (RN-12):** se cuentan los completados del **día en que empezó la sesión**: `o.inicio >= DATE(s.inicio) AND o.inicio < DATE(s.inicio) + INTERVAL 1 DAY`, y solo los que empezaron antes que ella (o en el mismo segundo con menor `id`). No se usa `CURDATE()`: un pomodoro de las 11:50 p. m. que se termina a las 00:15 cuenta para el día en que empezó (SRS RN-12). Los `DATETIME` ya están en hora de Colombia gracias a la capa 1.
 - **CSV y JSON:** las fechas y horas salen de `fechaHoraColombia()` (capa 3), nunca de `toLocaleString()`.
 - **El API** sigue entregando ISO 8601 con `-05:00` (`2026-12-21T09:00:00-05:00`), como el resto del proyecto.
 
@@ -679,7 +681,8 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 - **Pomodoro (iteración 11):** las pruebas no esperan 25 minutos. Para «adelantar el reloj», mueven el `inicio` de la sesión en la base de pruebas (`UPDATE sesiones_pomodoro SET inicio = NOW() - INTERVAL 3 HOUR`) y comprueban el cierre con 1500 s. El «uno solo aunque haya dos pestañas» se prueba lanzando dos inicios a la vez con `Promise.all` y comprobando que uno recibe 201 y el otro 409. La exportación se prueba leyendo los bytes de la respuesta: el BOM, el `;`, las comillas y el `'` delante de `=`, `+`, `-` y `@`. La barra, el aviso y la sincronización entre pestañas, con pruebas guiadas en el navegador.
   - **Cierre de vencidos antes de sumar o exportar (RN-09):** con un pomodoro «abandonado» hace 3 horas y sin llamar antes a `/pomodoros/activo`, `GET /tareas/{uuid}` ya trae los 1500 s en `tiempo_invertido_segundos`; `GET /pomodoros` y `/pomodoros/exportar` lo incluyen como `completado` con 1500 s.
   - **Ciclo (RN-12):** con 3 completados hoy, el siguiente es `numero_en_ciclo = 4` y al completarlo trae `descanso_minutos = 15`; el siguiente vuelve a 1. Un completado con `inicio` de ayer no cuenta, y los interrumpidos tampoco.
-  - **Zona horaria (RNF-23, §4.5):** `exportar.test.js` corre con `process.env.TZ = "UTC"`; un archivo aparte (`zona-horaria.test.js`) repite lo esencial con `Asia/Tokyo`, porque la zona de Node se fija al cargar la app y cada archivo de pruebas es un proceso propio.
+  - **Zona horaria (RNF-23, §4.5):** `exportar.test.js` corre con `process.env.TZ = "UTC"`; un archivo aparte (`zona-horaria.test.js`) repite lo esencial con `Asia/Tokyo`, porque cada archivo de pruebas es un proceso propio. *(Comprobado en la 1.19: Node 24 sí aplica un cambio de `process.env.TZ` en caliente; `sesion-pomodoro.test.js` cambia a `Asia/Tokyo` dentro del mismo archivo.)*
+  - **Errores de la base:** un CHECK que falla en MariaDB llega con `errno` **4025**, pero `mysql2` le pone el `code` de MySQL `ER_INNODB_AUTOEXTEND_SIZE_OUT_OF_RANGE`, que es otro error. Las pruebas y el código lo reconocen por `errno`, nunca por `code`.
   - **Pie fijo (RF-48):** prueba guiada en DevTools a 360 × 640 con un pomodoro en curso: bajar hasta el final y comprobar que la última tarea y la paginación se ven completas, y recorrer la lista con Tab sin que el foco quede debajo de la barra.
 
 ## 10. Scripts de npm (`package.json`)
