@@ -349,15 +349,15 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [x] Mockup de escritorio (P-09) **aprobado por Eduar el 2026-12-21**, con el menú ⋮ en el mismo orden que en el celular.
 
 **Pendiente**
-- [ ] Paso 2 (backend):
-  - migración `sesiones_pomodoro` con su reversión, y `schema.sql`;
-  - `pomodoro.model.js`, validador, controlador y rutas;
-  - tiempo invertido en el detalle;
-  - cierre del pomodoro al eliminar o completar la tarea;
-  - `pomodoro.test.js` y `zona-horaria.test.js`;
-  - `api.md` y `api.http`.
+- [x] Paso 2 (backend), hecho el 2026-12-22 (216 pruebas en verde):
+  - [x] migración `sesiones_pomodoro` con su reversión, y `schema.sql` (verificada en `task_manager_test`, 27 de 27; **aún no aplicada en la base real**);
+  - [x] `sesion-pomodoro.model.js` (SDD 1.19), controlador y rutas de iniciar, activo y terminar. El validador del rango pasa al paso 4, que es donde se usa;
+  - [x] tiempo invertido en el detalle;
+  - [x] cierre del pomodoro al eliminar o completar la tarea, en una transacción;
+  - [x] `sesion-pomodoro.test.js`, `pomodoro.test.js` y `zona-horaria.test.js`;
+  - [x] `api.md` 1.8 y `api.http`.
 - [ ] Paso 3 (interfaz): store y barra del pomodoro, aviso al terminar, descanso, sincronización entre pestañas, avisos del sistema y tiempo invertido en «Más detalles». Prueba guiada en el navegador.
-- [ ] Paso 4 (exportación): `helpers/csv.js`, `GET /pomodoros` y `/pomodoros/exportar`, modal «Exportar tiempos» y `exportar.test.js`.
+- [ ] Paso 4 (exportación): `helpers/csv.js`, `pomodoro.validator.js`, `GET /pomodoros` y `/pomodoros/exportar`, modal «Exportar tiempos» y `exportar.test.js`.
 - [ ] Cierre: versión 0.9.0, CHANGELOG, bitácora y esta sección.
 
 **Más adelante, si hace falta:** leer las sesiones con un conector propio (API por HTTPS + servidor MCP). Escribir directo en la hoja de tiempos no se recomienda para empezar, porque exige credenciales y permisos.

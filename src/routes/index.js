@@ -7,6 +7,7 @@ import { responderError, responderExito } from "../helpers/respuestas.js";
 import { metodoNoPermitido, rutaNoEncontrada } from "../middlewares/no-encontrado.js";
 import authRouter from "./auth.routes.js";
 import tareasRouter from "./tareas.routes.js";
+import pomodorosRouter from "./pomodoros.routes.js";
 
 const router = Router();
 
@@ -24,6 +25,7 @@ router.route("/salud")
 
 router.use("/auth", authRouter);
 router.use("/tareas", tareasRouter);
+router.use("/pomodoros", pomodorosRouter);
 
 // Ninguna ruta de la API coincidió → 404 en JSON (no la página HTML de Express).
 router.use(rutaNoEncontrada);

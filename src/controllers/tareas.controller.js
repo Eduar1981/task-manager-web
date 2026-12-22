@@ -15,6 +15,8 @@
 // autenticar. Todas las consultas del modelo filtran por ese id (RN-01).
 
 import * as Tarea from "../models/tarea.model.js";
+import * as Sesion from "../models/sesion-pomodoro.model.js";
+import { aRespuestaSesion } from "./pomodoros.controller.js";
 import { responderExito, responderError } from "../helpers/respuestas.js";
 import { fechaHoraColombia, hoyColombia } from "../helpers/fechas.js";
 import { revisarRangoFechas } from "../validators/tarea.validator.js";
@@ -57,11 +59,17 @@ export async function listar(req, res) {
     });
 }
 
+/** RN-11: si al completar o eliminar se terminó su pomodoro, la respuesta lo trae en meta. */
+const metaPomodoro = (sesion) => (sesion ? { pomodoro_terminado: aRespuestaSesion(sesion) } : undefined);
+
 // GET /api/v1/tareas/:uuid — Ver detalle (RF-13, RF-17)
+// Iteración 11: con el tiempo invertido (solo sesiones terminadas). La lista no lo trae,
+// para no sumar en cada fila.
 export async function verDetalle(req, res) {
     const tarea = await Tarea.buscar(req.params.uuid, req.usuario.id);
     if (!tarea) return responderError(res, 404, NO_ENCONTRADA);
-    return responderExito(res, { datos: aRespuesta(tarea) });
+    const tiempo = await Sesion.tiempoInvertido(tarea.id, req.usuario.id);
+    return responderExito(res, { datos: { ...aRespuesta(tarea), ...tiempo } });
 }
 
 // POST /api/v1/tareas — Crear (RF-10, RF-20 a RF-24)
@@ -92,20 +100,21 @@ export async function editar(req, res) {
         return responderError(res, 400, "Revisa los datos marcados.", { [campo]: texto });
     }
 
-    const tarea = await Tarea.actualizar(uuid, req.usuario.id, cambios);
-    if (!tarea) return responderError(res, 404, NO_ENCONTRADA);
+    const actualizada = await Tarea.actualizar(uuid, req.usuario.id, cambios);
+    if (!actualizada) return responderError(res, 404, NO_ENCONTRADA);
+    const { tarea, pomodoroTerminado } = actualizada;
 
     const campos = Object.keys(cambios);
     let mensaje = "Tarea actualizada.";
     if (campos.length === 1 && campos[0] === "completada") {
         mensaje = tarea.completada ? "Tarea completada." : "Tarea marcada como pendiente.";
     }
-    return responderExito(res, { mensaje, datos: aRespuesta(tarea) });
+    return responderExito(res, { mensaje, datos: aRespuesta(tarea), meta: metaPomodoro(pomodoroTerminado) });
 }
 
 // DELETE /api/v1/tareas/:uuid — Eliminar (RF-16): eliminación LÓGICA (ADR-010).
 export async function eliminar(req, res) {
     const eliminada = await Tarea.inactivar(req.params.uuid, req.usuario.id);
     if (!eliminada) return responderError(res, 404, NO_ENCONTRADA);
-    return responderExito(res, { mensaje: "Tarea eliminada." });
+    return responderExito(res, { mensaje: "Tarea eliminada.", meta: metaPomodoro(eliminada.pomodoroTerminado) });
 }

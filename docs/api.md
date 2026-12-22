@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.7 | 2026-12-19 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.8 | 2026-12-22 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -14,6 +14,7 @@
 | 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5), implementados en memoria al iniciar la iteración 5B. Textos dañados (`�`) → 400 | RF-25, RF-26, RF-24 |
 | 1.4 | 2026-12-17 | Ruta inexistente abierta desde el navegador: página 404 en vez de JSON (ADR-016); los programas siguen recibiendo JSON | RNF-20 |
 | 1.5 | 2026-12-19 | **Etapa 7, paso 1:** registro, login, logout y `/me` implementados; las rutas de tareas exigen sesión (401). Nombre de 2 a 100 caracteres, solo letras y espacios (estándar UI/UX §3.3; antes decía 1). Registro no inicia sesión. Datos en MySQL desde la etapa 6 | RF-01 a RF-08 |
+| 1.8 | 2026-12-22 | **Iteración 11, paso 2:** iniciar, consultar el activo y terminar un pomodoro; tiempo invertido en el detalle de la tarea; `meta.pomodoro_terminado` al eliminar o completar una tarea con el pomodoro en curso. Resumen y exportación llegan en el paso 4 | RF-13, RF-16, RF-40 a RF-45, RN-07 a RN-09, RN-11, RN-12 |
 | 1.7 | 2026-12-19 | **Etapa 7, paso 3:** mensaje del login fallido igual al mockup P-01 ("…Revisa los datos e intenta de nuevo."); páginas web protegidas por sesión (303 y página 401) | RF-05, RF-35 |
 | 1.6 | 2026-12-19 | **Etapa 7, paso 2:** token CSRF (403), límite de intentos (429 con `Retry-After`) y `log_accesos` implementados. Registro: 5 cuentas creadas por hora por IP; login: 5 fallidos cada 15 min por IP + correo | RNF-06, RNF-19, RNF-20 |
 
@@ -29,6 +30,8 @@
 | `POST /api/v1/auth/registro`, `login`, `logout`, `GET /api/v1/auth/me` | ✅ Etapa 7, paso 1 |
 | Token CSRF (403), límite de intentos (429) y `log_accesos` | ✅ Etapa 7, paso 2 |
 | Páginas web protegidas por sesión (`/`, `login.html`, `registro.html`) | ✅ Etapa 7, paso 3 |
+| `POST /api/v1/tareas/{uuid}/pomodoros`, `GET /api/v1/pomodoros/activo`, `POST /api/v1/pomodoros/{uuid}/terminar` | ✅ Iteración 11, paso 2 |
+| `GET /api/v1/pomodoros`, `GET /api/v1/pomodoros/exportar` | ⏳ Iteración 11, paso 4 |
 
 Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o curl.
 
@@ -116,7 +119,7 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 
 ### GET /api/v1/tareas/{uuid} — Ver detalle (RF-13, RF-17)
 - Rol: Usuario registrado
-- Respuesta 200: `{ "ok": true, "datos": tarea }`
+- Respuesta 200: `{ "ok": true, "datos": tarea }`, con el **tiempo invertido** *(iteración 11)*: `tiempo_invertido_segundos`, `pomodoros_completados` y `pomodoros_interrumpidos`. Solo suman las sesiones terminadas; antes de sumar se cierra el pomodoro vencido (RN-09). La lista no trae estos campos.
 - Errores: 401, 404 ("No encontramos esa tarea.")
 
 ### POST /api/v1/tareas — Crear tarea (RF-10, RF-20 a RF-24)
@@ -147,13 +150,48 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 
 - El rango de fechas se revisa con los valores que quedarían después del cambio. El error se marca en el campo que se envió.
 - Respuesta 200: `{ "ok": true, "mensaje": "Tarea actualizada.", "datos": tarea }`. Si solo se envía `completada`, el mensaje es "Tarea completada." o "Tarea marcada como pendiente.".
+- *(Iteración 11, RN-11)* Al **completar** una tarea con el pomodoro en curso, el pomodoro se termina en la misma operación y la respuesta trae `meta.pomodoro_terminado` (una sesión terminada). Reabrir o editar otros campos no toca las sesiones.
 - Errores: 400 (sin campos: `errores.cuerpo`; o campos inválidos), 401, 403, 404, 415
 
 ### DELETE /api/v1/tareas/{uuid} — Eliminar tarea (RF-16, RF-17)
 - Rol: Usuario registrado
 - Eliminación **lógica** (ADR-010): la tarea pasa a `estado = 'inactivo'`, deja de aparecer y responde 404 de ahí en adelante. No se puede restaurar en la v1.
 - Respuesta 200: `{ "ok": true, "mensaje": "Tarea eliminada." }`
+- *(Iteración 11, RN-11)* Sus sesiones de pomodoro **se conservan**. Si tenía el pomodoro en curso, se termina en la misma operación y la respuesta trae `meta.pomodoro_terminado`.
 - Errores: 401, 403, 404
+
+---
+
+## Pomodoro (iteración 11)
+
+Todos exigen sesión (401) y los `POST`, el token CSRF (403). **Ninguno lee el cuerpo:** inicio, fin y duración salen del reloj de la base de datos (RN-07, ADR-019); si el cliente envía tiempos, se ignoran. Fechas en ISO 8601 con `-05:00`.
+
+**Sesión en curso:**
+```json
+{ "id": "<uuid>", "tarea": { "id": "<uuid>", "titulo": "Pagar arriendo" },
+  "inicio": "2026-12-21T09:00:00-05:00", "fin_planeado": "2026-12-21T09:25:00-05:00",
+  "duracion_planeada_segundos": 1500, "resultado": "en_curso", "numero_en_ciclo": 2,
+  "segundos_restantes": 900, "ahora": "2026-12-21T09:10:00-05:00" }
+```
+`ahora` es la hora del servidor, para que el navegador corrija su reloj (RNF-22). `numero_en_ciclo` (1 a 4) es la posición en el ciclo del día en que empezó (RN-12).
+
+**Sesión terminada:** lo mismo sin `segundos_restantes` ni `ahora`, más `fin` y `duracion_segundos` (nunca más de 1500). `resultado` es `completado` o `interrumpido`. Si quedó `completado`, también `completados_en_ciclo` (1 a 4) y `descanso_minutos` (5, o 15 al completar el 4.º del ciclo).
+
+### POST /api/v1/tareas/{uuid}/pomodoros — Iniciar un pomodoro (RF-40, RF-41)
+- La tarea debe ser del usuario, estar activa y pendiente. Solo un pomodoro en curso por usuario, aunque tenga varias pestañas (lo garantiza un índice único de la base, RN-08).
+- Respuesta 201: `{ "ok": true, "mensaje": "Pomodoro iniciado.", "datos": sesión en curso }`
+- Errores: 401, 403, 404 ("No encontramos esa tarea."), 409 ("Esta tarea ya está completada. Reábrela para trabajar en ella." / "Ya tienes un pomodoro en curso en «Pagar arriendo».")
+
+### GET /api/v1/pomodoros/activo — Pomodoro en curso (RF-42, RF-43, RF-45)
+- Para recuperar el temporizador al recargar, abrir otra pestaña o volver a iniciar sesión.
+- Antes de responder cierra el pomodoro **vencido** (más de 25 min) como `completado` con 1500 s (RN-09). Si lo cerró en esta consulta, lo informa **una sola vez** en `meta.cerrado`, para el aviso «terminó mientras no estabas».
+- Respuesta 200: `{ "ok": true, "datos": sesión en curso | null, "meta"?: { "cerrado": sesión terminada } }`
+- Errores: 401
+
+### POST /api/v1/pomodoros/{uuid}/terminar — Terminar (RF-44)
+- La duración la calcula el servidor: `interrumpido` antes de 25 min, `completado` desde los 25 (nunca más de 1500 s). Un pomodoro vencido que se termina sin consultar antes el activo queda `completado` con 1500 s, no da 409.
+- Respuesta 200: `{ "ok": true, "mensaje": "Pomodoro completado." | "Pomodoro terminado.", "datos": sesión terminada }`
+- Errores: 401, 403, 404 ("No encontramos ese pomodoro."), 409 ("Este pomodoro ya terminó.": por ejemplo, si otra pestaña lo terminó primero)
 
 ---
 

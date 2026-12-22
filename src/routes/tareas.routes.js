@@ -19,6 +19,7 @@ import { validar } from "../middlewares/validar.js";
 import { metodoNoPermitido } from "../middlewares/no-encontrado.js";
 import { validarCrear, validarEditar, validarFiltrosLista } from "../validators/tarea.validator.js";
 import * as tareas from "../controllers/tareas.controller.js";
+import * as pomodoros from "../controllers/pomodoros.controller.js";
 
 const router = Router();
 
@@ -34,5 +35,10 @@ router.route("/:uuid")
     .patch(validar(validarEditar), tareas.editar)
     .delete(tareas.eliminar)
     .all(metodoNoPermitido(["GET", "PATCH", "DELETE"]));
+
+// Iteración 11: iniciar un pomodoro SOBRE una tarea (RF-40). Sin cuerpo: el inicio lo pone la base.
+router.route("/:uuid/pomodoros")
+    .post(pomodoros.iniciar)
+    .all(metodoNoPermitido(["POST"]));
 
 export default router;

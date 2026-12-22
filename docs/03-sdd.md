@@ -207,11 +207,11 @@ task-manager-web/
 │   │   ├── index.js         # ✅ 2 — monta todo bajo /api/v1 + /salud
 │   │   ├── auth.routes.js   # ✅ 7
 │   │   ├── tareas.routes.js # ✅ 4 — solo método + URL + middlewares + controlador (+ POST /:uuid/pomodoros en la 11)
-│   │   └── pomodoros.routes.js # ⏳ 11 — activo, terminar, resumen y exportar
+│   │   └── pomodoros.routes.js # 🔶 11 — activo y terminar ✅; resumen y exportar en el paso 4
 │   ├── controllers/
 │   │   ├── auth.controller.js   # ✅ 7
 │   │   ├── tareas.controller.js # ✅ 4 — lee la petición, llama al modelo, responde
-│   │   └── pomodoros.controller.js # ⏳ 11
+│   │   └── pomodoros.controller.js # 🔶 11 — iniciar, activo y terminar ✅; resumen y exportar en el paso 4
 │   ├── models/
 │   │   ├── usuario.model.js # ✅ 7
 │   │   ├── log-acceso.model.js # ✅ 7 — log_accesos (nunca lanza error)
@@ -235,7 +235,7 @@ task-manager-web/
 │       └── pomodoro.validator.js # ⏳ 11 — rango desde/hasta (máx. 366 días), formato, paginación
 ├── database/
 │   ├── schema.sql           # ✅ 6 — Creación de tablas (en la 11: + sesiones_pomodoro)
-│   ├── migraciones/         # ⏳ 11 — Cambios a bases que ya existen, cada uno con su reversión
+│   ├── migraciones/         # ✅ 11 — Cambios a bases que ya existen, cada uno con su reversión
 │   │   ├── 2026-12-21-sesiones-pomodoro.sql
 │   │   └── 2026-12-21-sesiones-pomodoro_revertir.sql
 │   ├── usuario-app.sql      # ✅ 6 — Usuario de la app con permisos mínimos
@@ -250,9 +250,9 @@ task-manager-web/
 │   ├── lista.test.js        # RF-12, RF-18, RF-19, RF-25, RF-26
 │   ├── errores.test.js      # 404/405/400/413/415, texto dañado, 500 sin detalles
 │   ├── sesion-pomodoro.test.js # ✅ 11 — el modelo, sin HTTP: RF-13, RF-40 a RF-47, RN-07 a RN-09, RN-11, RN-12
-│   ├── pomodoro.test.js     # ⏳ 11 — los endpoints: RF-40 a RF-45, RN-07 a RN-09, RN-11
+│   ├── pomodoro.test.js     # ✅ 11 — los endpoints: RF-40 a RF-45, RN-07 a RN-09, RN-11
 │   ├── exportar.test.js     # ⏳ 11 — RF-46, RF-47, RNF-21 (BOM, fórmulas, otros usuarios), con TZ=UTC
-│   └── zona-horaria.test.js # ⏳ 11 — RNF-23 con el proceso en Asia/Tokyo
+│   └── zona-horaria.test.js # ✅ 11 — RNF-23 con el proceso en Asia/Tokyo
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
 ├── .env.example             # ✅ Plantilla sin secretos (sí se sube)

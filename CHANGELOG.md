@@ -9,6 +9,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
+#### Agregado (paso 2, parte 3: endpoints)
+- **`POST /api/v1/tareas/{uuid}/pomodoros`** (iniciar), **`GET /api/v1/pomodoros/activo`** (con `meta.cerrado` si en esa consulta se cerró uno vencido) y **`POST /api/v1/pomodoros/{uuid}/terminar`**. Ninguno lee el cuerpo, así que los tiempos que mande el cliente se ignoran (RN-07). `pomodoros.controller.js` traduce los errores del modelo a 404/409 con los mensajes del SRS.
+- **Tiempo invertido en el detalle** (`GET /tareas/{uuid}`): `tiempo_invertido_segundos`, `pomodoros_completados` y `pomodoros_interrumpidos` (RF-13).
+- **RN-11 en una transacción:** eliminar o completar una tarea termina su pomodoro en curso en la misma operación. La respuesta trae `meta.pomodoro_terminado`. `tarea.model.js` bloquea la fila de la tarea (`FOR UPDATE`) antes que la sesión: un «iniciar» simultáneo espera y después ve la tarea ya eliminada.
+- **Pruebas:** `pomodoro.test.js` (24, por HTTP) y `zona-horaria.test.js` (4, con el proceso en Asia/Tokyo). Total: 216.
+- **`api.md` 1.8** con la sección Pomodoro, y peticiones nuevas en `api.http`.
+
+#### Cambiado (paso 2, parte 3)
+- `tarea.model.js`: `actualizar()` devuelve `{ tarea, pomodoroTerminado }` e `inactivar()` devuelve `{ pomodoroTerminado }` o `null`. Las dos corren en una transacción.
+- La prueba de los campos del detalle incluye los tres del tiempo invertido.
+- El mensaje de eliminar o completar sigue igual («Tarea eliminada.», «Tarea completada.»). El texto con los minutos guardados lo arma la interfaz con `meta.pomodoro_terminado` (paso 3).
+
 #### Agregado (paso 2, parte 2: modelo)
 - **`src/models/sesion-pomodoro.model.js`:** iniciar (`INSERT … SELECT`; el índice único decide «ya hay uno en curso»), activo, terminar, cerrar vencidos (RN-09), terminar el pomodoro de una tarea dentro de una transacción (RN-11), tiempo invertido (RF-13), resumen paginado y exportación por rango de días de Colombia (RF-46, RF-47). Todos los tiempos salen de `NOW()` en la base. El modelo devuelve `{ sesion }` o `{ error }`, y el controlador decide el código HTTP.
 - **Ciclo del descanso largo (RN-12)** calculado al leer, sin guardar nada: cuenta los completados del día en que empezó la sesión.

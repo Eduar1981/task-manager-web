@@ -184,6 +184,29 @@ Content-Type: application/json
   "completada": false
 }
 
+### ───────────── Pomodoro (iteración 11) ─────────────
+### Ninguno lleva cuerpo: los tiempos los pone el servidor (RN-07).
+### Reabre la tarea antes (el PATCH de arriba con "completada": false).
+
+### Iniciar un pomodoro en la tarea creada → 201 (409 si ya hay uno en curso)
+# @name pomodoro
+POST {{base}}/tareas/{{crear.response.body.datos.id}}/pomodoros
+X-CSRF-Token: {{csrf}}
+
+### Pomodoro activo → 200 con segundos_restantes (null si no hay)
+GET {{base}}/pomodoros/activo
+
+### Terminar → 200 interrumpido (o completado si ya pasaron 25 min)
+POST {{base}}/pomodoros/{{pomodoro.response.body.datos.id}}/terminar
+X-CSRF-Token: {{csrf}}
+
+### Terminar otra vez → 409 "Este pomodoro ya terminó."
+POST {{base}}/pomodoros/{{pomodoro.response.body.datos.id}}/terminar
+X-CSRF-Token: {{csrf}}
+
+### Detalle con el tiempo invertido (tiempo_invertido_segundos, pomodoros_…)
+GET {{base}}/tareas/{{crear.response.body.datos.id}}
+
 ### ───────────── Eliminar ─────────────
 ### Eliminar (lógico) → 200
 DELETE {{base}}/tareas/{{crear.response.body.datos.id}}

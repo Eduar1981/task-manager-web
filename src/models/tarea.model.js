@@ -17,6 +17,7 @@
 
 import { randomUUID } from "node:crypto";
 import { pool } from "../config/db.js";
+import * as Sesiones from "./sesion-pomodoro.model.js";
 
 // Misma forma que la tabla `tareas` (03-sdd.md §4.2).
 /** @typedef {{id:number, uuid:string, usuario_id:number, titulo:string, descripcion:string|null, prioridad:string, fecha_inicio:string, fecha_fin_estimada:string|null, completada:boolean, completada_en:Date|null, estado:"activo"|"inactivo", creado_en:Date, actualizado_en:Date|null}} Tarea */
@@ -126,13 +127,51 @@ export async function crear(usuarioId, datos) {
     return buscar(uuid, usuarioId);
 }
 
+// ---------- Transacciones (iteración 11, RN-11) ----------
+
+/**
+ * Ejecuta `trabajo(conexion)` dentro de una transacción: o se guarda todo, o nada.
+ * En PHP la conexión es una por petición y basta $pdo->beginTransaction(). Aquí hay un
+ * POOL compartido: cada pool.execute() puede ir por otra conexión, así que se pide UNA
+ * prestada, todo se hace con ella y se devuelve SIEMPRE (finally), pase lo que pase.
+ */
+async function enTransaccion(trabajo) {
+    const conexion = await pool.getConnection();
+    try {
+        await conexion.beginTransaction();
+        const resultado = await trabajo(conexion);
+        await conexion.commit();
+        return resultado;
+    } catch (error) {
+        await conexion.rollback();
+        throw error;
+    } finally {
+        conexion.release();
+    }
+}
+
+/**
+ * Id de la tarea activa del usuario, BLOQUEANDO su fila hasta el COMMIT (FOR UPDATE).
+ * Primero la tarea y luego su sesión, siempre en ese orden: un "iniciar pomodoro" que
+ * llegue al mismo tiempo espera, y después ve la tarea ya eliminada o completada.
+ */
+async function bloquearTarea(conexion, uuid, usuarioId) {
+    const [filas] = await conexion.execute(
+        "SELECT id FROM tareas WHERE uuid = ? AND usuario_id = ? AND estado = 'activo' FOR UPDATE",
+        [uuid, usuarioId],
+    );
+    return filas[0]?.id ?? null;
+}
+
 // Campos que se pueden cambiar con UPDATE (lista blanca, como el validador).
 const CAMPOS_EDITABLES = ["titulo", "descripcion", "prioridad", "fecha_inicio", "fecha_fin_estimada"];
 
 /**
  * Aplica cambios ya validados a una tarea activa del usuario.
  * ADR-013: el cierre real (completada_en) se guarda al completar y se borra al reabrir.
- * @returns {Promise<Tarea|null>} la tarea actualizada, o null si no existe
+ * RN-11: al COMPLETARLA, su pomodoro en curso se termina en la misma transacción.
+ * Reabrirla o editar otros campos no toca las sesiones.
+ * @returns {Promise<{tarea: Tarea, pomodoroTerminado: object|null}|null>} null si no existe
  */
 export async function actualizar(uuid, usuarioId, cambios) {
     const asignaciones = [];
@@ -160,24 +199,32 @@ export async function actualizar(uuid, usuarioId, cambios) {
 
     asignaciones.push("actualizado_en = NOW()");
 
-    await pool.execute(
-        `UPDATE tareas SET ${asignaciones.join(", ")} WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`,
-        [...valores, uuid, usuarioId],
-    );
-    return buscar(uuid, usuarioId);
+    const pomodoroTerminado = await enTransaccion(async (conexion) => {
+        const id = await bloquearTarea(conexion, uuid, usuarioId);
+        if (id === null) return null;
+        const terminado = cambios.completada === true
+            ? await Sesiones.terminarEnCursoDeTarea(conexion, id, usuarioId)
+            : null;
+        await conexion.execute(`UPDATE tareas SET ${asignaciones.join(", ")} WHERE id = ?`, [...valores, id]);
+        return terminado;
+    });
+    const tarea = await buscar(uuid, usuarioId);
+    return tarea ? { tarea, pomodoroTerminado } : null;
 }
 
 /**
  * Eliminación LÓGICA (ADR-010): la tarea queda con estado 'inactivo' y deja de verse.
  * No es un DELETE: el usuario de la base ni siquiera tiene permiso de borrar filas.
- * @returns {Promise<boolean>} true si se inactivó, false si no existía
+ * RN-11: sus sesiones se conservan, y si tiene el pomodoro en curso se termina en la
+ * misma transacción (o se eliminan las dos cosas, o ninguna).
+ * @returns {Promise<{pomodoroTerminado: object|null}|null>} null si no existía o era ajena
  */
 export async function inactivar(uuid, usuarioId) {
-    const [resultado] = await pool.execute(
-        `UPDATE tareas SET estado = 'inactivo', actualizado_en = NOW()
-         WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'`,
-        [uuid, usuarioId],
-    );
-    // affectedRows: cuántas filas cumplieron el WHERE (0 = no existía o era ajena).
-    return resultado.affectedRows === 1;
+    return enTransaccion(async (conexion) => {
+        const id = await bloquearTarea(conexion, uuid, usuarioId);
+        if (id === null) return null;
+        const pomodoroTerminado = await Sesiones.terminarEnCursoDeTarea(conexion, id, usuarioId);
+        await conexion.execute("UPDATE tareas SET estado = 'inactivo', actualizado_en = NOW() WHERE id = ?", [id]);
+        return { pomodoroTerminado };
+    });
 }

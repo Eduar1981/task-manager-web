@@ -120,7 +120,9 @@ describe("Ver y editar (RF-13, RF-14)", () => {
         const r = await ana.get(`/tareas/${tarea.id}`);
         assert.equal(r.status, 200);
         assert.deepEqual(Object.keys(r.body.datos).sort(),
-            ["actualizado_en", "completada", "completada_en", "creado_en", "descripcion", "fecha_fin_estimada", "fecha_inicio", "id", "prioridad", "titulo", "vencida"]);
+            ["actualizado_en", "completada", "completada_en", "creado_en", "descripcion", "fecha_fin_estimada", "fecha_inicio", "id",
+                // Iteración 11 (RF-13): el detalle trae el tiempo invertido.
+                "pomodoros_completados", "pomodoros_interrumpidos", "prioridad", "tiempo_invertido_segundos", "titulo", "vencida"]);
     });
 
     it("editar cambia solo lo enviado, persiste y pone actualizado_en", async () => {
