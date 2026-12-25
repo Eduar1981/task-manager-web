@@ -19,12 +19,27 @@ CREATE TABLE IF NOT EXISTS usuarios (
   nombre VARCHAR(100) NOT NULL,
   correo VARCHAR(150) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
+  -- Iteración 11 (ADR-021): configuración general del pomodoro. NULL = valores de fábrica.
+  pomodoro_trabajo_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
+  pomodoro_descanso_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
+  pomodoro_descanso_largo_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
+  pomodoro_ciclo TINYINT UNSIGNED NULL DEFAULT NULL,
   estado VARCHAR(8) NOT NULL DEFAULT 'activo',
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   actualizado_en DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT uq_usuarios_uuid UNIQUE (uuid),
   CONSTRAINT uq_usuarios_correo UNIQUE (correo),
   CONSTRAINT chk_usuarios_estado CHECK (estado IN ('activo', 'inactivo')),
+  -- Las cuatro o ninguna. Un CHECK acepta cuando la condición da NULL: por eso IS NOT NULL en las cuatro.
+  CONSTRAINT chk_usuarios_pomodoro CHECK (
+    (pomodoro_trabajo_minutos IS NULL AND pomodoro_descanso_minutos IS NULL
+     AND pomodoro_descanso_largo_minutos IS NULL AND pomodoro_ciclo IS NULL)
+    OR
+    (pomodoro_trabajo_minutos IS NOT NULL AND pomodoro_descanso_minutos IS NOT NULL
+     AND pomodoro_descanso_largo_minutos IS NOT NULL AND pomodoro_ciclo IS NOT NULL
+     AND pomodoro_trabajo_minutos BETWEEN 1 AND 120 AND pomodoro_descanso_minutos BETWEEN 1 AND 60
+     AND pomodoro_descanso_largo_minutos BETWEEN 1 AND 60 AND pomodoro_ciclo BETWEEN 2 AND 10)
+  ),
   INDEX idx_usuarios_estado (estado)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -39,6 +54,11 @@ CREATE TABLE IF NOT EXISTS tareas (
   fecha_fin_estimada DATE NULL,
   completada TINYINT(1) NOT NULL DEFAULT 0,
   completada_en DATETIME NULL,
+  -- Iteración 11 (ADR-021): configuración propia del pomodoro. NULL = usa la general del usuario.
+  pomodoro_trabajo_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
+  pomodoro_descanso_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
+  pomodoro_descanso_largo_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
+  pomodoro_ciclo TINYINT UNSIGNED NULL DEFAULT NULL,
   estado VARCHAR(8) NOT NULL DEFAULT 'activo',
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   actualizado_en DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
@@ -47,6 +67,15 @@ CREATE TABLE IF NOT EXISTS tareas (
     REFERENCES usuarios(id) ON DELETE RESTRICT,
   CONSTRAINT chk_tareas_estado CHECK (estado IN ('activo', 'inactivo')),
   CONSTRAINT chk_tareas_fechas CHECK (fecha_fin_estimada IS NULL OR fecha_fin_estimada >= fecha_inicio),
+  CONSTRAINT chk_tareas_pomodoro CHECK (
+    (pomodoro_trabajo_minutos IS NULL AND pomodoro_descanso_minutos IS NULL
+     AND pomodoro_descanso_largo_minutos IS NULL AND pomodoro_ciclo IS NULL)
+    OR
+    (pomodoro_trabajo_minutos IS NOT NULL AND pomodoro_descanso_minutos IS NOT NULL
+     AND pomodoro_descanso_largo_minutos IS NOT NULL AND pomodoro_ciclo IS NOT NULL
+     AND pomodoro_trabajo_minutos BETWEEN 1 AND 120 AND pomodoro_descanso_minutos BETWEEN 1 AND 60
+     AND pomodoro_descanso_largo_minutos BETWEEN 1 AND 60 AND pomodoro_ciclo BETWEEN 2 AND 10)
+  ),
   INDEX idx_tareas_usuario (usuario_id, estado, completada, fecha_fin_estimada)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -65,7 +94,8 @@ CREATE TABLE IF NOT EXISTS log_accesos (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Iteración 11: sesiones de pomodoro (RF-40 a RF-47, ADR-019). En una base que ya existe
--- se agrega con database/migraciones/2026-12-21-sesiones-pomodoro.sql (misma definición).
+-- se agrega con database/migraciones/2026-12-21-sesiones-pomodoro.sql, y las columnas de la
+-- configuración (en usuarios, tareas y esta tabla) con 2026-12-24-configuracion-pomodoro.sql (ADR-021).
 CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   uuid CHAR(36) NOT NULL,
@@ -73,6 +103,10 @@ CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
   tarea_id INT UNSIGNED NOT NULL,
   inicio DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   duracion_planeada_segundos SMALLINT UNSIGNED NOT NULL DEFAULT 1500,
+  -- Copia de lo que usó la sesión (RN-13): cambiar la configuración después no la toca.
+  descanso_planeado_segundos SMALLINT UNSIGNED NOT NULL DEFAULT 300,
+  descanso_largo_planeado_segundos SMALLINT UNSIGNED NOT NULL DEFAULT 900,
+  pomodoros_por_ciclo TINYINT UNSIGNED NOT NULL DEFAULT 4,
   fin DATETIME NULL,
   duracion_segundos SMALLINT UNSIGNED NULL,
   resultado VARCHAR(12) NOT NULL DEFAULT 'en_curso',
@@ -98,6 +132,12 @@ CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
   ),
   CONSTRAINT chk_sesiones_pomodoro_duracion CHECK (duracion_segundos IS NULL OR duracion_segundos <= duracion_planeada_segundos),
   CONSTRAINT chk_sesiones_pomodoro_estado CHECK (estado IN ('activo', 'inactivo')),
+  CONSTRAINT chk_sesiones_pomodoro_planeado CHECK (
+    duracion_planeada_segundos BETWEEN 60 AND 7200
+    AND descanso_planeado_segundos BETWEEN 60 AND 3600
+    AND descanso_largo_planeado_segundos BETWEEN 60 AND 3600
+    AND pomodoros_por_ciclo BETWEEN 2 AND 10
+  ),
   INDEX idx_sesiones_pomodoro_usuario (usuario_id, resultado, inicio),
   INDEX idx_sesiones_pomodoro_tarea (tarea_id, resultado)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

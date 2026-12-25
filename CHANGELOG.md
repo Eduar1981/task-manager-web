@@ -9,6 +9,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
+#### Agregado (paso 3, parte 1: base de datos de la configuración)
+- **Migración `database/migraciones/2026-12-24-configuracion-pomodoro.sql`** y su reversión `…_revertir.sql`. Agrega 4 columnas `pomodoro_*` en `usuarios` y en `tareas`, con `chk_usuarios_pomodoro` y `chk_tareas_pomodoro` («las cuatro o ninguna», con `IS NOT NULL`), y 3 columnas de copia en `sesiones_pomodoro`, con `chk_sesiones_pomodoro_planeado`. Las sesiones guardadas quedan con 300, 900 y 4. Se puede repetir: `ADD COLUMN IF NOT EXISTS`, y las reglas se quitan y se vuelven a crear (MariaDB; avisa que MySQL 8 no lo tiene). La reversión borra la configuración y la copia, pero no los tiempos trabajados.
+- **`schema.sql`:** las mismas columnas y reglas, para las bases nuevas.
+- Sin cambios de permisos: `SELECT, INSERT, UPDATE` sobre `task_manager.*` cubre las columnas nuevas.
+- **Verificada por Eduar en `task_manager_test` (2026-12-24):** se aplica, se repite y se revierte sin errores; 75 de 75 casos con el usuario de la app (cada columna vacía por separado, rangos, copia en la sesión, prioridad y restablecer); `npm test` 216 de 216. Aún no se aplica en la base real.
+
 #### Cambiado (paso 3, segunda vuelta del diseño, aprobada por Eduar el 2026-12-24: ámbito 1.6, SRS 1.8, SDD 1.20, guía 1.12, ADR-021)
 - **Aprobado:** el diseño con columnas en `tareas` y `usuarios` (ADR-021 pasa a Aceptada), PA-15 con la opción A y los mockups, con los ajustes de abajo.
 - **Corregido el CHECK «las cuatro o ninguna» (revisión de Eduar):** un CHECK acepta la fila cuando su condición da NULL. Sin `IS NOT NULL`, una fila con una sola columna vacía daba «falso OR NULL» = NULL y pasaba. Ahora la segunda rama exige `IS NOT NULL` en las cuatro columnas además de los rangos. Las pruebas cubren por separado cada caso con una sola columna vacía.
