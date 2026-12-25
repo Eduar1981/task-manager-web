@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.5 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.6 | 2026-12-24 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -14,6 +14,7 @@
 | 1.3 | 2026-12-09 | API bajo `/api/v1` según el estándar (ADR-011); eliminación lógica (ADR-010) y registro de accesos (ADR-012) incluidos en el alcance; el objetivo 2 indica el número real de endpoints | Alcance: API, Tareas, Seguridad |
 | 1.4 | 2026-12-09 | Fechas de la tarea (ADR-013): inicio obligatorio, fin estimada y cierre real. Token CSRF en seguridad (ADR-014). Se agrega el documento de iteraciones (`iteraciones.md`) | Alcance: Organización, Seguridad, Documentación |
 | 1.5 | 2026-12-21 | Decisión de Eduar: **pomodoro por tarea** (iteración 11), antes de la documentación final (10) y de publicar (9). Nuevo módulo POMODORO, objetivo 10, fase y riesgo R-07. Las notificaciones del navegador del pomodoro entran al alcance; las de correo, push o WhatsApp siguen fuera | Alcance: POMODORO; objetivos; fuera de alcance; fases; R-07 |
+| 1.6 | 2026-12-24 | Decisión de Eduar: las **duraciones del pomodoro son configurables** (trabajo, descanso, descanso largo y cada cuántos pomodoros), por tarea o para todas las tareas del usuario, desde el modal «Tomar tiempo» (ADR-021). Sale de «Fuera de alcance» «cambiar sus duraciones» y entra el **inicio automático**, que no se hará en esta versión | Alcance: POMODORO; fuera de alcance |
 
 ---
 
@@ -61,7 +62,7 @@ No hay rol de administrador en esta versión.
 | API | API REST JSON bajo `/api/v1`, con el formato del estándar de APIs de Shonna Tech (ADR-011) |
 | Diseño | Guía de estilo UI (identidad, colores, tipografía, componentes, design tokens) y mockups de las pantallas |
 | UI — Frontend | Interfaz web responsiva en HTML + CSS + Alpine.js + Fetch, servida por el mismo servidor Express |
-| POMODORO | Pomodoro de 25 min por tarea con descanso de 5 o 15 min; un solo pomodoro activo por usuario; tiempo medido por el servidor y recuperable al recargar o volver a iniciar sesión; tiempo invertido en el detalle; aviso dentro de la página (y del sistema, si hay permiso); exportación a CSV y JSON para la hoja de tiempos (ADR-019, ADR-020) |
+| POMODORO | Pomodoro por tarea con duraciones configurables en el modal «Tomar tiempo» (de fábrica: 25 min de trabajo, descanso de 5 y descanso largo de 15 cada 4 pomodoros), guardadas solo para esa tarea o para todas las del usuario; un solo pomodoro activo por usuario; tiempo medido por el servidor y recuperable al recargar o volver a iniciar sesión; tiempo invertido en el detalle; aviso dentro de la página (y del sistema, si hay permiso); exportación a CSV y JSON para la hoja de tiempos (ADR-019, ADR-020) |
 | Base de datos | MySQL/MariaDB (local en XAMPP, remota en Hostinger) |
 | Calidad | Validaciones, manejo centralizado de errores, pruebas automáticas |
 | Seguridad | Contraseñas con hash, JWT en cookie httpOnly, variables de entorno, consultas preparadas, registro de accesos (ADR-012), token CSRF (ADR-014) |
@@ -73,7 +74,8 @@ No hay rol de administrador en esta versión.
 - Tareas compartidas entre usuarios o equipos.
 - Recuperación de contraseña por correo.
 - Notificaciones por correo, push o WhatsApp. *(El aviso del navegador al terminar un pomodoro sí está incluido.)*
-- Pausar un pomodoro, cambiar sus duraciones o guardar los descansos.
+- Pausar un pomodoro o guardar los descansos.
+- Inicio automático del descanso o del siguiente pomodoro: siempre los empieza el usuario.
 - Escribir directo en la hoja de tiempos (conector con credenciales): por ahora se exporta un archivo.
 - Adjuntar archivos a las tareas.
 - Aplicación móvil nativa.

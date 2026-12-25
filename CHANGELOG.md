@@ -9,6 +9,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
+#### Cambiado (paso 3, segunda vuelta del diseño, aprobada por Eduar el 2026-12-24: ámbito 1.6, SRS 1.8, SDD 1.20, guía 1.12, ADR-021)
+- **Aprobado:** el diseño con columnas en `tareas` y `usuarios` (ADR-021 pasa a Aceptada), PA-15 con la opción A y los mockups, con los ajustes de abajo.
+- **Corregido el CHECK «las cuatro o ninguna» (revisión de Eduar):** un CHECK acepta la fila cuando su condición da NULL. Sin `IS NOT NULL`, una fila con una sola columna vacía daba «falso OR NULL» = NULL y pasaba. Ahora la segunda rama exige `IS NOT NULL` en las cuatro columnas además de los rangos. Las pruebas cubren por separado cada caso con una sola columna vacía.
+- **«Restablecer valores» (RF-51):** si la tarea tiene valores propios, vuelve a los generales (o a los de fábrica, si no hay generales) y, al iniciar, deja sus 4 columnas en NULL (`{ restablecer: true }`). Si no tiene, carga los de fábrica como un cambio normal. El texto dice a cuáles vuelve. El botón se deshabilita cuando no hay nada que restablecer.
+- **Modal en móvil:** cabecera fija, cuerpo con desplazamiento y pie fijo con «Iniciar pomodoro» y «Cancelar», siempre visibles, también a 360 × 640 y con el teclado abierto (alto visible con `visualViewport`). Dos mockups nuevos a 360 × 640 (desplazado y con el teclado), por aprobar.
+- **«Iniciar» pasa a «Tomar tiempo»** en la lista, el menú ⋮ y «Más detalles»; la columna Opciones pasa a 208 px (siguen 5 columnas).
+- **Modal «Tomar tiempo»** (RF-50, RF-51): trabajo 25 (1 a 120 min), descanso 5 (1 a 60), descanso largo 15 (1 a 60) y descanso largo cada 4 pomodoros (2 a 10). Tiene help text y validación en tiempo real y en el servidor, y el foco inicial está en «Iniciar pomodoro». Los cambios se guardan en «Solo esta tarea» (por defecto) o en «Todas mis tareas», y hay un botón «Restablecer valores». Sin inicio automático.
+- **Prioridad y copia (RN-13, ADR-021):** tarea > general del usuario > fábrica. Cada sesión guarda una copia de lo que usó, así que cambiar los valores no toca el pomodoro en curso ni las sesiones guardadas. RN-07, RN-09, RN-12, RF-40, RF-43, RF-44 y RF-49 dejan de suponer 25 min y 4 pomodoros.
+- **Diseño de base de datos:** 4 columnas `pomodoro_*` que admiten NULL en `tareas` y en `usuarios`, con un CHECK «las cuatro o ninguna»; 3 columnas de copia y un CHECK de rangos en `sesiones_pomodoro`.
+- **Ciclo con tareas de ciclos distintos (PA-15, opción A):** un contador del usuario y del día; cada sesión completada usa su propio ciclo, y al llegar a él toca el descanso largo y el contador vuelve a 0.
+- **API propuesta:** `GET /tareas/{uuid}/configuracion-pomodoro` y un cuerpo opcional `{ configuracion, guardar_en }` en `POST /tareas/{uuid}/pomodoros`.
+- **Ojo de la contraseña:** sin `aria-pressed`; mockups móviles de P-01 y P-02.
+- **Lienzo:** los 4 mockups de la lista se actualizaron con «Tomar tiempo»; nuevos el modal (escritorio al abrir y con error, móvil con cambios) y P-01 y P-02 con el ojo.
+- La cuenta `prueba@tareas.local` se queda inactiva y no se borra (decisión de Eduar); no tiene tareas, pomodoros ni accesos.
+
+#### Cambiado (paso 3, diseño por aprobar: SRS 1.7 y guía 1.11)
+- **Migración aplicada en la base real** `task_manager` (2026-12-24, por Eduar, con respaldo previo verificado). El archivo era el mismo que se probó en `task_manager_test` (sin cambios desde el commit 2acedc2).
+- **Botón «Iniciar» visible** en cada tarea pendiente de la lista (RF-48 modificado): en escritorio, junto al ⋮ en la columna Opciones; en móvil, en la tarjeta; 44 px de alto. En la tarea en curso se cambia por el tiempo restante, y en las demás queda deshabilitado (`aria-disabled`) con el motivo. Sigue también en el ⋮ y en «Más detalles».
+- **Mostrar u ocultar la contraseña** en el inicio de sesión y el registro (RF-37 nuevo): botón de ojo de 44 px, `aria-label` y `aria-pressed` que cambian, usable con teclado, sin borrar lo escrito.
+- Guía de diseño: componentes «Botón «Iniciar» en la lista» y «Campo de contraseña»; anchos de la tabla (Opciones 168 px, Fechas 170 px); orden de tabulación de la fila y del login.
+- Lienzo de diseño: 4 mockups nuevos de la lista (sin pomodoro y con uno en curso, en escritorio y móvil), por aprobar. Los aprobados de P-03 y P-09 no cambian.
+
 #### Agregado (paso 2, parte 3: endpoints)
 - **`POST /api/v1/tareas/{uuid}/pomodoros`** (iniciar), **`GET /api/v1/pomodoros/activo`** (con `meta.cerrado` si en esa consulta se cerró uno vencido) y **`POST /api/v1/pomodoros/{uuid}/terminar`**. Ninguno lee el cuerpo, así que los tiempos que mande el cliente se ignoran (RN-07). `pomodoros.controller.js` traduce los errores del modelo a 404/409 con los mensajes del SRS.
 - **Tiempo invertido en el detalle** (`GET /tareas/{uuid}`): `tiempo_invertido_segundos`, `pomodoros_completados` y `pomodoros_interrumpidos` (RF-13).

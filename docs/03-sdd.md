@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.19 | 2026-12-22 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.20 | 2026-12-24 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -24,6 +24,7 @@
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
 | 1.16 | 2026-12-21 | **Etapa 9, preparación:** modo mantenimiento con la variable `MANTENIMIENTO` (middleware `mantenimiento.js` y página `503.html`, §3, §7, §8, §12.2); los archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto (`registrar-error.js`, `verificar-csrf.js`, `log-acceso.model.js`…, §3); `schema.sql` ya no crea el usuario de prueba | RNF-05, RNF-07 |
+| 1.20 | 2026-12-24 | **Iteración 11, configuración del pomodoro (diseño aprobado por Eduar el 2026-12-24; migración `2026-12-24-configuracion-pomodoro.sql`):** cuatro columnas `pomodoro_*` que admiten NULL en `tareas` y en `usuarios`, con un CHECK «las cuatro o ninguna» y los límites; en `sesiones_pomodoro`, una copia de lo que se usó (`descanso_planeado_segundos`, `descanso_largo_planeado_segundos`, `pomodoros_por_ciclo`) (§4, **ADR-021**). El servidor resuelve la prioridad tarea > usuario > fábrica en el mismo `INSERT … SELECT` que inicia, y guarda la configuración en la misma transacción. Valores de fábrica y límites en `src/config/pomodoro.js`. El ciclo pasa a un contador del usuario y del día con el ciclo de cada sesión (§4.5, PA-15 opción A). El CHECK «las cuatro o ninguna» exige `IS NOT NULL` en las cuatro, porque un CHECK que da NULL se acepta (corrección de Eduar). «Restablecer valores» vuelve a los generales y quita los valores propios de la tarea (`{ restablecer: true }`), o carga los de fábrica. En móvil, el modal se desplaza y deja sus botones siempre visibles, también con el teclado abierto (§2.4). `POST /tareas/{uuid}/pomodoros` acepta un cuerpo opcional y hay un endpoint nuevo `GET /tareas/{uuid}/configuracion-pomodoro` (§5). Componente `tomar-tiempo.js` (§2.4) | RF-40, RF-43, RF-44, RF-48 a RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.19 | 2026-12-22 | **Iteración 11, modelo:** el modelo se llama `sesion-pomodoro.model.js`, como su tabla (igual que `log-acceso.model.js`), y tiene sus propias pruebas `sesion-pomodoro.test.js`; el ciclo del descanso largo cuenta el **día del inicio de la sesión** y solo los completados que empezaron antes que ella, no `CURDATE()`, para que el de las 11:50 p. m. cuente para su día (§4.5); terminar no cierra vencidos antes, porque su fórmula ya cierra un vencido igual que RN-09 (§4.2); un CHECK que falla en MariaDB se reconoce por `errno` 4025 y no por `code` (§9) | RF-44, RN-09, RN-12 |
 | 1.18 | 2026-12-21 | **Iteración 11, base de datos (revisión de Eduar):** se corrige la regla `chk_sesiones_pomodoro_cierre` (la versión 1.17 aceptaba una sesión cerrada sin fin o sin duración); la migración se fecha el 2026-12-21; se documenta que `CREATE TABLE IF NOT EXISTS` no actualiza una tabla existente y que las llaves foráneas no usan `CASCADE` ni `SET NULL` por la columna generada (§4.3) | RF-44, RN-07 |
 | 1.17 | 2026-12-21 | **Iteración 11, pomodoro (diseño):** tabla `sesiones_pomodoro` con un solo pomodoro en curso por usuario garantizado por un índice único sobre una columna generada, y migración con su reversión (§4); cinco endpoints nuevos y tiempo invertido en el detalle de la tarea (§5); el reloj del servidor manda y el pomodoro vencido se cierra al leerlo (**ADR-019**); exportación CSV/JSON como archivo, con BOM y protección contra fórmulas (**ADR-020**, §6); store `pomodoro`, sincronización entre pestañas y avisos del navegador (§2.4); pie fijo que no tapa la lista (§2.4); ciclo del descanso largo calculado por el servidor; **zona horaria de Colombia** documentada y exigida aunque la base esté en UTC (§4.5); pruebas nuevas, también de zona horaria y del cierre de vencidos antes del total y la exportación (§9) | RF-13, RF-16, RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 |
@@ -134,7 +135,8 @@ sequenceDiagram
 | `js/componentes/auth.js` | Componentes de login y registro |
 | `js/componentes/avisos.js` | Avisos (toasts) de éxito y error: `Alpine.store('avisos')`, que cualquier componente usa, y el componente que los dibuja |
 | `js/utilidades/fechas.js` | Fecha de hoy en Colombia y fechas en formato es-CO |
-| `js/componentes/pomodoro.js` | *(Iteración 11)* `Alpine.store('pomodoro')`: el pomodoro activo, el descanso y la cuenta regresiva, que cualquier componente consulta (la lista lo usa para deshabilitar «Iniciar pomodoro»). Componentes de la **barra del pomodoro**, el **aviso al terminar** y la confirmación de «Terminar». Ver «Temporizador» abajo |
+| `js/componentes/pomodoro.js` | *(Iteración 11)* `Alpine.store('pomodoro')`: el pomodoro activo, el descanso y la cuenta regresiva, que cualquier componente consulta (la lista lo usa para deshabilitar «Tomar tiempo»). Componentes de la **barra del pomodoro**, el **aviso al terminar** y la confirmación de «Terminar». Ver «Temporizador» abajo |
+| `js/componentes/tomar-tiempo.js` | *(Iteración 11, SDD 1.20)* Modal «Tomar tiempo» (RF-50, RF-51): pide `GET /tareas/{uuid}/configuracion-pomodoro`, valida en tiempo real con los límites que trae esa respuesta (los mismos del validador), muestra «Guardar los cambios en» solo si algún valor cambió, «Restablecer valores» con los de fábrica que trae la respuesta, y el foco inicial en «Iniciar pomodoro». Al iniciar envía `{ configuracion, guardar_en }` solo si hubo cambios, o `{ restablecer: true }` si la tarea tenía valores propios y se restablecieron (ADR-021 §7). **En móvil** (hoja inferior): el modal es una columna flex con `max-height` igual al alto *visible* de la pantalla; la cabecera y el pie con «Iniciar pomodoro» y «Cancelar» no se encogen (`flex-shrink: 0`) y solo el cuerpo se desplaza (`overflow-y: auto`, `overscroll-behavior: contain`). El alto visible sale de `window.visualViewport` (evento `resize`), que es el que se achica cuando se abre el teclado, en la variable CSS `--alto-visible`; sin `visualViewport` se usa `100dvh`. Así los botones quedan encima del teclado. Al enfocar un campo se llama a `scrollIntoView({ block: "nearest" })` y el cuerpo tiene `scroll-padding-bottom`, para que el campo no quede debajo del pie (WCAG 2.4.11). La página de fondo no se desplaza mientras el modal está abierto |
 | `js/componentes/exportar-tiempos.js` | *(Iteración 11)* Modal «Exportar tiempos»: rango de fechas, formato, resumen (RF-47) y descarga con `fetch` + `Blob` |
 | `js/utilidades/tiempo.js` | *(Iteración 11)* Formatos de duración: `18:42` (cuenta regresiva), «6 min 18 s», «1 h 15 min» |
 | `js/utilidades/alertas.js` | *(Iteración 11)* Sonido corto con la Web Audio API (sin archivo de audio) y notificación del sistema con la Notification API, ambos opcionales: si fallan, el aviso dentro de la página ya se mostró (RF-49) |
@@ -142,13 +144,13 @@ sequenceDiagram
 
 **Temporizador del pomodoro (RNF-22, ADR-019):**
 - El navegador **no cuenta segundos**. Al recibir el pomodoro guarda `fin_planeado` y el desfase con el reloj del servidor (`desfase = ahora_del_servidor - Date.now()`). Cada 250 ms calcula `restante = fin_planeado - (Date.now() + desfase)` y actualiza la barra y el título de la pestaña. Si el navegador frena el intervalo en una pestaña de fondo, al volver el cálculo sigue siendo exacto.
-- Al llegar a 0 llama a `POST /pomodoros/{uuid}/terminar`; el servidor decide que quedó `completado` y la duración (nunca más de 1500 s). Luego se muestra el aviso (RF-49) y, si hay permiso, el sonido y la notificación.
+- Al llegar a 0 llama a `POST /pomodoros/{uuid}/terminar`; el servidor decide que quedó `completado` y la duración (nunca más de la planeada de esa sesión: 1500 s de fábrica). Luego se muestra el aviso (RF-49) y, si hay permiso, el sonido y la notificación.
 - **Recuperar:** al cargar la página, al volver a la pestaña (`visibilitychange`) y al recuperar la red se pide `GET /pomodoros/activo`. Si el servidor cerró uno vencido en esa consulta, lo informa en `meta.cerrado` y se avisa «terminó mientras no estabas» (RF-43).
 - **Varias pestañas:** un `BroadcastChannel('tareas-pomodoro')` avisa a las demás pestañas cuando una inicia o termina un pomodoro, para que todas muestren lo mismo sin esperar. La garantía real de «uno solo» está en la base de datos (RN-08).
 - **Descanso** (RN-10): solo en el navegador. Se guarda `{fin, largo}` en `localStorage` con la clave `tareas:descanso:<uuid del usuario>` para recuperarlo al recargar; se borra al cerrar sesión, como el borrador.
-- **Ciclo (RN-12):** el navegador no lo cuenta. El servidor entrega `numero_en_ciclo` (1 a 4) con el pomodoro y `descanso_minutos` (5 o 15) al terminarlo; así dos pestañas o dos dispositivos muestran el mismo número.
+- **Ciclo (RN-12):** el navegador no lo cuenta. El servidor entrega `numero_en_ciclo` y `pomodoros_por_ciclo` (el «2 de 4») con el pomodoro, y `descanso_minutos` (el corto o el largo de esa sesión) al terminarlo; así dos pestañas o dos dispositivos muestran el mismo número.
 - **Pie fijo que no tapa la lista (RF-48):** la barra del pomodoro y «Nueva tarea» van dentro de **un solo contenedor fijo** abajo (`.pie-fijo`). Un `ResizeObserver` mide su alto real (cambia si la barra aparece, si el texto se parte en dos líneas o con el zoom) y lo escribe en la variable CSS `--alto-pie`. La lista usa `padding-bottom: calc(var(--alto-pie) + 16px)` para que al final quede la última tarea completa por encima, y la página usa `scroll-padding-bottom` con el mismo valor para que lo que recibe el foco con Tab nunca quede debajo del pie (WCAG 2.2, 2.4.11 «Foco no tapado»). En escritorio la barra es una tarjeta abajo a la derecha y aplica la misma regla.
-- **Permiso de notificaciones:** nunca se pide al abrir la página. La barra muestra «Activar avisos del sistema» mientras el permiso esté sin decidir; el clic del usuario es el que lo pide. El sonido se habilita con el clic de «Iniciar pomodoro» (los navegadores no dejan sonar audio sin un gesto previo).
+- **Permiso de notificaciones:** nunca se pide al abrir la página. La barra muestra «Activar avisos del sistema» mientras el permiso esté sin decidir; el clic del usuario es el que lo pide. El sonido se habilita con el clic de «Iniciar pomodoro» del modal «Tomar tiempo» (los navegadores no dejan sonar audio sin un gesto previo).
 
 Reglas:
 - La lógica va en archivos `.js` registrados con `Alpine.data()`, **no** en expresiones largas dentro del HTML. Así el código queda ordenado y es compatible con la versión CSP de Alpine (ADR-009).
@@ -185,6 +187,7 @@ task-manager-web/
 │       │   ├── auth.js      # ✅ 7 — Formularios de login y registro con validación en tiempo real
 │       │   ├── sesion.js    # ✅ 7 — Nombre del usuario y «Cerrar sesión» en la cabecera
 │       │   ├── pomodoro.js  # ⏳ 11 — Store del pomodoro, barra, aviso al terminar y descanso
+│       │   ├── tomar-tiempo.js # ⏳ 11 — Modal «Tomar tiempo»: duraciones, dónde guardarlas e iniciar
 │       │   └── exportar-tiempos.js # ⏳ 11 — Modal «Exportar tiempos» (CSV/JSON)
 │       └── utilidades/
 │           ├── fechas.js    # ✅ 5B — Hoy en Colombia y formatos es-CO
@@ -196,7 +199,8 @@ task-manager-web/
 │   ├── server.js            # ✅ Arranca el servidor (listen) — punto de entrada
 │   ├── config/
 │   │   ├── env.js           # ✅ 4 — Lee y valida PORT y NODE_ENV (BD en la etapa 6)
-│   │   └── db.js            # ✅ 6 — Pool de conexiones mysql2
+│   │   ├── db.js            # ✅ 6 — Pool de conexiones mysql2
+│   │   └── pomodoro.js      # ⏳ 11 — Valores de fábrica (25, 5, 15, 4) y límites del pomodoro (ADR-021)
 │   ├── helpers/             # ✅ 2–3
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
 │   │   ├── fechas.js        # Fechas en hora de Colombia; validar AAAA-MM-DD
@@ -232,12 +236,14 @@ task-manager-web/
 │       ├── comunes.js       # ✅ 7 — Lo compartido por los validadores
 │       ├── auth.validator.js  # ✅ 7
 │       ├── tarea.validator.js # ✅ 3 — RF-20 a RF-24 y fechas (ADR-013)
-│       └── pomodoro.validator.js # ⏳ 11 — rango desde/hasta (máx. 366 días), formato, paginación
+│       └── pomodoro.validator.js # ⏳ 11 — configuración (RF-50: enteros dentro de los límites, guardar_en) y rango desde/hasta (máx. 366 días), formato, paginación
 ├── database/
 │   ├── schema.sql           # ✅ 6 — Creación de tablas (en la 11: + sesiones_pomodoro)
 │   ├── migraciones/         # ✅ 11 — Cambios a bases que ya existen, cada uno con su reversión
 │   │   ├── 2026-12-21-sesiones-pomodoro.sql
-│   │   └── 2026-12-21-sesiones-pomodoro_revertir.sql
+│   │   ├── 2026-12-21-sesiones-pomodoro_revertir.sql
+│   │   ├── 2026-12-24-configuracion-pomodoro.sql          # ⏳ 11 — ADR-021 (se crea al aprobar el diseño)
+│   │   └── 2026-12-24-configuracion-pomodoro_revertir.sql # ⏳ 11
 │   ├── usuario-app.sql      # ✅ 6 — Usuario de la app con permisos mínimos
 │   └── pasar-tareas-de-prueba.sql # ✅ 7 — Tareas del usuario de prueba a la cuenta real
 ├── storage/logs/            # ✅ 3 — errores técnicos, uno por día (en .gitignore)
@@ -284,6 +290,10 @@ erDiagram
         VARCHAR nombre
         VARCHAR correo UK
         VARCHAR password_hash
+        TINYINT pomodoro_trabajo_minutos
+        TINYINT pomodoro_descanso_minutos
+        TINYINT pomodoro_descanso_largo_minutos
+        TINYINT pomodoro_ciclo
         VARCHAR estado
         DATETIME creado_en
         DATETIME actualizado_en
@@ -299,6 +309,10 @@ erDiagram
         DATE fecha_fin_estimada
         TINYINT completada
         DATETIME completada_en
+        TINYINT pomodoro_trabajo_minutos
+        TINYINT pomodoro_descanso_minutos
+        TINYINT pomodoro_descanso_largo_minutos
+        TINYINT pomodoro_ciclo
         VARCHAR estado
         DATETIME creado_en
         DATETIME actualizado_en
@@ -320,6 +334,9 @@ erDiagram
         INT_UNSIGNED tarea_id FK
         DATETIME inicio
         SMALLINT duracion_planeada_segundos
+        SMALLINT descanso_planeado_segundos
+        SMALLINT descanso_largo_planeado_segundos
+        TINYINT pomodoros_por_ciclo
         DATETIME fin
         SMALLINT duracion_segundos
         VARCHAR resultado
@@ -340,6 +357,7 @@ erDiagram
 | nombre | VARCHAR(100) | No | — | — | Nombre visible |
 | correo | VARCHAR(150) | No | — | UNIQUE | Correo de inicio de sesión, en minúsculas (RN-02) |
 | password_hash | VARCHAR(255) | No | — | — | Hash bcrypt (RNF-01) |
+| pomodoro_trabajo_minutos, pomodoro_descanso_minutos, pomodoro_descanso_largo_minutos, pomodoro_ciclo | TINYINT UNSIGNED | Sí | NULL | CHECK `chk_usuarios_pomodoro` (ver abajo) | *(1.20, ADR-021)* Configuración **general** del usuario («Todas mis tareas», RF-51). NULL = usa los valores de fábrica |
 | estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Los usuarios no se inactivan en la v1; la columna se incluye por el estándar |
 | creado_en | DATETIME | No | CURRENT_TIMESTAMP | — | Fecha de registro |
 | actualizado_en | DATETIME | Sí | NULL, ON UPDATE CURRENT_TIMESTAMP | — | Último cambio |
@@ -357,6 +375,7 @@ erDiagram
 | fecha_fin_estimada | DATE | Sí | NULL | CHECK ≥ fecha_inicio | Fin aproximado (ADR-013) |
 | completada | TINYINT(1) | No | 0 | — | 0 = pendiente, 1 = completada (no confundir con `estado`) |
 | completada_en | DATETIME | Sí | NULL | — | Cierre real: lo pone el servidor al completar; se borra al reabrir (RN-06) |
+| pomodoro_trabajo_minutos, pomodoro_descanso_minutos, pomodoro_descanso_largo_minutos, pomodoro_ciclo | TINYINT UNSIGNED | Sí | NULL | CHECK `chk_tareas_pomodoro` | *(1.20, ADR-021)* Configuración **propia de la tarea** («Solo esta tarea», RF-51). NULL = usa la general del usuario |
 | estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Eliminación lógica (RN-04, ADR-010) |
 | creado_en | DATETIME | No | CURRENT_TIMESTAMP | — | — |
 | actualizado_en | DATETIME | Sí | NULL, ON UPDATE CURRENT_TIMESTAMP | — | Último cambio |
@@ -389,7 +408,10 @@ Solo recibe INSERT. Nunca guarda contraseñas. Retención de 12 meses (§4.4).
 | usuario_id | INT UNSIGNED | No | — | FK → usuarios.id ON DELETE RESTRICT | Dueño. Se guarda aunque la tarea ya lo diga, para filtrar y para el índice único de RN-08 |
 | tarea_id | INT UNSIGNED | No | — | FK → tareas.id ON DELETE RESTRICT | Tarea trabajada. `RESTRICT`: ni un `DELETE` a mano en la base puede borrar una tarea con tiempos (RN-11) |
 | inicio | DATETIME | No | CURRENT_TIMESTAMP | — | Lo pone la base con su reloj (RN-07) |
-| duracion_planeada_segundos | SMALLINT UNSIGNED | No | 1500 | — | 25 min. Columna y no constante, por si un día se permiten otras duraciones |
+| duracion_planeada_segundos | SMALLINT UNSIGNED | No | 1500 | CHECK 60 a 7200 *(1.20)* | Copia del trabajo que aplicaba al iniciar (RN-13), en segundos: 1500 de fábrica, de 1 a 120 min |
+| descanso_planeado_segundos | SMALLINT UNSIGNED | No | 300 | CHECK 60 a 3600 | *(1.20)* Copia del descanso corto. Las sesiones de antes de la migración quedan con 300, que es lo que se usó |
+| descanso_largo_planeado_segundos | SMALLINT UNSIGNED | No | 900 | CHECK 60 a 3600 | *(1.20)* Copia del descanso largo |
+| pomodoros_por_ciclo | TINYINT UNSIGNED | No | 4 | CHECK 2 a 10 | *(1.20)* Copia de «descanso largo cada» (RN-12) |
 | fin | DATETIME | Sí | NULL | — | NULL mientras está en curso |
 | duracion_segundos | SMALLINT UNSIGNED | Sí | NULL | CHECK ≤ planeada | La calcula la base al terminar: `LEAST(TIMESTAMPDIFF(SECOND, inicio, NOW()), planeada)` |
 | resultado | VARCHAR(12) | No | 'en_curso' | CHECK en_curso / completado / interrumpido | No se llama `estado` porque esa palabra ya significa «eliminado lógicamente» en todo el proyecto |
@@ -401,11 +423,47 @@ Además, la regla de cierre `chk_sesiones_pomodoro_cierre`: en curso, sin `fin` 
 
 Índices: `idx_sesiones_pomodoro_usuario (usuario_id, resultado, inicio)` para el activo, el resumen y la exportación por rango; `idx_sesiones_pomodoro_tarea (tarea_id, resultado)` para el tiempo invertido de una tarea.
 
+**Configuración del pomodoro (1.20, ADR-021, aprobada el 2026-12-24; migración `database/migraciones/2026-12-24-configuracion-pomodoro.sql`):**
+
+```sql
+-- Igual en usuarios (chk_usuarios_pomodoro) y en tareas (chk_tareas_pomodoro):
+ALTER TABLE tareas
+  ADD pomodoro_trabajo_minutos TINYINT UNSIGNED NULL AFTER completada_en,
+  ADD pomodoro_descanso_minutos TINYINT UNSIGNED NULL AFTER pomodoro_trabajo_minutos,
+  ADD pomodoro_descanso_largo_minutos TINYINT UNSIGNED NULL AFTER pomodoro_descanso_minutos,
+  ADD pomodoro_ciclo TINYINT UNSIGNED NULL AFTER pomodoro_descanso_largo_minutos,
+  ADD CONSTRAINT chk_tareas_pomodoro CHECK (
+    (pomodoro_trabajo_minutos IS NULL AND pomodoro_descanso_minutos IS NULL
+     AND pomodoro_descanso_largo_minutos IS NULL AND pomodoro_ciclo IS NULL)
+    OR
+    (pomodoro_trabajo_minutos IS NOT NULL AND pomodoro_descanso_minutos IS NOT NULL
+     AND pomodoro_descanso_largo_minutos IS NOT NULL AND pomodoro_ciclo IS NOT NULL
+     AND pomodoro_trabajo_minutos BETWEEN 1 AND 120 AND pomodoro_descanso_minutos BETWEEN 1 AND 60
+     AND pomodoro_descanso_largo_minutos BETWEEN 1 AND 60 AND pomodoro_ciclo BETWEEN 2 AND 10)
+  );
+
+ALTER TABLE sesiones_pomodoro
+  ADD descanso_planeado_segundos SMALLINT UNSIGNED NOT NULL DEFAULT 300 AFTER duracion_planeada_segundos,
+  ADD descanso_largo_planeado_segundos SMALLINT UNSIGNED NOT NULL DEFAULT 900 AFTER descanso_planeado_segundos,
+  ADD pomodoros_por_ciclo TINYINT UNSIGNED NOT NULL DEFAULT 4 AFTER descanso_largo_planeado_segundos,
+  ADD CONSTRAINT chk_sesiones_pomodoro_planeado CHECK (
+    duracion_planeada_segundos BETWEEN 60 AND 7200
+    AND descanso_planeado_segundos BETWEEN 60 AND 3600
+    AND descanso_largo_planeado_segundos BETWEEN 60 AND 3600
+    AND pomodoros_por_ciclo BETWEEN 2 AND 10
+  );
+```
+
+- **«Las cuatro o ninguna»:** un CHECK **acepta** la fila cuando su condición da verdadero **o NULL**, y solo la rechaza cuando da falso. Con una sola columna vacía, la primera rama da falso, y sin `IS NOT NULL` la segunda daría NULL (`NULL BETWEEN 2 AND 10` es NULL), así que «falso OR NULL» = NULL y **la fila pasaría**. Con `IS NOT NULL` en las cuatro, la segunda rama da falso y la fila se rechaza. Se prueba con cada columna vacía por separado (corrección de Eduar, 2026-12-24). Así la prioridad nunca mezcla valores de dos niveles.
+- **`TINYINT UNSIGNED`** (0 a 255) alcanza para 120 min. Las sesiones guardan segundos (`SMALLINT UNSIGNED`, hasta 65 535): 120 min son 7200 s.
+- Los valores de fábrica **no se escriben en la base**: viven en `src/config/pomodoro.js` y se pasan como parámetros a la consulta.
+- Sin `DELETE` ni filas nuevas: quitar los valores propios de una tarea es `UPDATE tareas SET pomodoro_… = NULL`.
+
 **Consultas clave** (todas con el reloj de la base, `NOW()`, que es el mismo durante toda una sentencia):
 - **Cerrar vencidos (RN-09),** al empezar cada operación de pomodoros del usuario:
   `UPDATE sesiones_pomodoro SET fin = inicio + INTERVAL duracion_planeada_segundos SECOND, duracion_segundos = duracion_planeada_segundos, resultado = 'completado' WHERE usuario_id = ? AND resultado = 'en_curso' AND inicio + INTERVAL duracion_planeada_segundos SECOND <= NOW()`
 - **Terminar (RF-44):** `fin = LEAST(NOW(), inicio + INTERVAL … SECOND)`, `duracion_segundos = LEAST(TIMESTAMPDIFF(SECOND, inicio, NOW()), duracion_planeada_segundos)` y `resultado = IF(TIMESTAMPDIFF(…) >= duracion_planeada_segundos, 'completado', 'interrumpido')`, con `WHERE uuid = ? AND usuario_id = ? AND resultado = 'en_curso'`. **Ojo:** MySQL evalúa las asignaciones del `SET` de izquierda a derecha y cada una ve lo que cambió la anterior; por eso ninguna usa una columna que otra acaba de modificar (todas parten de `inicio` y `NOW()`). Con un pomodoro vencido esta fórmula da exactamente lo de RN-09 (`completado`, 1500 s, `fin = inicio + 25 min`): por eso cerrar vencidos usa la misma, y terminar **no** cierra vencidos antes (si lo hiciera, terminar justo al llegar a 0 respondería 409 «ya terminado»).
-- **Iniciar (RF-40):** `INSERT … SELECT` desde `tareas` con `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo' AND completada = 0`. Si no inserta nada, una segunda consulta dice si fue 404 (no existe o no es suya) o 409 (completada). Si choca con `uq_sesiones_pomodoro_en_curso` (`ER_DUP_ENTRY`), 409 con el título de la tarea del pomodoro en curso.
+- **Iniciar (RF-40, RN-13; desde 1.20):** en una transacción. (1) Si llegó `restablecer`, se bloquea la tarea (`SELECT … FOR UPDATE`) y se hace `UPDATE tareas SET pomodoro_… = NULL`. Si llegó `configuracion`, se bloquea la tarea y se guarda: con `guardar_en = "tarea"`, `UPDATE tareas SET pomodoro_… = ?`; con `"todas"`, `UPDATE usuarios SET pomodoro_… = ?` y además `UPDATE tareas SET pomodoro_… = NULL` en esa tarea (ADR-021 §6). (2) `INSERT INTO sesiones_pomodoro (uuid, usuario_id, tarea_id, duracion_planeada_segundos, descanso_planeado_segundos, descanso_largo_planeado_segundos, pomodoros_por_ciclo) SELECT ?, t.usuario_id, t.id, COALESCE(t.pomodoro_trabajo_minutos, u.pomodoro_trabajo_minutos, ?) * 60, … FROM tareas t JOIN usuarios u ON u.id = t.usuario_id`. Si falla con 404, 409 o `ER_DUP_ENTRY`, `ROLLBACK`: no queda guardada la configuración. Antes de 1.20: `INSERT … SELECT` desde `tareas` con `WHERE uuid = ? AND usuario_id = ? AND estado = 'activo' AND completada = 0`. Si no inserta nada, una segunda consulta dice si fue 404 (no existe o no es suya) o 409 (completada). Si choca con `uq_sesiones_pomodoro_en_curso` (`ER_DUP_ENTRY`), 409 con el título de la tarea del pomodoro en curso.
 
 ### 4.3 Script base (`database/schema.sql`, etapa 6)
 
@@ -534,7 +592,7 @@ Colombia está siempre en **UTC−5**: no tiene horario de verano desde 1993. Po
 **Reglas para el pomodoro (RNF-23):**
 - Los `DATETIME` de `sesiones_pomodoro` se guardan en hora de Colombia (los pone `NOW()` en la sesión de la capa 1).
 - **Rango de exportación y resumen:** `desde` y `hasta` son días de Colombia. Se convierten en `inicio >= 'desde 00:00:00' AND inicio < 'hasta + 1 día 00:00:00'`, comparando `DATETIME` locales con parámetros `?`, sin `DATE(inicio)` (así se usa el índice) y sin `CONVERT_TZ`.
-- **Ciclo del día (RN-12):** se cuentan los completados del **día en que empezó la sesión**: `o.inicio >= DATE(s.inicio) AND o.inicio < DATE(s.inicio) + INTERVAL 1 DAY`, y solo los que empezaron antes que ella (o en el mismo segundo con menor `id`). No se usa `CURDATE()`: un pomodoro de las 11:50 p. m. que se termina a las 00:15 cuenta para el día en que empezó (SRS RN-12). Los `DATETIME` ya están en hora de Colombia gracias a la capa 1.
+- **Ciclo del día (RN-12):** *(desde 1.20, PA-15 opción A)* se leen en orden (`inicio`, `id`) los completados del **día en que empezó la sesión** hasta ella, con su `pomodoros_por_ciclo`, y se recorren en el modelo: cada uno suma 1 al contador y, si llega a su ciclo, da descanso largo y el contador vuelve a 0. Antes de 1.20 bastaba un `COUNT`, porque el ciclo era siempre 4. El rango del día no cambia: se cuentan los completados del **día en que empezó la sesión**: `o.inicio >= DATE(s.inicio) AND o.inicio < DATE(s.inicio) + INTERVAL 1 DAY`, y solo los que empezaron antes que ella (o en el mismo segundo con menor `id`). No se usa `CURDATE()`: un pomodoro de las 11:50 p. m. que se termina a las 00:15 cuenta para el día en que empezó (SRS RN-12). Los `DATETIME` ya están en hora de Colombia gracias a la capa 1.
 - **CSV y JSON:** las fechas y horas salen de `fechaHoraColombia()` (capa 3), nunca de `toLocaleString()`.
 - **El API** sigue entregando ISO 8601 con `-05:00` (`2026-12-21T09:00:00-05:00`), como el resto del proyecto.
 
@@ -575,7 +633,8 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_inicio?, fecha_fin_estimada?}` | 201 tarea | 400, 401, 403, 413, 415 |
 | PATCH | `/api/v1/tareas/{uuid}` | Cualquiera de `{titulo, descripcion, prioridad, fecha_inicio, fecha_fin_estimada, completada}` | 200 tarea | 400, 401, 403, 404, 415 |
 | DELETE | `/api/v1/tareas/{uuid}` | — | 200 (inactiva la tarea) | 401, 403, 404 |
-| POST | `/api/v1/tareas/{uuid}/pomodoros` | — | 201 pomodoro en curso | 401, 403, 404, 409 |
+| GET | `/api/v1/tareas/{uuid}/configuracion-pomodoro` | — | 200 `{ valores, origen, fabrica, limites }` *(1.20)* | 401, 404 |
+| POST | `/api/v1/tareas/{uuid}/pomodoros` | Opcional *(1.20)*: `{ configuracion: {trabajo_minutos, descanso_minutos, descanso_largo_minutos, pomodoros_por_ciclo}, guardar_en: "tarea"\|"todas" }` o `{ restablecer: true }` | 201 pomodoro en curso | 400, 401, 403, 404, 409, 415 |
 | GET | `/api/v1/pomodoros/activo` | — | 200 pomodoro en curso o `null`; `meta.cerrado` si en esta consulta se cerró uno vencido | 401 |
 | POST | `/api/v1/pomodoros/{uuid}/terminar` | — | 200 sesión terminada | 401, 403, 404, 409 |
 | GET | `/api/v1/pomodoros?desde=&hasta=&pagina=&por_pagina=` | — | 200 sesiones terminadas + `meta` con `total` y `total_segundos` | 400, 401 |
@@ -588,9 +647,10 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 - **Todas las rutas** responden 405 (con la cabecera `Allow`) si el método no está permitido, y 404 en JSON si la ruta no existe. 403 aparece en la etapa 7 con el token CSRF (ADR-014).
 - **Buscar y ordenar (RF-25, RF-26):** `buscar` se envía a SQL **siempre como parámetro** (`titulo LIKE ? OR descripcion LIKE ?`, con `%` y `_` escapados para que se busquen como texto). `orden` y `dir` no pueden ir como parámetro `?` (SQL no lo permite en `ORDER BY`), así que el validador solo acepta valores de una **lista blanca** y el modelo los traduce con un mapa fijo: `titulo` → `titulo`, `prioridad` → `FIELD(prioridad, 'baja', 'media', 'alta')`, `fecha_fin_estimada` → `fecha_fin_estimada IS NULL, fecha_fin_estimada`. Nunca se pega texto del cliente en la consulta. Después de la columna elegida se aplica el orden de RF-18 para los empates.
 - **Pomodoro (iteración 11):**
-  - Pomodoro en curso: `{ "id": "<uuid>", "tarea": { "id": "<uuid>", "titulo": "Pagar arriendo" }, "inicio": "2026-12-21T09:00:00-05:00", "fin_planeado": "2026-12-21T09:25:00-05:00", "duracion_planeada_segundos": 1500, "segundos_restantes": 900, "ahora": "2026-12-21T09:10:00-05:00", "resultado": "en_curso", "numero_en_ciclo": 2 }`. `ahora` es la hora del servidor, para que el navegador corrija su reloj (RNF-22); `numero_en_ciclo` sale de RN-12.
-  - Sesión terminada: los mismos campos sin `segundos_restantes` ni `ahora`, más `fin` y `duracion_segundos`, y `resultado` `completado` o `interrumpido`. Si quedó `completado`, también `descanso_minutos` (5 o 15, RN-12) y `completados_en_ciclo` (1 a 4, el «Llevas 2 de 4 para el descanso largo»).
-  - Ningún endpoint acepta cuerpo: los tiempos no vienen del cliente (RN-07). `POST …/pomodoros` y `…/terminar` exigen el token CSRF como cualquier `POST`.
+  - Pomodoro en curso: `{ "id": "<uuid>", "tarea": { "id": "<uuid>", "titulo": "Pagar arriendo" }, "inicio": "2026-12-21T09:00:00-05:00", "fin_planeado": "2026-12-21T09:25:00-05:00", "duracion_planeada_segundos": 1500, "segundos_restantes": 900, "ahora": "2026-12-21T09:10:00-05:00", "resultado": "en_curso", "numero_en_ciclo": 2, "pomodoros_por_ciclo": 4 }`. `ahora` es la hora del servidor, para que el navegador corrija su reloj (RNF-22); `numero_en_ciclo` y `pomodoros_por_ciclo` salen de RN-12 y de la copia de la sesión.
+  - Sesión terminada: los mismos campos sin `segundos_restantes` ni `ahora`, más `fin` y `duracion_segundos`, y `resultado` `completado` o `interrumpido`. Si quedó `completado`, también `descanso_minutos` (el corto o el largo **de esa sesión**, RN-12), `descanso_largo` (verdadero o falso) y `completados_en_ciclo` (el «Llevas 2 de 4 para el descanso largo»).
+  - **Ningún endpoint acepta horas ni segundos** (RN-07). Desde 1.20, `POST …/pomodoros` acepta un cuerpo **opcional** con la configuración en minutos y `guardar_en`. Van los dos juntos o ninguno. La otra forma es `{ "restablecer": true }`, que quita los valores propios de la tarea y arranca con los generales (o los de fábrica). Mezclar `restablecer` con `configuracion`, o mandar `restablecer` distinto de `true`, responde 400. Lo valida `pomodoro.validator.js`: cuatro **enteros** dentro de los límites de `config/pomodoro.js` y `guardar_en` en la lista blanca `tarea`/`todas`. Con un error, 400 con el campo (`configuracion.trabajo_minutos`: «Escribe un número entero de 1 a 120.»). Los demás campos se ignoran. Sin cuerpo, se usa la configuración guardada. `…/terminar` no acepta cuerpo. Los dos `POST` exigen el token CSRF.
+  - **`GET /tareas/{uuid}/configuracion-pomodoro`** *(1.20)*: `{ "valores": { "trabajo_minutos": 25, "descanso_minutos": 5, "descanso_largo_minutos": 15, "pomodoros_por_ciclo": 4 }, "origen": "tarea" | "usuario" | "fabrica", "fabrica": { … }, "limites": { "trabajo_minutos": { "min": 1, "max": 120 }, … } }`. Es la misma tarea de RF-40 (404 si no es suya, si está eliminada o si no existe). El modal la usa para llenarse, decir de dónde vienen los valores y validar con los mismos límites del servidor.
   - `desde` y `hasta` (`AAAA-MM-DD`, día en Colombia, ambos incluidos) filtran por la fecha de `inicio`. Sin ellos: del 1 del mes actual a hoy. Más de 366 días, `desde` > `hasta` o fechas inválidas: 400 con el error en el campo.
   - **Tiempo invertido (RF-13):** `GET /tareas/{uuid}` agrega `tiempo_invertido_segundos`, `pomodoros_completados` y `pomodoros_interrumpidos` (solo sesiones terminadas; el en curso no suma hasta terminar). La lista no los trae, para no sumar en cada fila.
   - **Antes de sumar el tiempo invertido** del detalle se cierran los vencidos del usuario (RN-09), para que un pomodoro abandonado ya cuente sus 25 min. Lo mismo antes del resumen y de la exportación.
@@ -681,6 +741,7 @@ CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 - **Pomodoro (iteración 11):** las pruebas no esperan 25 minutos. Para «adelantar el reloj», mueven el `inicio` de la sesión en la base de pruebas (`UPDATE sesiones_pomodoro SET inicio = NOW() - INTERVAL 3 HOUR`) y comprueban el cierre con 1500 s. El «uno solo aunque haya dos pestañas» se prueba lanzando dos inicios a la vez con `Promise.all` y comprobando que uno recibe 201 y el otro 409. La exportación se prueba leyendo los bytes de la respuesta: el BOM, el `;`, las comillas y el `'` delante de `=`, `+`, `-` y `@`. La barra, el aviso y la sincronización entre pestañas, con pruebas guiadas en el navegador.
   - **Cierre de vencidos antes de sumar o exportar (RN-09):** con un pomodoro «abandonado» hace 3 horas y sin llamar antes a `/pomodoros/activo`, `GET /tareas/{uuid}` ya trae los 1500 s en `tiempo_invertido_segundos`; `GET /pomodoros` y `/pomodoros/exportar` lo incluyen como `completado` con 1500 s.
   - **Ciclo (RN-12):** con 3 completados hoy, el siguiente es `numero_en_ciclo = 4` y al completarlo trae `descanso_minutos = 15`; el siguiente vuelve a 1. Un completado con `inicio` de ayer no cuenta, y los interrumpidos tampoco.
+  - **Configuración (1.20, ADR-021):** prioridad tarea > usuario > fábrica; «Solo esta tarea» no cambia las demás; «Todas mis tareas» respeta las que tienen valores propios y quita los de la tarea desde la que se abrió; un 409 al iniciar no deja la configuración guardada; los límites (0, 121, 2,5, texto, el ciclo en 1 y en 11) responden 400 sin crear la sesión; **cambiar la configuración con un pomodoro en curso no mueve su `fin_planeado`**; el cierre de un vencido con 50 min usa 3000 s; y el ciclo con dos tareas de ciclos 4 y 2 da el ejemplo de ADR-021. Las pruebas que hoy usan 1500 s y el ciclo de 4 siguen valiendo con los valores de fábrica. **En la base** (script de verificación sobre `task_manager_test`): el CHECK rechaza cada caso con **una sola** columna vacía (4 casos por tabla), cada valor fuera de rango (0, 121, 61, el ciclo en 1 y en 11) y acepta las cuatro vacías y las cuatro llenas; las sesiones de antes de la migración quedan con 300, 900 y 4. `restablecer` deja las cuatro columnas de la tarea en NULL.
   - **Zona horaria (RNF-23, §4.5):** `exportar.test.js` corre con `process.env.TZ = "UTC"`; un archivo aparte (`zona-horaria.test.js`) repite lo esencial con `Asia/Tokyo`, porque cada archivo de pruebas es un proceso propio. *(Comprobado en la 1.19: Node 24 sí aplica un cambio de `process.env.TZ` en caliente; `sesion-pomodoro.test.js` cambia a `Asia/Tokyo` dentro del mismo archivo.)*
   - **Errores de la base:** un CHECK que falla en MariaDB llega con `errno` **4025**, pero `mysql2` le pone el `code` de MySQL `ER_INNODB_AUTOEXTEND_SIZE_OUT_OF_RANGE`, que es otro error. Las pruebas y el código lo reconocen por `errno`, nunca por `code`.
   - **Pie fijo (RF-48):** prueba guiada en DevTools a 360 × 640 con un pomodoro en curso: bajar hasta el final y comprobar que la última tarea y la paginación se ven completas, y recorrer la lista con Tab sin que el foco quede debajo de la barra.
@@ -763,6 +824,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-017](decisiones/ADR-017-service-worker-pagina-sin-conexion.md) | Service Worker "red primero" para la página "Sin conexión" | Aceptada (2026-12-17) |
 | [ADR-018](decisiones/ADR-018-loadenvfile-en-lugar-de-dotenv.md) | `process.loadEnvFile()` de Node en lugar de `dotenv` | Aceptada (2026-12-19) |
 | [ADR-019](decisiones/ADR-019-tiempo-del-pomodoro-en-el-servidor.md) | El tiempo del pomodoro lo lleva el servidor: inicio guardado, cierre del vencido al leerlo y un solo activo por usuario con índice único | Propuesta (2026-12-21), pendiente de aprobar con el mockup |
+| [ADR-021](decisiones/ADR-021-configuracion-del-pomodoro.md) | Duraciones del pomodoro configurables por tarea y por usuario: columnas en `tareas` y `usuarios`, prioridad tarea > usuario > fábrica, copia en la sesión y ciclo con contador del día | Aceptada (2026-12-24) |
 | [ADR-020](decisiones/ADR-020-exportacion-de-tiempos-como-archivo.md) | Exportación de tiempos como archivo descargable (excepción al formato `{ ok, datos }`), CSV con BOM y protegido contra fórmulas | Propuesta (2026-12-21), pendiente de aprobar con el mockup |
 
 ## 14. Trazabilidad
@@ -791,7 +853,8 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RF-44 | POMO | sesiones_pomodoro | POST `/api/v1/pomodoros/{uuid}/terminar` |
 | RF-46, RF-47, RNF-21 | POMO | sesiones_pomodoro, tareas | GET `/api/v1/pomodoros`, GET `/api/v1/pomodoros/exportar` (`helpers/csv.js`) |
 | RF-48, RF-49, RNF-22 | UI | — | `js/componentes/pomodoro.js`, `exportar-tiempos.js`, `utilidades/alertas.js` |
-| RN-12 (ciclo) | POMO | sesiones_pomodoro | Activo, iniciar y terminar (`numero_en_ciclo`, `descanso_minutos`) |
+| RN-12 (ciclo) | POMO | sesiones_pomodoro | Activo, iniciar y terminar (`numero_en_ciclo`, `pomodoros_por_ciclo`, `descanso_minutos`) |
+| RF-50, RF-51, RN-13 (configuración) | POMO | tareas, usuarios, sesiones_pomodoro | GET `/api/v1/tareas/{uuid}/configuracion-pomodoro`, POST `/api/v1/tareas/{uuid}/pomodoros` (cuerpo opcional), `config/pomodoro.js`, `pomodoro.validator.js`, `js/componentes/tomar-tiempo.js` |
 | RNF-23 (zona horaria) | POMO | sesiones_pomodoro | `config/db.js` (sesión y `mysql2` en −05:00), `helpers/fechas.js`, resumen y exportar |
 
 ## 15. Preguntas abiertas
