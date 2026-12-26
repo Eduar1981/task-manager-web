@@ -18,6 +18,7 @@ import { verificarCsrf } from "../middlewares/verificar-csrf.js";
 import { validar } from "../middlewares/validar.js";
 import { metodoNoPermitido } from "../middlewares/no-encontrado.js";
 import { validarCrear, validarEditar, validarFiltrosLista } from "../validators/tarea.validator.js";
+import { validarIniciar } from "../validators/pomodoro.validator.js";
 import * as tareas from "../controllers/tareas.controller.js";
 import * as pomodoros from "../controllers/pomodoros.controller.js";
 
@@ -36,9 +37,15 @@ router.route("/:uuid")
     .delete(tareas.eliminar)
     .all(metodoNoPermitido(["GET", "PATCH", "DELETE"]));
 
-// Iteración 11: iniciar un pomodoro SOBRE una tarea (RF-40). Sin cuerpo: el inicio lo pone la base.
+// Iteración 11: iniciar un pomodoro SOBRE una tarea (RF-40). El inicio lo pone la base.
+// Desde 1.20 acepta un cuerpo opcional con la configuración en minutos (RF-51, ADR-021).
 router.route("/:uuid/pomodoros")
-    .post(pomodoros.iniciar)
+    .post(validar(validarIniciar), pomodoros.iniciar)
     .all(metodoNoPermitido(["POST"]));
+
+// La configuración que aplica a la tarea, para el modal «Tomar tiempo» (RF-50).
+router.route("/:uuid/configuracion-pomodoro")
+    .get(pomodoros.configuracion)
+    .all(metodoNoPermitido(["GET"]));
 
 export default router;

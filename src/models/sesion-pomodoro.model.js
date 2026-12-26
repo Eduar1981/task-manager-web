@@ -20,9 +20,15 @@
 //
 // Los ids internos (id, usuario_id, tarea_id) salen del modelo porque el controlador y
 // el modelo de tareas los necesitan; el controlador nunca los pone en la respuesta.
+//
+// 4. CADA SESIÓN GUARDA SU COPIA (SDD 1.20, ADR-021, RN-13). Al iniciar se copian a la sesión
+//    las duraciones y el ciclo que aplican (tarea > general del usuario > fábrica). Cerrar,
+//    terminar, el ciclo y el descanso leen SIEMPRE esa copia, nunca la configuración actual:
+//    cambiar los valores después no toca el pomodoro en curso ni las sesiones guardadas.
 
 import { randomUUID } from "node:crypto";
 import { pool } from "../config/db.js";
+import { CAMPOS, FABRICA } from "../config/pomodoro.js";
 
 /** Códigos que devuelve el modelo cuando algo no se puede hacer (el controlador los traduce). */
 export const ERROR = Object.freeze({
@@ -37,8 +43,9 @@ export const ERROR = Object.freeze({
  * @typedef {{id:number, uuid:string, usuario_id:number, tarea_id:number, tarea_uuid:string,
  *   tarea_titulo:string, tarea_estado:"activo"|"inactivo", inicio:Date, fin_planeado:Date,
  *   duracion_planeada_segundos:number, fin:Date|null, duracion_segundos:number|null,
+ *   descanso_planeado_segundos:number, descanso_largo_planeado_segundos:number, pomodoros_por_ciclo:number,
  *   resultado:"en_curso"|"completado"|"interrumpido", segundos_restantes:number|null, ahora:Date,
- *   numero_en_ciclo?:number, completados_en_ciclo?:number, descanso_minutos?:5|15}} Sesion
+ *   numero_en_ciclo?:number, completados_en_ciclo?:number, descanso_largo?:boolean, descanso_minutos?:number}} Sesion
  */
 
 // Columnas explícitas (nunca SELECT *) con los datos de la tarea, que la API muestra
@@ -47,7 +54,8 @@ export const ERROR = Object.freeze({
 const COLUMNAS = `s.id, s.uuid, s.usuario_id, s.tarea_id,
     t.uuid AS tarea_uuid, t.titulo AS tarea_titulo, t.estado AS tarea_estado,
     s.inicio, s.inicio + INTERVAL s.duracion_planeada_segundos SECOND AS fin_planeado,
-    s.duracion_planeada_segundos, s.fin, s.duracion_segundos, s.resultado,
+    s.duracion_planeada_segundos, s.descanso_planeado_segundos, s.descanso_largo_planeado_segundos,
+    s.pomodoros_por_ciclo, s.fin, s.duracion_segundos, s.resultado,
     IF(s.resultado = 'en_curso',
        GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), s.inicio + INTERVAL s.duracion_planeada_segundos SECOND)),
        NULL) AS segundos_restantes,
@@ -55,8 +63,8 @@ const COLUMNAS = `s.id, s.uuid, s.usuario_id, s.tarea_id,
 const DESDE = "FROM sesiones_pomodoro s JOIN tareas t ON t.id = s.tarea_id";
 
 // La fórmula para TERMINAR (RF-44), y también para CERRAR UN VENCIDO (RN-09): con un
-// pomodoro que ya pasó de 25 min, LEAST deja fin = inicio + 25 min, duración = 1500 y
-// resultado = completado, justo lo que pide RN-09. Una sola fórmula, un solo lugar donde equivocarse.
+// pomodoro que ya pasó su duración planeada (la de SU copia: 25 min, 50 min…), LEAST deja
+// fin = inicio + planeada, duración = planeada y resultado = completado, justo lo que pide RN-09. Una sola fórmula, un solo lugar donde equivocarse.
 // OJO: MySQL aplica el SET de izquierda a derecha y cada asignación ve los valores nuevos.
 // Por eso ninguna usa una columna que otra cambia: todas parten de `inicio` y de NOW().
 const SET_TERMINAR = `fin = LEAST(NOW(), inicio + INTERVAL duracion_planeada_segundos SECOND),
@@ -79,32 +87,61 @@ async function buscarEnCurso(usuarioId, conexion = pool) {
 }
 
 /**
- * Agrega la posición en el ciclo de 4 (RN-12). n = pomodoros COMPLETADOS del usuario el
- * mismo día (de Colombia) en que empezó esta sesión, contando hasta ella (por inicio, y por
- * id si empezaron en el mismo segundo). Se cuenta el día del inicio, no el de hoy: uno que
- * empieza a las 11:50 p. m. cuenta para el día en que empezó. Nada extra se guarda.
+ * Posición en el ciclo del descanso largo (RN-12, PA-15 opción A, ADR-021 §8). Función pura,
+ * sin base de datos, para poder probar el ejemplo del ADR con números.
+ *
+ * El contador es del usuario y del día, pero cada completado usa el ciclo de SU sesión:
+ * suma 1 y, si el contador llega a ese ciclo (o lo pasa), ese pomodoro da descanso largo
+ * y el contador vuelve a 0. Con todas las sesiones en 4 da lo mismo que el antiguo «% 4».
+ *
+ * @param {{pomodoros_por_ciclo:number}[]} completados completados del día hasta la sesión, en
+ *   orden (inicio, id). Si la sesión está completada, ella es el último.
+ * @param {Sesion} sesion
+ */
+export function posicionEnCiclo(completados, sesion) {
+    let contador = 0;
+    let ultimo = null;
+    for (const { pomodoros_por_ciclo: ciclo } of completados) {
+        contador += 1;
+        const largo = contador >= ciclo;
+        ultimo = { numero: Math.min(contador, ciclo), largo }; // «3 de 2» se muestra como «2 de 2»
+        if (largo) contador = 0;
+    }
+    if (sesion.resultado !== "completado") {
+        // En curso o interrumpido: es el siguiente después de los completados, con su ciclo de tope.
+        return { numero_en_ciclo: Math.min(contador + 1, sesion.pomodoros_por_ciclo) };
+    }
+    const segundos = ultimo.largo ? sesion.descanso_largo_planeado_segundos : sesion.descanso_planeado_segundos;
+    return {
+        numero_en_ciclo: ultimo.numero,
+        completados_en_ciclo: ultimo.numero,
+        descanso_largo: ultimo.largo,
+        descanso_minutos: Math.round(segundos / 60), // el descanso de ESTA sesión (su copia)
+    };
+}
+
+/**
+ * Agrega la posición en el ciclo (RN-12). Lee los completados del usuario el mismo día (de
+ * Colombia) en que empezó esta sesión, hasta ella (por inicio, y por id si empezaron en el
+ * mismo segundo), con el ciclo de cada uno, y los recorre en posicionEnCiclo. Se cuenta el
+ * día del inicio, no el de hoy: uno que empieza a las 11:50 p. m. cuenta para el día en que
+ * empezó. Son pocas filas por día. Nada extra se guarda.
  * @returns {Promise<Sesion|null>}
  */
 async function conCiclo(sesion, conexion = pool) {
     if (!sesion) return null;
-    const [[{ n }]] = await conexion.execute(
-        `SELECT COUNT(o.id) AS n
+    const [completados] = await conexion.execute(
+        `SELECT o.pomodoros_por_ciclo
          FROM sesiones_pomodoro s
          JOIN sesiones_pomodoro o
            ON o.usuario_id = s.usuario_id AND o.resultado = 'completado' AND o.estado = 'activo'
           AND o.inicio >= DATE(s.inicio) AND o.inicio < DATE(s.inicio) + INTERVAL 1 DAY
           AND (o.inicio < s.inicio OR (o.inicio = s.inicio AND o.id <= s.id))
-         WHERE s.id = ?`,
+         WHERE s.id = ?
+         ORDER BY o.inicio, o.id`,
         [sesion.id],
     );
-    const completados = Number(n);
-    if (sesion.resultado !== "completado") {
-        // En curso o interrumpido: es el siguiente después de los completados.
-        return { ...sesion, numero_en_ciclo: (completados % 4) + 1 };
-    }
-    // Completado: ya se cuenta a sí mismo. El 4.º, 8.º… da descanso largo.
-    const enCiclo = ((completados - 1) % 4) + 1;
-    return { ...sesion, numero_en_ciclo: enCiclo, completados_en_ciclo: enCiclo, descanso_minutos: completados % 4 === 0 ? 15 : 5 };
+    return { ...sesion, ...posicionEnCiclo(completados, sesion) };
 }
 
 /**
@@ -123,8 +160,9 @@ async function cerrarSiSigueEnCurso(id, condicionExtra, conexion) {
 // ---------- Operaciones ----------
 
 /**
- * RN-09: cierra el pomodoro VENCIDO del usuario (más de 25 min en curso) como completado,
- * con 1500 s y fin = inicio + 25 min. Se llama al empezar cada operación de pomodoros.
+ * RN-09: cierra el pomodoro VENCIDO del usuario (más tiempo en curso que su duración planeada)
+ * como completado, con la duración planeada de su copia (1500 s con los de fábrica, 3000 s si
+ * se inició con 50 min) y fin = inicio + esa duración. Se llama al empezar cada operación de pomodoros.
  * Primero se busca cuál es (para poder decir cuál se cerró, meta.cerrado) y luego se cierra
  * por id repitiendo las condiciones: si dos peticiones llegan a la vez, solo una lo cierra.
  * @returns {Promise<Sesion|null>} la sesión que se cerró ahora, o null
@@ -149,48 +187,137 @@ export async function activo(usuarioId) {
     return { activo: await conCiclo(await buscarEnCurso(usuarioId)), cerrado };
 }
 
-/**
- * RF-40, RF-41: inicia un pomodoro en una tarea activa, pendiente y del usuario.
- * INSERT … SELECT: la fila solo se crea si la tarea cumple las condiciones, en UNA
- * sentencia (sin "preguntar y luego insertar"). El cliente no envía ningún tiempo.
- * @returns {Promise<{sesion: Sesion} | {error: string, enCurso?: Sesion|null}>}
- */
-export async function iniciar(usuarioId, tareaUuid) {
-    await cerrarVencidos(usuarioId);
-    const uuid = randomUUID();
-    let insertadas;
-    try {
-        const [resultado] = await pool.execute(
-            `INSERT INTO sesiones_pomodoro (uuid, usuario_id, tarea_id)
-             SELECT ?, usuario_id, id FROM tareas
-             WHERE uuid = ? AND usuario_id = ? AND estado = 'activo' AND completada = 0`,
-            [uuid, tareaUuid, usuarioId],
-        );
-        insertadas = resultado.affectedRows;
-    } catch (error) {
-        // Solo el índice de "uno en curso"; cualquier otro error sigue a manejarErrores.
-        if (error.code === "ER_DUP_ENTRY" && error.sqlMessage?.includes("uq_sesiones_pomodoro_en_curso")) {
-            return { error: ERROR.YA_HAY_UNO_EN_CURSO, enCurso: await buscarEnCurso(usuarioId) };
-        }
-        throw error;
-    }
+// ---------- Configuración (SDD 1.20, ADR-021, RN-13) ----------
 
-    if (insertadas === 0) {
-        // No se insertó: ¿la tarea no existe (o no es suya) o está completada?
-        const [filas] = await pool.execute(
-            "SELECT completada FROM tareas WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'",
-            [tareaUuid, usuarioId],
-        );
-        return { error: filas.length === 0 ? ERROR.TAREA_NO_EXISTE : ERROR.TAREA_COMPLETADA };
-    }
+// Las cuatro columnas, en el mismo orden que CAMPOS (config/pomodoro.js).
+const COLUMNAS_CONFIG = {
+    trabajo_minutos: "pomodoro_trabajo_minutos",
+    descanso_minutos: "pomodoro_descanso_minutos",
+    descanso_largo_minutos: "pomodoro_descanso_largo_minutos",
+    pomodoros_por_ciclo: "pomodoro_ciclo",
+};
+const SET_CONFIG = CAMPOS.map((campo) => `${COLUMNAS_CONFIG[campo]} = ?`).join(", ");
+const SET_CONFIG_NULL = CAMPOS.map((campo) => `${COLUMNAS_CONFIG[campo]} = NULL`).join(", ");
+const valoresConfig = (valores) => CAMPOS.map((campo) => valores[campo]);
 
-    const [filas] = await pool.execute("SELECT id FROM sesiones_pomodoro WHERE uuid = ?", [uuid]);
-    return { sesion: await conCiclo(await buscarPorId(filas[0].id)) };
+/** Las cuatro columnas de una fila (con prefijo t_ o u_) como objeto, o null si están vacías. */
+function leerConfig(fila, prefijo) {
+    const valores = Object.fromEntries(CAMPOS.map((campo) => [campo, fila[prefijo + COLUMNAS_CONFIG[campo]]]));
+    // El CHECK de la base garantiza «las cuatro o ninguna»: basta mirar una.
+    return valores.trabajo_minutos === null ? null : valores;
 }
 
 /**
- * RF-44: termina el pomodoro del usuario. Queda interrumpido antes de 25 min y completado
- * desde los 25 (nunca más de 1500 s). NO llama antes a cerrarVencidos: SET_TERMINAR ya
+ * RF-50: la configuración guardada de una tarea activa del usuario y la general del usuario,
+ * para que el modal se llene. Una tarea completada también responde (iniciar dirá 409).
+ * @returns {Promise<{propios: object|null, generales: object|null}|null>} null si no existe o no es suya
+ */
+export async function configuracion(usuarioId, tareaUuid) {
+    const columnas = (alias) => Object.values(COLUMNAS_CONFIG).map((c) => `${alias}.${c} AS ${alias}_${c}`).join(", ");
+    const [filas] = await pool.execute(
+        `SELECT ${columnas("t")}, ${columnas("u")}
+         FROM tareas t JOIN usuarios u ON u.id = t.usuario_id
+         WHERE t.uuid = ? AND t.usuario_id = ? AND t.estado = 'activo'`,
+        [tareaUuid, usuarioId],
+    );
+    if (filas.length === 0) return null;
+    return { propios: leerConfig(filas[0], "t_"), generales: leerConfig(filas[0], "u_") };
+}
+
+/**
+ * Guarda el cambio de configuración pedido (dentro de la transacción de iniciar).
+ *   - "tarea" (Solo esta tarea): los cuatro valores en la tarea.
+ *   - "todas" (Todas mis tareas): los cuatro como generales del usuario, y la tarea desde la
+ *     que se abrió deja sus propios (NULL) para seguir lo que se acaba de elegir (ADR-021 §6).
+ *     Las demás tareas con valores propios los conservan.
+ *   - "restablecer": la tarea deja sus propios (NULL) y vuelve a los generales o a fábrica (§7).
+ * Son UPDATE, nunca DELETE: «no tener valores propios» es tener NULL.
+ */
+async function guardarCambio(conexion, cambio, tareaId, usuarioId) {
+    if (cambio.tipo === "restablecer") {
+        await conexion.execute(`UPDATE tareas SET ${SET_CONFIG_NULL} WHERE id = ?`, [tareaId]);
+    } else if (cambio.tipo === "guardar" && cambio.guardarEn === "tarea") {
+        await conexion.execute(`UPDATE tareas SET ${SET_CONFIG} WHERE id = ?`, [...valoresConfig(cambio.valores), tareaId]);
+    } else if (cambio.tipo === "guardar" && cambio.guardarEn === "todas") {
+        await conexion.execute(`UPDATE usuarios SET ${SET_CONFIG} WHERE id = ?`, [...valoresConfig(cambio.valores), usuarioId]);
+        await conexion.execute(`UPDATE tareas SET ${SET_CONFIG_NULL} WHERE id = ?`, [tareaId]);
+    }
+}
+
+/**
+ * RF-40, RF-41, RF-51, RN-13: guarda el cambio de configuración (si llegó uno) e inicia un
+ * pomodoro en una tarea activa, pendiente y del usuario, TODO EN UNA TRANSACCIÓN: si el inicio
+ * falla (404, 409 o el índice de «uno en curso»), ROLLBACK y la configuración queda como estaba.
+ *
+ * Orden de bloqueo: primero la tarea (FOR UPDATE) y después la sesión, el mismo de
+ * tarea.model.js al eliminar o completar. Así un «eliminar» simultáneo espera, o hace esperar
+ * a este, y nunca queda un pomodoro en curso en una tarea eliminada.
+ *
+ * La duración sale de la base, no del cliente: el INSERT … SELECT copia a la sesión
+ * COALESCE(tarea, general del usuario, fábrica), en minutos × 60. Como las columnas son
+ * «las cuatro o ninguna», el resultado nunca mezcla dos niveles.
+ *
+ * @param {{tipo:"ninguno"}|{tipo:"restablecer"}|{tipo:"guardar", guardarEn:"tarea"|"todas", valores:object}} [cambio]
+ * @returns {Promise<{sesion: Sesion} | {error: string, enCurso?: Sesion|null}>}
+ */
+export async function iniciar(usuarioId, tareaUuid, cambio = { tipo: "ninguno" }) {
+    // Fuera de la transacción: cerrar un vencido es verdad pase lo que pase con este inicio (RN-09).
+    await cerrarVencidos(usuarioId);
+
+    const conexion = await pool.getConnection();
+    let sesionId;
+    try {
+        await conexion.beginTransaction();
+
+        const [tareas] = await conexion.execute(
+            "SELECT id, completada FROM tareas WHERE uuid = ? AND usuario_id = ? AND estado = 'activo' FOR UPDATE",
+            [tareaUuid, usuarioId],
+        );
+        if (tareas.length === 0 || tareas[0].completada === 1) {
+            await conexion.rollback();
+            return { error: tareas.length === 0 ? ERROR.TAREA_NO_EXISTE : ERROR.TAREA_COMPLETADA };
+        }
+        const tareaId = tareas[0].id;
+
+        await guardarCambio(conexion, cambio, tareaId, usuarioId);
+
+        const columna = (campo) => `COALESCE(t.${COLUMNAS_CONFIG[campo]}, u.${COLUMNAS_CONFIG[campo]}, ?)`;
+        try {
+            const [resultado] = await conexion.execute(
+                `INSERT INTO sesiones_pomodoro (uuid, usuario_id, tarea_id, duracion_planeada_segundos,
+                     descanso_planeado_segundos, descanso_largo_planeado_segundos, pomodoros_por_ciclo)
+                 SELECT ?, t.usuario_id, t.id,
+                        ${columna("trabajo_minutos")} * 60,
+                        ${columna("descanso_minutos")} * 60,
+                        ${columna("descanso_largo_minutos")} * 60,
+                        ${columna("pomodoros_por_ciclo")}
+                 FROM tareas t JOIN usuarios u ON u.id = t.usuario_id
+                 WHERE t.id = ?`,
+                [randomUUID(), ...valoresConfig(FABRICA), tareaId],
+            );
+            sesionId = resultado.insertId;
+        } catch (error) {
+            // Solo el índice de "uno en curso"; cualquier otro error sigue al catch de abajo.
+            if (error.code === "ER_DUP_ENTRY" && error.sqlMessage?.includes("uq_sesiones_pomodoro_en_curso")) {
+                await conexion.rollback(); // deshace también el cambio de configuración
+                return { error: ERROR.YA_HAY_UNO_EN_CURSO, enCurso: await buscarEnCurso(usuarioId) };
+            }
+            throw error;
+        }
+
+        await conexion.commit();
+    } catch (error) {
+        await conexion.rollback();
+        throw error;
+    } finally {
+        conexion.release();
+    }
+    return { sesion: await conCiclo(await buscarPorId(sesionId)) };
+}
+
+/**
+ * RF-44: termina el pomodoro del usuario. Queda interrumpido antes de su duración planeada y
+ * completado desde ella (nunca más que la planeada de su copia). NO llama antes a cerrarVencidos: SET_TERMINAR ya
  * cierra un vencido igual que RN-09, y así terminar justo al llegar a 0 no responde
  * «ya terminado» por haberlo cerrado un instante antes.
  * @returns {Promise<{sesion: Sesion} | {error: string}>}

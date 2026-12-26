@@ -9,6 +9,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
+#### Agregado (paso 3, parte 2: modelo y endpoints de la configuración, por revisar; SDD 1.21, api.md 1.9)
+- **`src/config/pomodoro.js`:** los valores de fábrica (25, 5, 15 y 4) y los límites, en un solo lugar.
+- **`src/validators/pomodoro.validator.js`:** cuerpo opcional de `POST /tareas/{uuid}/pomodoros`.
+  - Acepta `{ configuracion, guardar_en }` o `{ restablecer: true }`.
+  - Rechaza con 400 y el campo exacto (`configuracion.trabajo_minutos`: «Escribe un número entero de 1 a 120.»): valores fuera de rango, `"25"` en texto, 2,5, un valor que falta, un `guardar_en` sin `configuracion` o al revés, `restablecer` distinto de `true` y `restablecer` mezclado con `configuracion`.
+  - Horas, segundos y cualquier otro campo se ignoran (RN-07).
+- **`sesion-pomodoro.model.js`:**
+  - `iniciar()` guarda el cambio («Solo esta tarea», «Todas mis tareas» o «Restablecer») y crea la sesión en **una transacción**. Bloquea primero la tarea (`FOR UPDATE`), el mismo orden que eliminar o completar. Si el inicio falla (404, 409 o el índice de «uno en curso»), hace `ROLLBACK` y la configuración queda como estaba.
+  - La duración sale de `COALESCE(tarea, usuario, fábrica)` dentro del `INSERT … SELECT`, y la sesión guarda su copia.
+  - `configuracion()` lee los valores propios y los generales.
+  - El ciclo (RN-12, PA-15 opción A) se calcula en `posicionEnCiclo()`, una función pura: un contador del día en el que cada completado usa su propio ciclo.
+- **`GET /api/v1/tareas/{uuid}/configuracion-pomodoro`:** `{ valores, origen, generales, fabrica, limites }`.
+- **La sesión en la respuesta** trae `pomodoros_por_ciclo` y, si quedó completada, `descanso_largo`. `descanso_minutos` sale de la copia de la sesión.
+- **Pruebas:** `configuracion-pomodoro.test.js` (34) y 1 más en `pomodoro.test.js` (con configuración se aceptan minutos y ciclo, pero nunca horas ni segundos). Total: **251**, estable en 3 corridas seguidas de los archivos del pomodoro.
+
+#### Cambiado (paso 3, parte 2)
+- **SDD 1.21:** `GET …/configuracion-pomodoro` agrega `generales`. El modal los necesita para el texto «Vuelve a tus valores generales: 30, 5, 15 y 4.» (ADR-021 §7), y la forma de 1.20 no los traía.
+- **Dos pruebas de `pomodoro.test.js` cambiaron**, solo para agregar el campo nuevo `pomodoros_por_ciclo` a la lista exacta de campos que comparan («→ 201 con la sesión en curso…» y «a los 6 min 18 s…»). La prueba «ignora los tiempos que mande el cliente» no cambió.
+- Los comentarios del modelo y `api.md` dejan de suponer 25 min: el vencido y «terminar» usan la duración planeada de cada sesión.
+
 #### Agregado (paso 3, parte 1: base de datos de la configuración)
 - **Migración `database/migraciones/2026-12-24-configuracion-pomodoro.sql`** y su reversión `…_revertir.sql`. Agrega 4 columnas `pomodoro_*` en `usuarios` y en `tareas`, con `chk_usuarios_pomodoro` y `chk_tareas_pomodoro` («las cuatro o ninguna», con `IS NOT NULL`), y 3 columnas de copia en `sesiones_pomodoro`, con `chk_sesiones_pomodoro_planeado`. Las sesiones guardadas quedan con 300, 900 y 4. Se puede repetir: `ADD COLUMN IF NOT EXISTS`, y las reglas se quitan y se vuelven a crear (MariaDB; avisa que MySQL 8 no lo tiene). La reversión borra la configuración y la copia, pero no los tiempos trabajados.
 - **`schema.sql`:** las mismas columnas y reglas, para las bases nuevas.

@@ -6,12 +6,15 @@
 //   PHP:  return match ($r['error']) { 'tarea_completada' => response(409, '…'), … };
 //   Node: const [status, mensaje] = ERRORES_HTTP[r.error];
 //
-// Ningún endpoint lee req.body: inicio, fin y duración salen del reloj de la base (RN-07).
-// Si el cliente manda {"inicio": "..."}, se ignora.
+// RN-07: inicio, fin y duración salen del reloj de la base. Desde 1.20, iniciar recibe un
+// cuerpo OPCIONAL con la configuración en minutos (ya validado en req.datosValidados por
+// pomodoro.validator.js); horas y segundos que mande el cliente nunca llegan aquí.
 
 import * as Sesion from "../models/sesion-pomodoro.model.js";
 import { responderExito, responderError } from "../helpers/respuestas.js";
 import { fechaHoraColombia } from "../helpers/fechas.js";
+import { FABRICA, LIMITES } from "../config/pomodoro.js";
+import { SIN_CAMBIOS } from "../validators/pomodoro.validator.js";
 
 const { ERROR } = Sesion;
 
@@ -26,6 +29,7 @@ const ERRORES_HTTP = {
  * La "vista" de una sesión en la API (SDD §5). Nunca salen los ids internos.
  * En curso: con segundos_restantes y ahora (para que el navegador corrija su reloj, RNF-22).
  * Terminada: con fin y duracion_segundos; si quedó completada, también el descanso (RN-12).
+ * pomodoros_por_ciclo y el descanso salen de la COPIA de la sesión, no de la configuración actual.
  * La usa también el controlador de tareas para meta.pomodoro_terminado (RN-11).
  */
 export function aRespuestaSesion(sesion) {
@@ -37,6 +41,7 @@ export function aRespuestaSesion(sesion) {
         duracion_planeada_segundos: sesion.duracion_planeada_segundos,
         resultado: sesion.resultado,
         numero_en_ciclo: sesion.numero_en_ciclo,
+        pomodoros_por_ciclo: sesion.pomodoros_por_ciclo,
     };
     if (sesion.resultado === "en_curso") {
         respuesta.segundos_restantes = sesion.segundos_restantes;
@@ -47,6 +52,7 @@ export function aRespuestaSesion(sesion) {
     respuesta.duracion_segundos = sesion.duracion_segundos;
     if (sesion.resultado === "completado") {
         respuesta.completados_en_ciclo = sesion.completados_en_ciclo;
+        respuesta.descanso_largo = sesion.descanso_largo;
         respuesta.descanso_minutos = sesion.descanso_minutos;
     }
     return respuesta;
@@ -57,9 +63,29 @@ function responderErrorDelModelo(res, error) {
     return responderError(res, status, mensaje);
 }
 
-// POST /api/v1/tareas/:uuid/pomodoros — Iniciar (RF-40, RF-41)
+// GET /api/v1/tareas/:uuid/configuracion-pomodoro — Lo que aplica a la tarea (RF-50, RN-13)
+// valores = propios de la tarea > generales del usuario > fábrica, con su origen. También
+// van los generales (para el texto de «Restablecer valores», ADR-021 §7), los de fábrica y
+// los límites, para que el modal valide con las mismas cifras que el servidor.
+export async function configuracion(req, res) {
+    const c = await Sesion.configuracion(req.usuario.id, req.params.uuid);
+    if (!c) return responderError(res, 404, ERRORES_HTTP[ERROR.TAREA_NO_EXISTE][1]);
+    const origen = c.propios ? "tarea" : c.generales ? "usuario" : "fabrica";
+    return responderExito(res, {
+        datos: {
+            valores: c.propios ?? c.generales ?? { ...FABRICA },
+            origen,
+            generales: c.generales,
+            fabrica: { ...FABRICA },
+            limites: LIMITES,
+        },
+    });
+}
+
+// POST /api/v1/tareas/:uuid/pomodoros — Iniciar (RF-40, RF-41) y guardar la configuración (RF-51)
 export async function iniciar(req, res) {
-    const r = await Sesion.iniciar(req.usuario.id, req.params.uuid);
+    const { cambio } = req.datosValidados ?? { cambio: SIN_CAMBIOS };
+    const r = await Sesion.iniciar(req.usuario.id, req.params.uuid, cambio);
     if (r.error === ERROR.YA_HAY_UNO_EN_CURSO) {
         // enCurso puede ser null si justo terminó entre el choque y la consulta.
         const mensaje = r.enCurso

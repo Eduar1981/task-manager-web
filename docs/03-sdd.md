@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.20 | 2026-12-24 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.21 | 2026-12-24 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -24,6 +24,7 @@
 | 1.12 | 2026-12-19 | **Etapa 6, base de datos:** `.env` se carga con `process.loadEnvFile()` de Node en lugar de `dotenv` (§1, §7, **ADR-018**); usuario propio de la app `task_manager` con permisos mínimos, sin `DELETE` en producción, creado con `database/usuario-app.sql` (§7); `config/db.js` con pool de `mysql2`; la base caída o mal configurada responde **503** en la API y en `/salud`, y `server.js` avisa al arrancar qué corregir (§8) | RNF-02, RNF-03, RNF-12 |
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
 | 1.16 | 2026-12-21 | **Etapa 9, preparación:** modo mantenimiento con la variable `MANTENIMIENTO` (middleware `mantenimiento.js` y página `503.html`, §3, §7, §8, §12.2); los archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto (`registrar-error.js`, `verificar-csrf.js`, `log-acceso.model.js`…, §3); `schema.sql` ya no crea el usuario de prueba | RNF-05, RNF-07 |
+| 1.21 | 2026-12-24 | **Iteración 11, paso 3, backend de la configuración (por revisar):** `GET /tareas/{uuid}/configuracion-pomodoro` agrega **`generales`** (los valores generales del usuario, o `null`): el modal los necesita para el texto «Vuelve a tus valores generales: 30, 5, 15 y 4.» de «Restablecer valores» (ADR-021 §7), y la forma de 1.20 no los traía. El ciclo se calcula en `posicionEnCiclo()`, una función pura del modelo. Pruebas en `configuracion-pomodoro.test.js` (§9) | RF-50, RF-51, RN-12, RN-13 |
 | 1.20 | 2026-12-24 | **Iteración 11, configuración del pomodoro (diseño aprobado por Eduar el 2026-12-24; migración `2026-12-24-configuracion-pomodoro.sql`):** cuatro columnas `pomodoro_*` que admiten NULL en `tareas` y en `usuarios`, con un CHECK «las cuatro o ninguna» y los límites; en `sesiones_pomodoro`, una copia de lo que se usó (`descanso_planeado_segundos`, `descanso_largo_planeado_segundos`, `pomodoros_por_ciclo`) (§4, **ADR-021**). El servidor resuelve la prioridad tarea > usuario > fábrica en el mismo `INSERT … SELECT` que inicia, y guarda la configuración en la misma transacción. Valores de fábrica y límites en `src/config/pomodoro.js`. El ciclo pasa a un contador del usuario y del día con el ciclo de cada sesión (§4.5, PA-15 opción A). El CHECK «las cuatro o ninguna» exige `IS NOT NULL` en las cuatro, porque un CHECK que da NULL se acepta (corrección de Eduar). «Restablecer valores» vuelve a los generales y quita los valores propios de la tarea (`{ restablecer: true }`), o carga los de fábrica. En móvil, el modal se desplaza y deja sus botones siempre visibles, también con el teclado abierto (§2.4). `POST /tareas/{uuid}/pomodoros` acepta un cuerpo opcional y hay un endpoint nuevo `GET /tareas/{uuid}/configuracion-pomodoro` (§5). Componente `tomar-tiempo.js` (§2.4) | RF-40, RF-43, RF-44, RF-48 a RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.19 | 2026-12-22 | **Iteración 11, modelo:** el modelo se llama `sesion-pomodoro.model.js`, como su tabla (igual que `log-acceso.model.js`), y tiene sus propias pruebas `sesion-pomodoro.test.js`; el ciclo del descanso largo cuenta el **día del inicio de la sesión** y solo los completados que empezaron antes que ella, no `CURDATE()`, para que el de las 11:50 p. m. cuente para su día (§4.5); terminar no cierra vencidos antes, porque su fórmula ya cierra un vencido igual que RN-09 (§4.2); un CHECK que falla en MariaDB se reconoce por `errno` 4025 y no por `code` (§9) | RF-44, RN-09, RN-12 |
 | 1.18 | 2026-12-21 | **Iteración 11, base de datos (revisión de Eduar):** se corrige la regla `chk_sesiones_pomodoro_cierre` (la versión 1.17 aceptaba una sesión cerrada sin fin o sin duración); la migración se fecha el 2026-12-21; se documenta que `CREATE TABLE IF NOT EXISTS` no actualiza una tabla existente y que las llaves foráneas no usan `CASCADE` ni `SET NULL` por la columna generada (§4.3) | RF-44, RN-07 |
@@ -200,7 +201,7 @@ task-manager-web/
 │   ├── config/
 │   │   ├── env.js           # ✅ 4 — Lee y valida PORT y NODE_ENV (BD en la etapa 6)
 │   │   ├── db.js            # ✅ 6 — Pool de conexiones mysql2
-│   │   └── pomodoro.js      # ⏳ 11 — Valores de fábrica (25, 5, 15, 4) y límites del pomodoro (ADR-021)
+│   │   └── pomodoro.js      # ✅ 11 — Valores de fábrica (25, 5, 15, 4) y límites del pomodoro (ADR-021)
 │   ├── helpers/             # ✅ 2–3
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
 │   │   ├── fechas.js        # Fechas en hora de Colombia; validar AAAA-MM-DD
@@ -236,14 +237,14 @@ task-manager-web/
 │       ├── comunes.js       # ✅ 7 — Lo compartido por los validadores
 │       ├── auth.validator.js  # ✅ 7
 │       ├── tarea.validator.js # ✅ 3 — RF-20 a RF-24 y fechas (ADR-013)
-│       └── pomodoro.validator.js # ⏳ 11 — configuración (RF-50: enteros dentro de los límites, guardar_en) y rango desde/hasta (máx. 366 días), formato, paginación
+│       └── pomodoro.validator.js # ✅ 11 — configuración (RF-50: enteros dentro de los límites, guardar_en, restablecer); ⏳ paso 4: rango desde/hasta (máx. 366 días), formato, paginación
 ├── database/
 │   ├── schema.sql           # ✅ 6 — Creación de tablas (en la 11: + sesiones_pomodoro)
 │   ├── migraciones/         # ✅ 11 — Cambios a bases que ya existen, cada uno con su reversión
 │   │   ├── 2026-12-21-sesiones-pomodoro.sql
 │   │   ├── 2026-12-21-sesiones-pomodoro_revertir.sql
-│   │   ├── 2026-12-24-configuracion-pomodoro.sql          # ⏳ 11 — ADR-021 (se crea al aprobar el diseño)
-│   │   └── 2026-12-24-configuracion-pomodoro_revertir.sql # ⏳ 11
+│   │   ├── 2026-12-24-configuracion-pomodoro.sql          # ✅ 11 — ADR-021
+│   │   └── 2026-12-24-configuracion-pomodoro_revertir.sql # ✅ 11
 │   ├── usuario-app.sql      # ✅ 6 — Usuario de la app con permisos mínimos
 │   └── pasar-tareas-de-prueba.sql # ✅ 7 — Tareas del usuario de prueba a la cuenta real
 ├── storage/logs/            # ✅ 3 — errores técnicos, uno por día (en .gitignore)
@@ -257,6 +258,7 @@ task-manager-web/
 │   ├── errores.test.js      # 404/405/400/413/415, texto dañado, 500 sin detalles
 │   ├── sesion-pomodoro.test.js # ✅ 11 — el modelo, sin HTTP: RF-13, RF-40 a RF-47, RN-07 a RN-09, RN-11, RN-12
 │   ├── pomodoro.test.js     # ✅ 11 — los endpoints: RF-40 a RF-45, RN-07 a RN-09, RN-11
+│   ├── configuracion-pomodoro.test.js # ✅ 11 (1.21) — RF-50, RF-51, RN-12 (PA-15 A), RN-13: prioridad, guardar, restablecer, transacción, 400
 │   ├── exportar.test.js     # ⏳ 11 — RF-46, RF-47, RNF-21 (BOM, fórmulas, otros usuarios), con TZ=UTC
 │   └── zona-horaria.test.js # ✅ 11 — RNF-23 con el proceso en Asia/Tokyo
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
@@ -633,7 +635,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_inicio?, fecha_fin_estimada?}` | 201 tarea | 400, 401, 403, 413, 415 |
 | PATCH | `/api/v1/tareas/{uuid}` | Cualquiera de `{titulo, descripcion, prioridad, fecha_inicio, fecha_fin_estimada, completada}` | 200 tarea | 400, 401, 403, 404, 415 |
 | DELETE | `/api/v1/tareas/{uuid}` | — | 200 (inactiva la tarea) | 401, 403, 404 |
-| GET | `/api/v1/tareas/{uuid}/configuracion-pomodoro` | — | 200 `{ valores, origen, fabrica, limites }` *(1.20)* | 401, 404 |
+| GET | `/api/v1/tareas/{uuid}/configuracion-pomodoro` | — | 200 `{ valores, origen, generales, fabrica, limites }` *(1.20; `generales` desde 1.21)* | 401, 404 |
 | POST | `/api/v1/tareas/{uuid}/pomodoros` | Opcional *(1.20)*: `{ configuracion: {trabajo_minutos, descanso_minutos, descanso_largo_minutos, pomodoros_por_ciclo}, guardar_en: "tarea"\|"todas" }` o `{ restablecer: true }` | 201 pomodoro en curso | 400, 401, 403, 404, 409, 415 |
 | GET | `/api/v1/pomodoros/activo` | — | 200 pomodoro en curso o `null`; `meta.cerrado` si en esta consulta se cerró uno vencido | 401 |
 | POST | `/api/v1/pomodoros/{uuid}/terminar` | — | 200 sesión terminada | 401, 403, 404, 409 |
@@ -650,7 +652,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
   - Pomodoro en curso: `{ "id": "<uuid>", "tarea": { "id": "<uuid>", "titulo": "Pagar arriendo" }, "inicio": "2026-12-21T09:00:00-05:00", "fin_planeado": "2026-12-21T09:25:00-05:00", "duracion_planeada_segundos": 1500, "segundos_restantes": 900, "ahora": "2026-12-21T09:10:00-05:00", "resultado": "en_curso", "numero_en_ciclo": 2, "pomodoros_por_ciclo": 4 }`. `ahora` es la hora del servidor, para que el navegador corrija su reloj (RNF-22); `numero_en_ciclo` y `pomodoros_por_ciclo` salen de RN-12 y de la copia de la sesión.
   - Sesión terminada: los mismos campos sin `segundos_restantes` ni `ahora`, más `fin` y `duracion_segundos`, y `resultado` `completado` o `interrumpido`. Si quedó `completado`, también `descanso_minutos` (el corto o el largo **de esa sesión**, RN-12), `descanso_largo` (verdadero o falso) y `completados_en_ciclo` (el «Llevas 2 de 4 para el descanso largo»).
   - **Ningún endpoint acepta horas ni segundos** (RN-07). Desde 1.20, `POST …/pomodoros` acepta un cuerpo **opcional** con la configuración en minutos y `guardar_en`. Van los dos juntos o ninguno. La otra forma es `{ "restablecer": true }`, que quita los valores propios de la tarea y arranca con los generales (o los de fábrica). Mezclar `restablecer` con `configuracion`, o mandar `restablecer` distinto de `true`, responde 400. Lo valida `pomodoro.validator.js`: cuatro **enteros** dentro de los límites de `config/pomodoro.js` y `guardar_en` en la lista blanca `tarea`/`todas`. Con un error, 400 con el campo (`configuracion.trabajo_minutos`: «Escribe un número entero de 1 a 120.»). Los demás campos se ignoran. Sin cuerpo, se usa la configuración guardada. `…/terminar` no acepta cuerpo. Los dos `POST` exigen el token CSRF.
-  - **`GET /tareas/{uuid}/configuracion-pomodoro`** *(1.20)*: `{ "valores": { "trabajo_minutos": 25, "descanso_minutos": 5, "descanso_largo_minutos": 15, "pomodoros_por_ciclo": 4 }, "origen": "tarea" | "usuario" | "fabrica", "fabrica": { … }, "limites": { "trabajo_minutos": { "min": 1, "max": 120 }, … } }`. Es la misma tarea de RF-40 (404 si no es suya, si está eliminada o si no existe). El modal la usa para llenarse, decir de dónde vienen los valores y validar con los mismos límites del servidor.
+  - **`GET /tareas/{uuid}/configuracion-pomodoro`** *(1.20)*: `{ "valores": { "trabajo_minutos": 25, "descanso_minutos": 5, "descanso_largo_minutos": 15, "pomodoros_por_ciclo": 4 }, "origen": "tarea" | "usuario" | "fabrica", "generales": { … } | null *(1.21)*, "fabrica": { … }, "limites": { "trabajo_minutos": { "min": 1, "max": 120 }, … } }`. Es la misma tarea de RF-40 (404 si no es suya, si está eliminada o si no existe). El modal la usa para llenarse, decir de dónde vienen los valores y validar con los mismos límites del servidor.
   - `desde` y `hasta` (`AAAA-MM-DD`, día en Colombia, ambos incluidos) filtran por la fecha de `inicio`. Sin ellos: del 1 del mes actual a hoy. Más de 366 días, `desde` > `hasta` o fechas inválidas: 400 con el error en el campo.
   - **Tiempo invertido (RF-13):** `GET /tareas/{uuid}` agrega `tiempo_invertido_segundos`, `pomodoros_completados` y `pomodoros_interrumpidos` (solo sesiones terminadas; el en curso no suma hasta terminar). La lista no los trae, para no sumar en cada fila.
   - **Antes de sumar el tiempo invertido** del detalle se cierran los vencidos del usuario (RN-09), para que un pomodoro abandonado ya cuente sus 25 min. Lo mismo antes del resumen y de la exportación.

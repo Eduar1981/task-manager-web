@@ -65,8 +65,10 @@ describe("POST /tareas/{uuid}/pomodoros — Iniciar (RF-40, RF-41)", () => {
         assert.equal(r.status, 201);
         assert.equal(r.body.mensaje, "Pomodoro iniciado.");
         const s = r.body.datos;
+        // SDD 1.20: pomodoros_por_ciclo (el «de 4» de «2 de 4») sale de la copia de la sesión.
         assert.deepEqual(Object.keys(s).sort(), ["ahora", "duracion_planeada_segundos", "fin_planeado", "id", "inicio",
-            "numero_en_ciclo", "resultado", "segundos_restantes", "tarea"]);
+            "numero_en_ciclo", "pomodoros_por_ciclo", "resultado", "segundos_restantes", "tarea"]);
+        assert.equal(s.pomodoros_por_ciclo, 4);
         assert.deepEqual(s.tarea, { id: tarea.id, titulo: "Pagar arriendo" });
         assert.match(s.id, /^[0-9a-f-]{36}$/);
         assert.match(s.inicio, ISO_COLOMBIA);
@@ -83,6 +85,30 @@ describe("POST /tareas/{uuid}/pomodoros — Iniciar (RF-40, RF-41)", () => {
         assert.ok(Math.abs(Date.parse(r.body.datos.inicio) - Date.now()) < 10_000, "el inicio es ahora, no 2020");
         assert.equal(r.body.datos.duracion_planeada_segundos, 1500);
         assert.equal(r.body.datos.resultado, "en_curso");
+    });
+
+    it("con configuración (1.20): acepta minutos y ciclo, pero nunca horas de inicio o fin ni segundos (RN-07)", async () => {
+        const r = await ana.post(`/tareas/${tarea.id}/pomodoros`, {
+            configuracion: {
+                trabajo_minutos: 30, descanso_minutos: 5, descanso_largo_minutos: 15, pomodoros_por_ciclo: 4,
+                trabajo_segundos: 5, inicio: "2020-01-01T00:00:00-05:00", // de más: se descartan
+            },
+            guardar_en: "tarea",
+            inicio: "2020-01-01T00:00:00-05:00",
+            fin: "2020-01-01T00:01:00-05:00",
+            duracion_planeada_segundos: 60,
+            duracion_segundos: 60,
+            segundos_restantes: 1,
+            resultado: "completado",
+        });
+        assert.equal(r.status, 201);
+        const s = r.body.datos;
+        assert.ok(Math.abs(Date.parse(s.inicio) - Date.now()) < 10_000, "el inicio es ahora, no 2020");
+        assert.equal(s.duracion_planeada_segundos, 1800, "30 min × 60, calculado por el servidor");
+        assert.equal(Date.parse(s.fin_planeado) - Date.parse(s.inicio), 1800 * 1000);
+        assert.ok(s.segundos_restantes >= 1799);
+        assert.equal(s.resultado, "en_curso");
+        assert.equal(s.fin, undefined);
     });
 
     it("tarea completada → 409 con su mensaje", async () => {
@@ -174,7 +200,7 @@ describe("POST /pomodoros/{uuid}/terminar — Terminar (RF-44)", () => {
         assert.equal(r.body.mensaje, "Pomodoro terminado.");
         const s = r.body.datos;
         assert.deepEqual(Object.keys(s).sort(), ["duracion_planeada_segundos", "duracion_segundos", "fin", "fin_planeado", "id",
-            "inicio", "numero_en_ciclo", "resultado", "tarea"]);
+            "inicio", "numero_en_ciclo", "pomodoros_por_ciclo", "resultado", "tarea"]);
         assert.equal(s.resultado, "interrumpido");
         assert.ok(Math.abs(s.duracion_segundos - 378) <= 1);
         assert.match(s.fin, ISO_COLOMBIA);
