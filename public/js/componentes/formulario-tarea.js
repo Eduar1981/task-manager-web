@@ -67,6 +67,7 @@ export function formularioTarea() {
         guardando: false,
         borradorRecuperado: false,
         temporizadorBorrador: null,
+        valoresAlAbrir: null, // copia de lo que tenía el formulario al abrirse (cierre por fuera, RF-38)
 
         // ---------- Abrir y cerrar ----------
         abrirCrear() {
@@ -75,6 +76,7 @@ export function formularioTarea() {
             const borrador = this.leerBorrador();
             if (borrador) {
                 this.formulario = borrador;
+                this.valoresAlAbrir = { ...borrador }; // el borrador ya está guardado: cerrar no lo pierde
                 this.borradorRecuperado = true;
                 // Lo recuperado cuenta como "tocado": si algo no es válido, el error se ve
                 // de una vez (si no, el botón quedaría deshabilitado sin decir por qué).
@@ -101,6 +103,7 @@ export function formularioTarea() {
             this.modoFormulario = modo;
             this.tareaEditada = tarea;
             this.formulario = valores;
+            this.valoresAlAbrir = { ...valores };
             this.tocados = {};
             this.erroresServidor = {};
             this.mensajeFormulario = "";
@@ -135,6 +138,12 @@ export function formularioTarea() {
         get textoGuardar() {
             if (this.guardando) return "Guardando…";
             return this.modoFormulario === "crear" ? "Crear tarea" : "Guardar cambios";
+        },
+        /** Para modales.js (RF-38): con algo cambiado, el clic por fuera no cierra. */
+        get formularioConCambios() {
+            const inicial = this.valoresAlAbrir;
+            const cambio = !inicial || CAMPOS.some((campo) => String(this.formulario[campo] ?? "") !== String(inicial[campo] ?? ""));
+            return cambio || this.guardando ? "true" : "false";
         },
         get guardarDeshabilitado() { return this.guardando || this.formularioConErrores; },
         get hayMensajeFormulario() { return this.mensajeFormulario !== ""; },

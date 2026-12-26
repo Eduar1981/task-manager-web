@@ -7,17 +7,24 @@
 // this.estado, Alpine vuelve a pintar solo las partes del HTML que los usan.
 // No hay que buscar elementos con getElementById ni armar HTML a mano.
 //
-// El componente se arma con dos partes:
+// El componente se arma con cuatro partes:
 //   - esta (lista, menú ⋮, Más detalles, completar y eliminar)
 //   - formularioTarea() en formulario-tarea.js (crear y editar)
+//   - tomarTiempo() en tomar-tiempo.js (botón y modal «Tomar tiempo», iteración 11)
+//   - barraPomodoro() en pomodoro.js (barra fija, «Terminar» y aviso al completar)
 
 import { cambiarCompletada, eliminarTarea, listarTareas } from "../api.js";
 import { fechaCorta, fechaLarga } from "../utilidades/fechas.js";
 import { formularioTarea } from "./formulario-tarea.js";
+import { tomarTiempo } from "./tomar-tiempo.js";
+import { barraPomodoro } from "./pomodoro.js";
+import { textoDuracion } from "../utilidades/pomodoro.js";
 import { combinar } from "../utilidades/combinar.js";
 
 const PRIORIDADES = { alta: "Alta", media: "Media", baja: "Baja" };
 const POR_PAGINA_VALIDOS = [10, 20, 50];
+/** RN-11: "Se guardaron los 12 min de su pomodoro." */
+const textoMinutosGuardados = (sesion) => `Se guardaron los ${textoDuracion(sesion.duracion_segundos)} de su pomodoro.`;
 const ORDENES_VALIDOS = ["titulo", "prioridad", "fecha_fin_estimada"];
 // "Ordenar por" en móvil: cada opción equivale a un orden + dirección de la API.
 const OPCIONES_ORDEN_MOVIL = {
@@ -29,7 +36,7 @@ const OPCIONES_ORDEN_MOVIL = {
 
 // combinar() une las dos partes conservando sus getters (ver utilidades/combinar.js).
 export function tareas() {
-    return combinar(lista(), formularioTarea());
+    return combinar(lista(), formularioTarea(), tomarTiempo(), barraPomodoro());
 }
 
 function lista() {
@@ -63,6 +70,7 @@ function lista() {
             escritorio.addEventListener("change", (evento) => { this.vistaTabla = evento.matches; });
             this.leerUrl();
             this.cargar();
+            this.iniciarPie(); // alto del pie fijo (barra del pomodoro + «Nueva tarea»)
             // Un clic en cualquier parte cierra el menú ⋮ (el menú detiene sus propios clics).
             document.addEventListener("click", () => this.cerrarMenu());
             document.addEventListener("keydown", (evento) => {
@@ -223,7 +231,14 @@ function lista() {
             this.procesando = { ...this.procesando, [tarea.id]: true };
             try {
                 const respuesta = await cambiarCompletada(tarea.id, !tarea.completada);
-                this.$store.avisos.exito(respuesta.mensaje); // "Tarea completada." / "Tarea marcada como pendiente."
+                const terminado = respuesta.meta?.pomodoro_terminado;
+                if (terminado) {
+                    // RN-11: completar la tarea terminó su pomodoro en la misma operación.
+                    this.$store.pomodoro.alTerminarPorTarea();
+                    this.$store.avisos.exito(`«${tarea.titulo}» completada. ${textoMinutosGuardados(terminado)}`);
+                } else {
+                    this.$store.avisos.exito(respuesta.mensaje); // "Tarea completada." / "Tarea marcada como pendiente."
+                }
                 await this.cargar(); // el orden cambia: las completadas van al final (RF-18)
             } catch (error) {
                 this.$store.avisos.error(error.status === 404 ? "Esa tarea ya no existe." : error.message);
@@ -249,10 +264,14 @@ function lista() {
             const tarea = this.tareaSeleccionada;
             this.eliminando = true;
             try {
-                await eliminarTarea(tarea.id);
+                const respuesta = await eliminarTarea(tarea.id);
                 this.focoAlCerrar = null; // su fila desaparece: el foco irá a "Nueva tarea"
                 this.cerrarDialogo("dialogoEliminar");
-                this.$store.avisos.exito(`«${tarea.titulo}» eliminada.`);
+                const terminado = respuesta.meta?.pomodoro_terminado;
+                if (terminado) this.$store.pomodoro.alTerminarPorTarea(); // RN-11
+                this.$store.avisos.exito(terminado
+                    ? `«${tarea.titulo}» eliminada. ${textoMinutosGuardados(terminado)}`
+                    : `«${tarea.titulo}» eliminada.`);
             } catch (error) {
                 this.cerrarDialogo("dialogoEliminar");
                 this.$store.avisos.error(error.status === 404 ? "Esa tarea ya no existe." : error.message);

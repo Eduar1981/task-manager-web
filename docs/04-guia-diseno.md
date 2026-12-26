@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.12 | 2026-12-24 | En revisión (P-01 a P-12 aprobadas; modal móvil a 360 × 640 y con teclado por aprobar) | Eduar Corrales — Shonna Tech |
+| 1.13 | 2026-12-26 | En revisión (P-01 a P-12 aprobadas, también el modal móvil a 360 × 640 y con teclado) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -23,6 +23,7 @@
 | 1.10 | 2026-12-21 | **Pomodoro (iteración 11):** colores del trabajo y del descanso (§2.6); componentes Barra del pomodoro, Aviso al terminar, Confirmar «Terminar», Tiempo invertido y Exportar tiempos (§5); «Iniciar pomodoro» en el menú ⋮ y en Más detalles; orden de tabulación (§5.1); pantallas P-09 a P-11 con mockups móviles **aprobados por Eduar el 2026-12-21** (con sus correcciones: filtros y orden visibles, «Llevas 2 de 4 para el descanso largo», aviso al completar, pie fijo que no tapa la lista a 360 × 640) y mockup de escritorio con el pomodoro en curso, pendiente de aprobar (§7) | RF-13, RF-40 a RF-49, RNF-21 a RNF-23 |
 | 1.11 | 2026-12-24 | **Paso 3 del pomodoro, pedido de Eduar:** componente nuevo **Botón «Iniciar» en la lista** (visible sin abrir el menú, 44 px; en la tarea en curso se cambia por el tiempo restante y en las demás queda deshabilitado con el motivo); la columna Opciones de la tabla pasa de 84 a 168 px para el botón y el ⋮, y Fechas, de 210 a 170 px (siguen 5 columnas); la tarjeta móvil lleva el botón debajo de las etiquetas. **Campo de contraseña** con botón de ojo para mostrar u ocultar (P-01 y P-02). Orden de tabulación de la fila (§5.1). Mockups de la lista con «Iniciar» en escritorio y móvil, por aprobar (§7.1) | RF-37, RF-48 |
 | 1.12 | 2026-12-24 | **Decisiones de Eduar sobre los mockups de la 1.11 (le gustaron, con cambios):** el botón pasa de «Iniciar» a **«Tomar tiempo»** en la lista, el menú ⋮ y «Más detalles», y la columna Opciones pasa a 208 px (siguen 5 columnas); componente nuevo **Modal «Tomar tiempo»** con las cuatro duraciones, help text, validación en tiempo real, foco inicial en «Iniciar pomodoro», «Guardar los cambios en» (Solo esta tarea / Todas mis tareas) y «Restablecer valores» (pantalla nueva P-12); el ojo de la contraseña **sin `aria-pressed`** y con mockup en P-01 y P-02; los textos del aviso usan los minutos y el ciclo de la sesión; sin inicio automático. **Aprobados por Eduar el mismo día con dos ajustes:** el modal en móvil se desplaza con los botones siempre visibles (también a 360 × 640 y con el teclado abierto, mockups nuevos), y «Restablecer valores» vuelve a los generales si la tarea tiene valores propios o a los de fábrica si no, con un texto que dice a cuáles | RF-37, RF-48 a RF-51, RN-13 |
+| 1.13 | 2026-12-26 | Eduar aprueba los dos mockups del modal móvil a 360 × 640 (sin teclado y con el teclado abierto). **Cierre de modales con un clic por fuera** (RF-38), con una sola regla para todos (componente «Modal»): «Más detalles» y los avisos se cierran; una confirmación se cierra como «Cancelar», sin ejecutar la acción; un formulario se cierra solo si no tiene cambios. El clic empieza y termina fuera; el foco vuelve al botón que abrió el modal; ✕ y Esc no cambian. En la parte A, el aviso «Pomodoro completado» lleva un solo botón, «Entendido»; «Iniciar descanso» y «Ahora no» llegan con los descansos (parte B). Aviso flotante de **información** (azul, icono `info`) para «terminó mientras no estabas» | RF-38, RF-43, RF-49 |
 
 ---
 
@@ -258,8 +259,8 @@ Sin scroll horizontal en ningún ancho (probado desde 320 px).
 | **Etiqueta (pill)** | Prioridad, estado | Icono + texto, nunca solo color |
 | **Spinner** | En botón / en línea | Para acciones cortas; siempre con texto |
 | **Skeleton** | Tarjeta de tarea | Mientras carga la lista; bloques grises con la forma de la tarjeta y texto oculto "Cargando tareas…" para lectores de pantalla |
-| **Alerta / Toast** | Éxito, error, info, advertencia | Icono + texto; los toasts desaparecen a los 4 s y se pueden cerrar con un botón "×" que tiene `aria-label` |
-| **Modal** | Más detalles / Confirmar eliminación / Formulario | Botón Peligro "Eliminar" a la derecha y "Cancelar" a la izquierda; se cierra con Esc y devuelve el foco |
+| **Alerta / Toast** | Éxito, error, info, advertencia | Icono + texto; los toasts desaparecen a los 4 s y se pueden cerrar con un botón "×" que tiene `aria-label`. Info *(1.13)*: `--color-info` sobre `--color-info-suave` con icono `info` |
+| **Modal** | Más detalles / Confirmar eliminación / Formulario | Botón Peligro "Eliminar" a la derecha y "Cancelar" a la izquierda; se cierra con Esc y devuelve el foco. **Clic por fuera** *(1.13, RF-38)*, igual en todos los modales: **«Más detalles» y avisos** (como «Pomodoro completado») → se cierran. **Confirmaciones** (eliminar, terminar el pomodoro) → se cierran y equivale a «Cancelar»: nunca ejecuta la acción. **Formularios** (nueva tarea, editar, «Tomar tiempo») → sin cambios se cierran; con cambios no pasa nada, para no perder lo escrito (se sale con «Cancelar», ✕ o Esc). El clic debe **empezar y terminar fuera** del rectángulo del modal: seleccionar texto adentro y soltar afuera no cierra, ni el botón derecho. Al cerrar, el foco vuelve al botón que abrió el modal (o al ⋮ si se abrió desde el menú). ✕ y Esc siguen igual. Con un modal abierto, la página de fondo no se desplaza |
 | **Estado vacío** | Sin tareas / Sin resultados del filtro / Sin resultados de la búsqueda | Icono + mensaje + botón de acción. Búsqueda: "No hay resultados para «texto»" + botón "Limpiar búsqueda" |
 | **Barra superior** | — | Logo a la izquierda; nombre del usuario y botón "Cerrar sesión" a la derecha |
 | **Filtros** | Todas / Pendientes / Completadas | Botones segmentados; el activo se marca con fondo, **texto en negrita** y `aria-pressed="true"` |
@@ -405,7 +406,7 @@ Los mockups aprobados de P-03 y P-09 no se tocaron, para poder compararlos.
 - P-12 móvil con valores cambiados y «Guardar los cambios en»;
 - P-01 móvil con el ojo (contraseña oculta, el ojo con el foco) y P-02 móvil con el ojo (contraseña visible).
 
-✓ **Aprobados por Eduar el 2026-12-24** con dos ajustes ya aplicados en el lienzo: el texto de «Restablecer valores» dice a cuáles vuelve (en escritorio, una tarea con valores propios), y dos mockups nuevos del modal en móvil a 360 × 640, desplazado y con el teclado abierto, **por aprobar**.
+✓ **Aprobados por Eduar el 2026-12-24** con dos ajustes ya aplicados en el lienzo: el texto de «Restablecer valores» dice a cuáles vuelve (en escritorio, una tarea con valores propios), y dos mockups nuevos del modal en móvil a 360 × 640, desplazado y con el teclado abierto. ✓ **Esos dos, aprobados por Eduar el 2026-12-26** (1.13).
 
 ### 7.2 Herramientas posibles
 | Herramienta | Tipo | Nota |

@@ -22,6 +22,10 @@
   <link rel="modulepreload" href="js/utilidades/saludo.js">
   <link rel="modulepreload" href="js/componentes/sesion.js">
   <link rel="modulepreload" href="js/componentes/auth.js">
+  <link rel="modulepreload" href="js/componentes/pomodoro.js">
+  <link rel="modulepreload" href="js/componentes/tomar-tiempo.js">
+  <link rel="modulepreload" href="js/utilidades/pomodoro.js">
+  <link rel="modulepreload" href="js/utilidades/modales.js">
 </head>
 <body>
   <header class="cabecera">
@@ -184,6 +188,21 @@
                     Vencida
                   </span>
                 </div>
+                <!-- «Tomar tiempo» visible sin abrir el menú (RF-48). aria-disabled en vez de disabled:
+                     sigue en el orden de Tab y el lector de pantalla lee el motivo (aria-describedby). -->
+                <div class="tiempo" x-show="muestraBotonTiempo(tarea)" @click.stop="ignorarClic">
+                  <button type="button" :class="claseBotonTiempo(tarea)" :aria-label="etiquetaBotonTiempo(tarea)"
+                          :aria-haspopup="haspopupTiempo(tarea)" :aria-disabled="ariaDisabledTiempo(tarea)" :aria-describedby="describedbyTiempo(tarea)"
+                          @click="pulsarTiempo(tarea)" @keydown.escape="ocultarMotivo(tarea)" @blur="mostrarMotivo">
+                    <span class="cargador" aria-hidden="true" x-show="estaAbriendoTiempo(tarea)"></span>
+                    <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+                    <span class="boton-tiempo__texto" x-text="textoBotonTiempo(tarea)">Tomar tiempo</span>
+                  </button>
+                  <span :id="idMotivoTiempo(tarea)" :class="claseMotivoTiempo(tarea)" x-show="tiempoBloqueado(tarea)">
+                    <span class="motivo-tiempo__corto" aria-hidden="true">Ya tienes uno en curso</span>
+                    <span class="motivo-tiempo__largo" x-text="textoMotivoLargo"></span>
+                  </span>
+                </div>
               </div>
               <div class="menu" @click.stop="ignorarClic">
                 <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
@@ -193,6 +212,10 @@
                   <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
                     <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
                     Más detalles
+                  </button>
+                  <button type="button" role="menuitem" class="menu__opcion" x-show="muestraBotonTiempo(tarea)" :aria-disabled="ariaDisabledTiempo(tarea)" @click="pulsarTiempo(tarea)">
+                    <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+                    <span class="menu__textos"><span x-text="textoMenuTiempo(tarea)">Tomar tiempo</span><span class="menu__ayuda" x-show="tiempoBloqueado(tarea)">Ya tienes uno en curso</span></span>
                   </button>
                   <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
                     <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -277,6 +300,22 @@
                     </div>
                   </td>
                   <td class="tabla__celda-opciones">
+                    <div class="opciones-fila">
+                    <!-- «Tomar tiempo» visible sin abrir el menú (RF-48). aria-disabled en vez de disabled:
+                         sigue en el orden de Tab y el lector de pantalla lee el motivo (aria-describedby). -->
+                    <div class="tiempo" x-show="muestraBotonTiempo(tarea)" @click.stop="ignorarClic">
+                      <button type="button" :class="claseBotonTiempo(tarea)" :aria-label="etiquetaBotonTiempo(tarea)"
+                              :aria-haspopup="haspopupTiempo(tarea)" :aria-disabled="ariaDisabledTiempo(tarea)" :aria-describedby="describedbyTiempo(tarea)"
+                              @click="pulsarTiempo(tarea)" @keydown.escape="ocultarMotivo(tarea)" @blur="mostrarMotivo">
+                        <span class="cargador" aria-hidden="true" x-show="estaAbriendoTiempo(tarea)"></span>
+                        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+                        <span class="boton-tiempo__texto" x-text="textoBotonTiempo(tarea)">Tomar tiempo</span>
+                      </button>
+                      <span :id="idMotivoTiempo(tarea)" :class="claseMotivoTiempo(tarea)" x-show="tiempoBloqueado(tarea)">
+                        <span class="motivo-tiempo__corto" aria-hidden="true">Ya tienes uno en curso</span>
+                        <span class="motivo-tiempo__largo" x-text="textoMotivoLargo"></span>
+                      </span>
+                    </div>
                     <div class="menu" @click.stop="ignorarClic">
                       <button type="button" class="boton boton--icono" aria-haspopup="menu" :aria-expanded="menuEstaAbierto(tarea)" :aria-label="textoOpciones(tarea)" @click="alternarMenu(tarea)">
                         <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
@@ -285,6 +324,10 @@
                         <button type="button" role="menuitem" class="menu__opcion" @click="verDetalle(tarea)">
                           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
                           Más detalles
+                        </button>
+                        <button type="button" role="menuitem" class="menu__opcion" x-show="muestraBotonTiempo(tarea)" :aria-disabled="ariaDisabledTiempo(tarea)" @click="pulsarTiempo(tarea)">
+                          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+                          <span class="menu__textos"><span x-text="textoMenuTiempo(tarea)">Tomar tiempo</span><span class="menu__ayuda" x-show="tiempoBloqueado(tarea)">Ya tienes uno en curso</span></span>
                         </button>
                         <button type="button" role="menuitem" class="menu__opcion" @click="abrirEditar(tarea)">
                           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -295,6 +338,7 @@
                           Eliminar
                         </button>
                       </div>
+                    </div>
                     </div>
                   </td>
                 </tr>
@@ -325,16 +369,45 @@
       </nav>
     </section>
 
-    <!-- Acción principal en móvil y tableta: siempre visible, fija abajo (estándar §1) -->
-    <div class="barra-accion">
-      <button type="button" class="boton boton--primario boton--ancho" @click="abrirCrear">
-        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        Nueva tarea
-      </button>
+    <!-- Pie fijo (RF-48, SDD §2.4): la barra del pomodoro y «Nueva tarea» van juntas. Su alto real
+         se mide (ResizeObserver → --alto-pie) y se reserva al final de la lista: nunca tapa nada. -->
+    <div class="pie-fijo" x-ref="pieFijo">
+      <section class="barra-pomodoro" x-ref="barraPomodoro" tabindex="-1" aria-labelledby="estado-pomodoro"
+               x-show="hayPomodoro" x-cloak x-effect="pintarAvance">
+        <div class="barra-pomodoro__fila">
+          <div class="barra-pomodoro__info">
+            <p id="estado-pomodoro" class="barra-pomodoro__estado">
+              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+              <span x-text="textoEstadoBarra"></span>
+            </p>
+            <p class="barra-pomodoro__tarea" x-text="tareaBarra"></p>
+          </div>
+          <!-- aria-live="off": la cuenta no se anuncia cada segundo (guía §5) -->
+          <p class="barra-pomodoro__reloj" aria-live="off"><span class="solo-lector">Tiempo restante: </span><span x-text="relojBarra"></span></p>
+          <button type="button" class="boton boton--secundario" aria-haspopup="dialog" @click="pedirTerminar">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+            Terminar
+          </button>
+        </div>
+        <div class="barra-pomodoro__avance" role="progressbar" aria-label="Avance del pomodoro" aria-valuemin="0"
+             :aria-valuemax="minutosPlaneados" :aria-valuenow="minutosHechos" :aria-valuetext="textoAvance">
+          <div class="barra-pomodoro__relleno" x-ref="avancePomodoro"></div>
+        </div>
+      </section>
+
+      <!-- Acción principal en móvil y tableta: siempre visible, fija abajo (estándar §1) -->
+      <div class="barra-accion">
+        <button type="button" class="boton boton--primario boton--ancho" @click="abrirCrear">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Nueva tarea
+        </button>
+      </div>
     </div>
+    <!-- Lo que oye el lector de pantalla: inicio del pomodoro y «quedan 5 minutos» -->
+    <p class="solo-lector" role="status" aria-live="polite" x-text="anuncioPomodoro"></p>
 
     <!-- ===== Modal: crear y editar (P-05) ===== -->
-    <dialog class="dialogo" x-ref="dialogoFormulario" aria-labelledby="titulo-formulario" @close="devolverFoco">
+    <dialog class="dialogo" x-ref="dialogoFormulario" aria-labelledby="titulo-formulario" data-cierre-fuera="formulario" :data-con-cambios="formularioConCambios" @close="devolverFoco">
       <form class="formulario" novalidate @submit.prevent="guardarFormulario">
         <div class="dialogo__cabecera">
           <h2 id="titulo-formulario" class="dialogo__titulo" x-text="tituloFormulario"></h2>
@@ -437,7 +510,7 @@
     </dialog>
 
     <!-- ===== Modal: Más detalles (P-06) ===== -->
-    <dialog class="dialogo" x-ref="dialogoDetalle" aria-labelledby="titulo-detalle" @close="devolverFoco">
+    <dialog class="dialogo" x-ref="dialogoDetalle" aria-labelledby="titulo-detalle" data-cierre-fuera="cerrar" @close="devolverFoco">
       <template x-if="hayTareaSeleccionada">
         <div>
           <div class="dialogo__cabecera">
@@ -455,6 +528,15 @@
             <div class="detalle__fila"><dt>Cierre real</dt><dd x-text="detalle.cierre"></dd></div>
             <div class="detalle__fila"><dt>Creada</dt><dd x-text="detalle.creada"></dd></div>
           </dl>
+          <div class="detalle__tiempo" x-show="muestraBotonTiempo(tareaSeleccionada)">
+            <button type="button" class="boton boton--primario" :aria-haspopup="haspopupTiempo(tareaSeleccionada)"
+                    :aria-disabled="ariaDisabledTiempo(tareaSeleccionada)" :aria-describedby="describedbyDetalleTiempo"
+                    @click="pulsarTiempoSeleccionada">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+              <span x-text="textoMenuTiempo(tareaSeleccionada)">Tomar tiempo</span>
+            </button>
+            <p class="campo__ayuda" id="motivo-tiempo-detalle" x-show="tiempoBloqueado(tareaSeleccionada)" x-text="textoMotivoLargo"></p>
+          </div>
           <div class="dialogo__acciones">
             <button type="button" class="boton boton--peligro-texto" @click="eliminarSeleccionada">
               <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
@@ -468,7 +550,7 @@
     </dialog>
 
     <!-- ===== Modal: confirmar eliminación (P-06, RF-16) ===== -->
-    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoEliminar" aria-labelledby="titulo-eliminar" aria-describedby="texto-eliminar" @close="devolverFoco">
+    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoEliminar" aria-labelledby="titulo-eliminar" aria-describedby="texto-eliminar" data-cierre-fuera="cerrar" @close="devolverFoco">
       <h2 id="titulo-eliminar" class="dialogo__titulo" x-text="preguntaEliminar"></h2>
       <p id="texto-eliminar" class="dialogo__texto">Ya no podrás verla ni usarla.</p>
       <div class="dialogo__acciones">
@@ -477,6 +559,167 @@
           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
           <span x-text="textoEliminando"></span>
         </button>
+      </div>
+    </dialog>
+
+    <!-- ===== Modal: Tomar tiempo (P-12, RF-50, RF-51) =====
+         Móvil: hoja con cabecera, cuerpo que se desplaza y pie fijo con los dos botones,
+         siempre visibles aunque se abra el teclado (alto visible en --alto-visible, SDD §2.4). -->
+    <dialog class="dialogo dialogo--hoja" x-ref="dialogoTiempo" aria-labelledby="titulo-tiempo" aria-describedby="tarea-tiempo"
+            data-cierre-fuera="formulario" :data-con-cambios="conCambiosTiempo" @close="devolverFoco">
+      <form class="hoja" novalidate @submit.prevent="iniciarTiempo">
+        <div class="dialogo__cabecera hoja__cabecera">
+          <div>
+            <h2 id="titulo-tiempo" class="dialogo__titulo">Tomar tiempo</h2>
+            <p id="tarea-tiempo" class="dialogo__subtitulo" x-text="tituloTareaTiempo"></p>
+          </div>
+          <button type="button" class="boton boton--icono" aria-label="Cerrar" @click="cerrarTomarTiempo">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="dialogo__cuerpo">
+          <p class="origen-valores">
+            <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span x-text="textoOrigenTiempo"></span>
+          </p>
+          <div class="alerta-error" role="alert" x-show="hayMensajeTiempo">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            <span x-text="tt.mensaje"></span>
+          </div>
+
+          <div class="campos-tiempo">
+          <div class="campo">
+            <label for="tiempo-trabajo_minutos" class="campo__etiqueta">Trabajo</label>
+            <div class="campo__con-unidad">
+              <input id="tiempo-trabajo_minutos" class="campo__control campo__control--numero" type="number" inputmode="numeric" step="1" required
+                     :min="limiteMin('trabajo_minutos')" :max="limiteMax('trabajo_minutos')"
+                     aria-describedby="ayuda-tiempo-trabajo_minutos" :aria-invalid="tieneErrorTiempo('trabajo_minutos')"
+                     x-model="tt.campos.trabajo_minutos" @input="alEscribirTiempo('trabajo_minutos')" @blur="alSalirTiempo('trabajo_minutos')">
+              <span class="campo__unidad" aria-hidden="true">min</span>
+            </div>
+            <p id="ayuda-tiempo-trabajo_minutos" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneErrorTiempo('trabajo_minutos')" x-text="limiteTexto('trabajo_minutos')"></span>
+              <span class="campo__error" x-show="tieneErrorTiempo('trabajo_minutos')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorTiempo('trabajo_minutos')"></span>
+              </span>
+            </p>
+          </div>
+          <div class="campo">
+            <label for="tiempo-descanso_minutos" class="campo__etiqueta">Descanso</label>
+            <div class="campo__con-unidad">
+              <input id="tiempo-descanso_minutos" class="campo__control campo__control--numero" type="number" inputmode="numeric" step="1" required
+                     :min="limiteMin('descanso_minutos')" :max="limiteMax('descanso_minutos')"
+                     aria-describedby="ayuda-tiempo-descanso_minutos" :aria-invalid="tieneErrorTiempo('descanso_minutos')"
+                     x-model="tt.campos.descanso_minutos" @input="alEscribirTiempo('descanso_minutos')" @blur="alSalirTiempo('descanso_minutos')">
+              <span class="campo__unidad" aria-hidden="true">min</span>
+            </div>
+            <p id="ayuda-tiempo-descanso_minutos" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneErrorTiempo('descanso_minutos')" x-text="limiteTexto('descanso_minutos')"></span>
+              <span class="campo__error" x-show="tieneErrorTiempo('descanso_minutos')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorTiempo('descanso_minutos')"></span>
+              </span>
+            </p>
+          </div>
+          <div class="campo">
+            <label for="tiempo-descanso_largo_minutos" class="campo__etiqueta">Descanso largo</label>
+            <div class="campo__con-unidad">
+              <input id="tiempo-descanso_largo_minutos" class="campo__control campo__control--numero" type="number" inputmode="numeric" step="1" required
+                     :min="limiteMin('descanso_largo_minutos')" :max="limiteMax('descanso_largo_minutos')"
+                     aria-describedby="ayuda-tiempo-descanso_largo_minutos" :aria-invalid="tieneErrorTiempo('descanso_largo_minutos')"
+                     x-model="tt.campos.descanso_largo_minutos" @input="alEscribirTiempo('descanso_largo_minutos')" @blur="alSalirTiempo('descanso_largo_minutos')">
+              <span class="campo__unidad" aria-hidden="true">min</span>
+            </div>
+            <p id="ayuda-tiempo-descanso_largo_minutos" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneErrorTiempo('descanso_largo_minutos')" x-text="limiteTexto('descanso_largo_minutos')"></span>
+              <span class="campo__error" x-show="tieneErrorTiempo('descanso_largo_minutos')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorTiempo('descanso_largo_minutos')"></span>
+              </span>
+            </p>
+          </div>
+          <div class="campo">
+            <label for="tiempo-pomodoros_por_ciclo" class="campo__etiqueta">Descanso largo cada</label>
+            <div class="campo__con-unidad">
+              <input id="tiempo-pomodoros_por_ciclo" class="campo__control campo__control--numero" type="number" inputmode="numeric" step="1" required
+                     :min="limiteMin('pomodoros_por_ciclo')" :max="limiteMax('pomodoros_por_ciclo')"
+                     aria-describedby="ayuda-tiempo-pomodoros_por_ciclo" :aria-invalid="tieneErrorTiempo('pomodoros_por_ciclo')"
+                     x-model="tt.campos.pomodoros_por_ciclo" @input="alEscribirTiempo('pomodoros_por_ciclo')" @blur="alSalirTiempo('pomodoros_por_ciclo')">
+              <span class="campo__unidad" aria-hidden="true">pomodoros</span>
+            </div>
+            <p id="ayuda-tiempo-pomodoros_por_ciclo" class="campo__ayuda" aria-live="polite">
+              <span x-show="!tieneErrorTiempo('pomodoros_por_ciclo')" x-text="limiteTexto('pomodoros_por_ciclo')"></span>
+              <span class="campo__error" x-show="tieneErrorTiempo('pomodoros_por_ciclo')">
+                <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span x-text="errorTiempo('pomodoros_por_ciclo')"></span>
+              </span>
+            </p>
+          </div>
+          </div>
+
+          <fieldset class="guardar-en" x-show="muestraGuardarEn">
+            <legend class="campo__etiqueta">Guardar los cambios en</legend>
+            <label class="opcion-radio">
+              <input type="radio" name="guardar-en" value="tarea" x-model="tt.guardarEn" aria-describedby="ayuda-solo-tarea">
+              <span><span class="opcion-radio__texto">Solo esta tarea</span><span id="ayuda-solo-tarea" class="campo__ayuda">Las demás siguen igual.</span></span>
+            </label>
+            <label class="opcion-radio">
+              <input type="radio" name="guardar-en" value="todas" x-model="tt.guardarEn" aria-describedby="ayuda-todas">
+              <span><span class="opcion-radio__texto">Todas mis tareas</span><span id="ayuda-todas" class="campo__ayuda">Menos las que tienen valores propios.</span></span>
+            </label>
+          </fieldset>
+          <p class="nota" role="status" x-show="muestraNotaRestablecido" x-text="textoNotaRestablecido"></p>
+
+          <div class="restablecer">
+            <button type="button" class="boton boton--fantasma" :aria-disabled="ariaDisabledRestablecer" aria-describedby="texto-restablecer" @click="restablecerValores">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              Restablecer valores
+            </button>
+            <p id="texto-restablecer" class="campo__ayuda" x-text="textoRestablecer"></p>
+          </div>
+        </div>
+
+        <div class="dialogo__pie">
+          <button type="button" class="boton boton--secundario" @click="cerrarTomarTiempo">Cancelar</button>
+          <!-- Recibe el foco al abrir: Enter empieza sin tocar nada más (RF-50). Con errores queda
+               aria-disabled (no disabled) para seguir en el orden de Tab. -->
+          <button type="submit" class="boton boton--primario" autofocus :aria-disabled="ariaDisabledIniciar">
+            <span class="cargador" aria-hidden="true" x-show="tt.iniciando"></span>
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+            <span x-text="textoIniciarTiempo">Iniciar pomodoro</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ===== Modal: confirmar «Terminar» (guía §5, RF-44). No es de peligro: no se borra nada ===== -->
+    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoTerminar" aria-labelledby="titulo-terminar" aria-describedby="texto-terminar"
+            data-cierre-fuera="cerrar" @close="devolverFoco">
+      <h2 id="titulo-terminar" class="dialogo__titulo">¿Terminar el pomodoro?</h2>
+      <p id="texto-terminar" class="dialogo__texto" x-text="textoConfirmarTerminar"></p>
+      <div class="dialogo__acciones">
+        <button type="button" class="boton boton--secundario" autofocus @click="seguirTrabajando">Seguir trabajando</button>
+        <button type="button" class="boton boton--primario" :disabled="terminandoPomodoro" @click="confirmarTerminar">
+          <span class="cargador" aria-hidden="true" x-show="terminandoPomodoro"></span>
+          <span x-text="textoSiTerminar">Sí, terminar</span>
+        </button>
+      </div>
+    </dialog>
+
+    <!-- ===== Aviso al completar (RF-49): siempre visible, haya o no sonido y notificación =====
+         Los descansos («Iniciar descanso») llegan en la parte B. -->
+    <dialog class="dialogo dialogo--estrecho" role="alertdialog" x-ref="dialogoAvisoPomodoro"
+            aria-labelledby="titulo-aviso-pomodoro" aria-describedby="texto-aviso-pomodoro"
+            data-cierre-fuera="cerrar" x-effect="sincronizarPomodoro" @close="alCerrarAvisoPomodoro">
+      <div class="aviso-pomodoro__icono" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
+      </div>
+      <h2 id="titulo-aviso-pomodoro" class="dialogo__titulo" x-text="tituloAvisoPomodoro">Pomodoro completado</h2>
+      <p id="texto-aviso-pomodoro" class="dialogo__texto" x-text="textoAvisoPomodoro"></p>
+      <div class="dialogo__acciones">
+        <button type="button" class="boton boton--primario" autofocus @click="cerrarAvisoPomodoro">Entendido</button>
       </div>
     </dialog>
   </main>
@@ -488,7 +731,8 @@
     <template x-for="aviso in lista" :key="aviso.id">
       <div :class="clase(aviso)">
         <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" x-show="esExito(aviso)"><path d="M20 6 9 17l-5-5"/></svg>
-        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="!esExito(aviso)"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="esError(aviso)"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="esInfo(aviso)"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
         <span class="aviso-flotante__texto" x-text="aviso.texto"></span>
         <button type="button" class="boton boton--icono aviso-flotante__cerrar" aria-label="Cerrar mensaje" @click="cerrar(aviso)">
           <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>

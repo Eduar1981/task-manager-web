@@ -9,7 +9,50 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
-#### Agregado (paso 3, parte 2: modelo y endpoints de la configuración, por revisar; SDD 1.21, api.md 1.9)
+#### Agregado (paso 3, interfaz parte A, probada y aprobada por Eduar el 2026-12-26; SRS 1.9, SDD 1.22, guía 1.13)
+- **Ojo de la contraseña** en el inicio de sesión y el registro (RF-37):
+  - cambia el campo entre oculto y visible sin borrar lo escrito ni mover el cursor;
+  - el botón pasa de «Mostrar contraseña» a «Ocultar contraseña», sin `aria-pressed`, y mide 44 × 44 px;
+  - al enviar el formulario, la contraseña vuelve a ocultarse;
+  - sin JavaScript, el campo sigue siendo `type="password"`.
+- **«Tomar tiempo»** en cada tarea pendiente de la lista, en el menú ⋮ y en «Más detalles» (RF-48):
+  - en la tarea del pomodoro en curso se cambia por el tiempo restante, que lleva a la barra;
+  - en las demás tareas queda con `aria-disabled` y el motivo: en móvil, «Ya tienes uno en curso»; en escritorio, un globo al pasar el ratón o con el foco, que Esc oculta.
+- **Modal «Tomar tiempo»** (`tomar-tiempo.js`, RF-50, RF-51):
+  - muestra los valores que aplican y de dónde vienen;
+  - valida en tiempo real con los límites que manda el servidor;
+  - muestra «Solo esta tarea» o «Todas mis tareas» solo si algún valor cambió, y tiene «Restablecer valores» con su texto;
+  - el foco empieza en «Iniciar pomodoro»;
+  - un 400 marca su campo; con un 409 o un 404 se cierra y la lista se pone al día;
+  - en móvil, la cabecera y el pie quedan fijos y solo el cuerpo se desplaza, también con el teclado abierto.
+- **Barra del pomodoro**, con la cuenta regresiva, el avance y «Terminar» con su confirmación (RF-44, RF-48):
+  - va en un **pie fijo** junto con «Nueva tarea», y su alto real se reserva al final de la lista;
+  - en escritorio es una tarjeta de 360 px abajo a la derecha.
+- **El temporizador nunca resta segundos:** `restante = fin_planeado − (Date.now() + desfase)`, recalculado cada 250 ms.
+  - Se recupera del servidor al cargar la página, al volver a la pestaña y al recuperar la red.
+  - Las demás pestañas se enteran por `BroadcastChannel`.
+- **Al llegar a cero**, el aviso «Pomodoro completado» (`alertdialog`) dice los minutos y el ciclo de la copia de la sesión. Si el pomodoro venció con la página cerrada, sale un aviso de información: «terminó mientras no estabas».
+- **RN-11 en la interfaz:** al eliminar o completar la tarea del pomodoro en curso, la barra desaparece y el aviso dice «Se guardaron los 12 min de su pomodoro.».
+- **Cierre de los modales con un clic por fuera** (`utilidades/modales.js`, RF-38). Es un solo escuchador para todos los modales:
+  - «Más detalles» y los avisos se cierran;
+  - una confirmación se cierra como «Cancelar»;
+  - un formulario se cierra solo si no tiene cambios;
+  - el clic debe empezar y terminar fuera.
+- **Pruebas:** `frontend-pomodoro.test.js` (29) prueba las funciones del navegador sin navegador: el reloj y el desfase, los textos, la validación y el cuerpo del modal, y el clic por fuera. Total: **280**.
+- Revisado también en Chrome sin ventana, contra `task_manager_test`, a 360 × 640 y en escritorio, sin errores en la consola. Quedó probado:
+  - los botones del modal se ven con 640 px y con 340 px de alto;
+  - un pomodoro de 1 min llega a cero y muestra el aviso;
+  - el temporizador se recupera al recargar;
+  - funcionan «terminó mientras no estabas», el clic por fuera (también al seleccionar adentro y soltar afuera) y el ojo.
+
+#### Cambiado (paso 3, interfaz parte A)
+- **SDD 1.22:** al llegar a cero se pide `GET /pomodoros/activo` y no `POST /terminar`. Si el reloj del navegador iba un poco adelantado, «terminar» habría guardado un interrumpido de 1499 s.
+- Las funciones puras del pomodoro quedan en `utilidades/pomodoro.js`, en lugar del `tiempo.js` previsto.
+- **Guía 1.13:** los dos mockups del modal móvil a 360 × 640 quedan aprobados (Eduar, 2026-12-26). El aviso de la parte A lleva solo «Entendido»; los descansos llegan en la parte B.
+- La columna Opciones de la tabla pasa a 208 px, Fechas a 170 y Prioridad a 120 (guía 1.11 y 1.12).
+- `sw.js` sube a la versión v3 porque cambió `estilos.css`.
+
+#### Agregado (paso 3, parte 2: modelo y endpoints de la configuración, aprobado por Eduar el 2026-12-26, commit 84f3a14; SDD 1.21, api.md 1.9)
 - **`src/config/pomodoro.js`:** los valores de fábrica (25, 5, 15 y 4) y los límites, en un solo lugar.
 - **`src/validators/pomodoro.validator.js`:** cuerpo opcional de `POST /tareas/{uuid}/pomodoros`.
   - Acepta `{ configuracion, guardar_en }` o `{ restablecer: true }`.

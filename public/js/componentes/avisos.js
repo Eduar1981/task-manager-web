@@ -8,10 +8,11 @@ const DURACION_MS = 4000; // guía §5: desaparecen a los 4 s
 let siguienteId = 1;
 
 export const storeAvisos = {
-    lista: [], // [{ id, tipo: "exito" | "error", texto }]
+    lista: [], // [{ id, tipo: "exito" | "error" | "info", texto }]
 
     exito(texto) { this.agregar("exito", texto); },
     error(texto) { this.agregar("error", texto); },
+    info(texto) { this.agregar("info", texto); }, // iteración 11: «terminó mientras no estabas» (RF-43)
 
     agregar(tipo, texto) {
         const id = siguienteId++;
@@ -28,6 +29,8 @@ export function avisos() {
     return {
         get lista() { return this.$store.avisos.lista; },
         esExito(aviso) { return aviso.tipo === "exito"; },
+        esError(aviso) { return aviso.tipo === "error"; },
+        esInfo(aviso) { return aviso.tipo === "info"; },
         clase(aviso) { return `aviso-flotante aviso-flotante--${aviso.tipo}`; },
         cerrar(aviso) { this.$store.avisos.cerrar(aviso.id); },
     };

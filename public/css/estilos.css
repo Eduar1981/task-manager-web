@@ -36,6 +36,13 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .icono { width: 1.125rem; height: 1.125rem; flex-shrink: 0; }
 .icono--sm { width: 0.875rem; height: 0.875rem; }
 .icono--xs { width: 0.75rem; height: 0.75rem; }
+.icono--md { width: 1.25rem; height: 1.25rem; flex-shrink: 0; } /* 20 px: el ojo de la contraseña */
+/* aria-disabled (iteración 11): se ve deshabilitado pero sigue en el orden de Tab y lee su motivo */
+.boton[aria-disabled="true"], .menu__opcion[aria-disabled="true"] { cursor: not-allowed; opacity: 0.5; }
+/* Con un modal abierto, la página de fondo no se desplaza (SDD §2.4) */
+html:has(dialog[open]) { overflow: hidden; }
+/* Lo que recibe el foco con Tab nunca queda debajo del pie fijo (WCAG 2.4.11, RF-48) */
+html { scroll-padding-bottom: calc(var(--alto-pie, 80px) + var(--espacio-4)); }
 
 /* ---------- Cabecera y pie ---------- */
 .cabecera {
@@ -169,8 +176,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .tabla td { padding: var(--espacio-3); border-bottom: 1px solid var(--color-borde); vertical-align: middle; }
 .tabla tr:last-child td { border-bottom: 0; }
 .tabla__col-casilla { width: 64px; }
-.tabla__col-prioridad { width: 130px; }
-.tabla__col-fechas { width: 210px; }
+.tabla__col-prioridad { width: 120px; }
+.tabla__col-fechas { width: 170px; } /* guía 1.11: de 210 a 170 px para dar espacio a «Tomar tiempo» */
 .tabla .tabla__celda-casilla { padding: 0; text-align: center; }
 .tabla__descripcion { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-texto-secundario); }
 .tabla__fechas { display: flex; flex-direction: column; gap: 2px; }
@@ -255,14 +262,17 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .boton--peligro-texto { margin-right: auto; border: 0; background: none; color: var(--color-error); }
 .boton--peligro-texto:hover { background: var(--color-error-suave); }
 .boton--ancho { width: 100%; min-height: 48px; font-size: var(--texto-base); }
-/* En móvil "Nueva tarea" queda fija abajo, siempre visible (estándar §1) */
+/* En móvil "Nueva tarea" queda fija abajo, siempre visible (estándar §1). Desde la iteración 11
+   va dentro de .pie-fijo junto con la barra del pomodoro (RF-48, SDD §2.4). */
+.pie-fijo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
 .barra-accion {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
   padding: var(--espacio-4);
   background: var(--color-superficie);
   border-top: 1px solid var(--color-borde);
 }
-.principal { padding-bottom: calc(var(--espacio-8) + 80px); } /* que la barra fija no tape la paginación */
+/* El alto REAL del pie (lo mide un ResizeObserver) se reserva al final: la última tarea y la
+   paginación quedan completas por encima, también a 360 × 640 y con zoom. 80 px sin JavaScript. */
+.principal { padding-bottom: calc(var(--alto-pie, 80px) + var(--espacio-4)); }
 
 /* Filas y tarjetas clicables (abren "Más detalles") */
 .clicable { cursor: pointer; }
@@ -294,9 +304,11 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
   font-size: var(--texto-sm); font-weight: 500;
 }
 .menu__opcion:hover, .menu__opcion:focus-visible { background: var(--color-neutro-suave); }
+.menu__textos { display: flex; flex-direction: column; text-align: left; }
+.menu__ayuda { font-size: var(--texto-xs); color: var(--color-texto-secundario); }
 .menu__opcion--peligro { margin-top: var(--espacio-1); border-top: 1px solid var(--color-borde); border-radius: 0 0 var(--radio-sm) var(--radio-sm); color: var(--color-error); font-weight: 600; }
-.tabla__col-opciones { width: 96px; text-align: center !important; }
-.tabla .tabla__celda-opciones { padding: 0; text-align: center; }
+.tabla__col-opciones { width: 208px; text-align: right !important; padding-right: var(--espacio-4) !important; } /* guía 1.12 */
+.tabla .tabla__celda-opciones { padding: 0 var(--espacio-2) 0 0; }
 .tabla__celda-opciones .menu { display: inline-block; }
 
 /* ---------- Modales (<dialog>) ---------- */
@@ -373,7 +385,7 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 
 /* ---------- Avisos flotantes (P-07) ---------- */
 .avisos {
-  position: fixed; left: var(--espacio-4); right: var(--espacio-4); bottom: calc(80px + var(--espacio-4)); z-index: 20;
+  position: fixed; left: var(--espacio-4); right: var(--espacio-4); bottom: calc(var(--alto-pie, 80px) + var(--espacio-4)); z-index: 20;
   display: flex; flex-direction: column; gap: var(--espacio-2);
   pointer-events: none;
 }
@@ -387,6 +399,7 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 }
 .aviso-flotante--exito { background: var(--color-exito-suave); color: var(--color-exito); border: 1px solid var(--color-exito); }
 .aviso-flotante--error { background: var(--color-error-suave); color: var(--color-error); border: 1px solid var(--color-error); }
+.aviso-flotante--info { background: var(--color-info-suave); color: var(--color-info); border: 1px solid var(--color-info); }
 .aviso-flotante__texto { flex: 1; }
 .aviso-flotante__cerrar { color: inherit; }
 
@@ -427,6 +440,99 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 .cuenta__enlace { display: inline-flex; align-items: center; min-height: var(--tactil); color: var(--color-primario); font-weight: 600; }
 .solo-pantalla-ancha { display: none; }
 
+/* ---------- Campo de contraseña con ojo (RF-37, guía §5) ---------- */
+.campo__con-boton { position: relative; }
+.campo__control--con-boton { padding-right: var(--tactil); } /* el texto no pasa por debajo del ojo */
+.campo__boton { position: absolute; top: 0; right: 0; height: 100%; min-height: var(--tactil); color: var(--color-texto-secundario); border-radius: var(--radio-sm); }
+.boton--fantasma { border: 0; background: none; color: var(--color-primario); }
+.boton--fantasma:hover:not([aria-disabled="true"]) { background: var(--color-primario-suave); }
+
+/* ---------- Botón «Tomar tiempo» en la lista (RF-48, guía §5) ---------- */
+.tiempo { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2); }
+.tarjeta__cuerpo .tiempo { margin-top: var(--espacio-1); }
+.boton-tiempo { background: var(--color-superficie); border: var(--borde-control); }
+.boton-tiempo .icono { color: var(--color-primario); }
+.boton-tiempo:hover:not([aria-disabled="true"]) { background: var(--color-neutro-suave); }
+/* En curso: el tiempo restante, con números que no «bailan» (guía §2.6) */
+.boton-tiempo--en-curso { border: 1px solid var(--color-primario); background: var(--color-primario-suave); color: var(--color-primario); font-variant-numeric: tabular-nums; }
+.boton-tiempo--en-curso:hover { background: var(--color-primario-suave) !important; border-width: 2px; }
+/* El motivo va a opacidad completa (el botón, al 50 %). En móvil se ve siempre, corto. */
+.motivo-tiempo { font-size: var(--texto-sm); color: var(--color-texto-secundario); }
+.motivo-tiempo__largo {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; /* solo para el lector de pantalla */
+}
+.opciones-fila { display: flex; align-items: center; justify-content: flex-end; gap: var(--espacio-1); }
+.detalle__tiempo { margin-top: var(--espacio-6); display: flex; flex-direction: column; align-items: flex-start; gap: var(--espacio-2); }
+
+/* ---------- Barra del pomodoro (RF-48, guía §2.6 y §5) ---------- */
+.barra-pomodoro {
+  padding: var(--espacio-3) var(--espacio-4);
+  display: flex; flex-direction: column; gap: var(--espacio-2);
+  background: var(--color-superficie);
+  border-top: 1px solid var(--color-borde);
+  box-shadow: var(--sombra-md);
+}
+.barra-pomodoro__fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-2) var(--espacio-3); }
+.barra-pomodoro__info { flex: 1 1 9rem; min-width: 0; }
+.barra-pomodoro__estado { display: flex; align-items: center; gap: var(--espacio-1); font-size: var(--texto-xs); font-weight: 600; color: var(--color-primario); }
+.barra-pomodoro__tarea { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barra-pomodoro__reloj { font-size: var(--texto-xl); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.barra-pomodoro__avance { height: 6px; overflow: hidden; border-radius: var(--radio-full); background: var(--color-borde); }
+/* --avance (0 a 1) lo escribe pomodoro.js con style.setProperty: la CSP no deja style="" en el HTML */
+.barra-pomodoro__relleno { height: 100%; background: var(--color-primario); transform-origin: left; transform: scaleX(var(--avance, 0)); }
+
+/* ---------- Modal en hoja con pie fijo: «Tomar tiempo» (P-12, RF-50, SDD §2.4) ----------
+   Móvil: el alto máximo es el alto VISIBLE (--alto-visible, que se achica con el teclado) y la
+   hoja sube lo que tape el teclado (--hueco-teclado). Cabecera y pie no se encogen; solo el
+   cuerpo se desplaza. Así «Iniciar pomodoro» y «Cancelar» se ven siempre. */
+.dialogo--hoja {
+  padding: 0;
+  overflow: hidden;
+  max-height: var(--alto-visible, 100dvh);
+  margin-bottom: var(--hueco-teclado, 0px);
+}
+.hoja { display: flex; flex-direction: column; max-height: var(--alto-visible, 100dvh); }
+.hoja__cabecera { flex-shrink: 0; margin: 0; padding: var(--espacio-4) var(--espacio-4) var(--espacio-3); }
+.dialogo__subtitulo { margin-top: var(--espacio-1); font-size: var(--texto-sm); color: var(--color-texto-secundario); }
+.dialogo__cuerpo {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--espacio-1) var(--espacio-4) var(--espacio-4);
+  scroll-padding-bottom: var(--espacio-4);
+  display: flex; flex-direction: column; gap: var(--espacio-4);
+}
+.dialogo__pie {
+  flex-shrink: 0;
+  padding: var(--espacio-3) var(--espacio-4) var(--espacio-4);
+  display: flex; flex-direction: column-reverse; gap: var(--espacio-2); /* móvil: «Iniciar» arriba, «Cancelar» abajo */
+  border-top: 1px solid var(--color-borde);
+  background: var(--color-superficie);
+}
+.dialogo__pie .boton { min-height: 48px; }
+.origen-valores { display: flex; align-items: center; gap: var(--espacio-2); font-size: var(--texto-sm); color: var(--color-info); }
+.campos-tiempo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espacio-4) var(--espacio-3); }
+.campo__con-unidad { position: relative; }
+.campo__control--numero { min-height: 48px; padding-right: 3rem; font-variant-numeric: tabular-nums; }
+#tiempo-pomodoros_por_ciclo { padding-right: 6rem; } /* la unidad «pomodoros» es más larga */
+.campo__unidad { position: absolute; right: var(--espacio-3); top: 50%; transform: translateY(-50%); font-size: var(--texto-sm); color: var(--color-texto-secundario); pointer-events: none; }
+.guardar-en { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--espacio-1); }
+.guardar-en legend { margin-bottom: var(--espacio-1); padding: 0; }
+.opcion-radio { min-height: var(--tactil); display: flex; align-items: flex-start; gap: var(--espacio-3); padding: var(--espacio-2) 0; }
+.opcion-radio input { width: 20px; height: 20px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--color-primario); }
+.opcion-radio > span { display: flex; flex-direction: column; }
+.opcion-radio__texto { font-weight: 600; }
+.restablecer { display: flex; flex-direction: column; align-items: flex-start; gap: var(--espacio-1); }
+.restablecer .boton--fantasma { margin-left: calc(var(--espacio-4) * -1); }
+
+/* ---------- Aviso al completar (RF-49) ---------- */
+.aviso-pomodoro__icono {
+  width: 56px; height: 56px; margin-bottom: var(--espacio-3);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radio-full);
+  background: var(--color-exito-suave); color: var(--color-exito);
+}
+
 /* ---------- Tableta (≥ 640 px) ---------- */
 @media (min-width: 640px) {
   .usuario__nombre { display: block; }
@@ -438,6 +544,12 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
   /* Tableta y escritorio: modal centrado */
   .dialogo { max-width: 560px; margin: auto; padding: var(--espacio-6); border-radius: var(--radio-md); }
   .dialogo--estrecho { max-width: 440px; }
+  .dialogo--hoja { max-width: 600px; max-height: min(90vh, var(--alto-visible, 100dvh)); margin: auto; padding: 0; }
+  .hoja { max-height: min(90vh, var(--alto-visible, 100dvh)); }
+  .hoja__cabecera { padding: var(--espacio-6) var(--espacio-6) var(--espacio-3); }
+  .dialogo__cuerpo { padding: var(--espacio-1) var(--espacio-6) var(--espacio-4); }
+  .dialogo__pie { flex-direction: row; justify-content: flex-end; padding: var(--espacio-4) var(--espacio-6); }
+  .dialogo__pie .boton { min-height: var(--tactil); }
   .avisos { left: auto; width: 380px; }
 }
 
@@ -461,8 +573,24 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
   .tabla thead th:last-child { border-top-right-radius: var(--radio-md); }
   .solo-escritorio { display: inline-flex; }
   .barra-accion { display: none; }
-  .principal { padding-bottom: var(--espacio-8); }
-  .avisos { bottom: var(--espacio-6); right: var(--espacio-6); }
+  /* La barra del pomodoro es una tarjeta de 360 px abajo a la derecha (guía §5) */
+  .pie-fijo { left: auto; right: var(--espacio-6); bottom: var(--espacio-6); width: 360px; }
+  .barra-pomodoro { border: 1px solid var(--color-borde); border-radius: var(--radio-md); box-shadow: var(--sombra-lg); }
+  .principal { padding-bottom: calc(var(--alto-pie, 0px) + var(--espacio-6) + var(--espacio-8)); }
+  html { scroll-padding-bottom: calc(var(--alto-pie, 0px) + var(--espacio-6) + var(--espacio-4)); }
+  .avisos { bottom: calc(var(--alto-pie, 0px) + var(--espacio-6) + var(--espacio-3)); right: var(--espacio-6); }
+  /* El motivo de «Tomar tiempo» deshabilitado: globo debajo del botón al pasar el ratón,
+     al recibir el foco o al pulsarlo; Esc lo oculta (guía §5). */
+  .motivo-tiempo__corto { display: none; }
+  .boton-tiempo--bloqueado:hover + .motivo-tiempo:not(.motivo-tiempo--oculto) .motivo-tiempo__largo,
+  .boton-tiempo--bloqueado:focus + .motivo-tiempo:not(.motivo-tiempo--oculto) .motivo-tiempo__largo {
+    top: calc(100% + var(--espacio-1)); right: 0; z-index: 6;
+    width: 260px; height: auto; margin: 0; padding: var(--espacio-2) var(--espacio-3);
+    clip: auto; overflow: visible; white-space: normal; text-align: left;
+    background: var(--color-texto); color: var(--color-superficie);
+    border-radius: var(--radio-sm); box-shadow: var(--sombra-md);
+    font-size: var(--texto-sm);
+  }
 
   /* Inicio de sesión y registro: panel de marca a la izquierda y tarjeta centrada (D01, D02) */
   .cuenta { flex-direction: row; }

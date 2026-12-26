@@ -63,6 +63,25 @@ function formularioCuenta({ campos, validar, enviar }) {
         erroresServidor: {},
         mensaje: "",
         enviando: false,
+        passwordVisible: false, // RF-37: el ojo cambia el type del campo entre password y text
+
+        // ---------- Ojo de la contraseña (RF-37, guía §5 «Campo de contraseña») ----------
+        get tipoPassword() { return this.passwordVisible ? "text" : "password"; },
+        // Sin aria-pressed: el nombre ya dice lo que hará el botón (guía 1.12).
+        get textoOjo() { return this.passwordVisible ? "Ocultar contraseña" : "Mostrar contraseña"; },
+        alternarPassword() {
+            // Cambiar el type no borra el valor; el cursor se guarda y se repone por si el
+            // navegador lo mueve al final. El foco sigue en el botón (no se toca).
+            const campo = document.getElementById("campo-password");
+            const inicio = campo?.selectionStart ?? null;
+            const fin = campo?.selectionEnd ?? null;
+            this.passwordVisible = !this.passwordVisible;
+            this.$nextTick(() => {
+                if (campo && inicio !== null) {
+                    try { campo.setSelectionRange(inicio, fin); } catch { /* algunos tipos no lo admiten */ }
+                }
+            });
+        },
 
         alEscribir(campo) {
             this.tocados[campo] = true;
@@ -81,6 +100,7 @@ function formularioCuenta({ campos, validar, enviar }) {
         get conErrores() { return Object.keys(validar(this.formulario)).length > 0; },
 
         async enviar() {
+            this.passwordVisible = false; // RF-37: al enviar, la contraseña vuelve a ocultarse
             const errores = validar(this.formulario);
             if (Object.keys(errores).length > 0) {
                 campos.forEach((c) => { this.tocados[c] = true; });

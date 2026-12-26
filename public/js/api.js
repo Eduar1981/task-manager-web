@@ -154,3 +154,29 @@ export function listarTareas({ completada, buscar, orden, dir, pagina, porPagina
     parametros.set("por_pagina", String(porPagina));
     return pedir(`/tareas?${parametros}`);
 }
+
+// ---------- Pomodoro (iteración 11, RF-40 a RF-51) ----------
+// RN-07: el navegador nunca manda horas ni segundos; solo la configuración en minutos.
+
+/** GET /tareas/{id}/configuracion-pomodoro: valores, origen, generales, fábrica y límites (RF-50). */
+export function configuracionPomodoro(tareaId) {
+    return pedir(`/tareas/${encodeURIComponent(tareaId)}/configuracion-pomodoro`);
+}
+
+/**
+ * POST /tareas/{id}/pomodoros (RF-40, RF-51). `cuerpo` es {} (sin cambios),
+ * { configuracion, guardar_en } o { restablecer: true }.
+ */
+export function iniciarPomodoro(tareaId, cuerpo = {}) {
+    return enviarJson("POST", `/tareas/${encodeURIComponent(tareaId)}/pomodoros`, cuerpo);
+}
+
+/** GET /pomodoros/activo: el pomodoro en curso o null, y meta.cerrado si se cerró uno vencido (RF-42, RF-43). */
+export function pomodoroActivo() {
+    return pedir("/pomodoros/activo");
+}
+
+/** POST /pomodoros/{id}/terminar (RF-44). */
+export function terminarPomodoro(sesionId) {
+    return pedir(`/pomodoros/${encodeURIComponent(sesionId)}/terminar`, { method: "POST" });
+}
