@@ -4,12 +4,15 @@
 // Cubre: el temporizador (fin − ahora con el desfase, nunca restar segundos), los textos,
 // la validación y el cuerpo del modal «Tomar tiempo» (RF-50, RF-51, ADR-021 §7) y el
 // cierre de modales con clic por fuera (RF-38).
+// Parte B: descansos, preferencias de sonido, repeticiones de la alarma y título de la pestaña.
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
     aTextos, calcularDesfase, cuerpoInicio, errorCampoConfig, erroresConfig, restanteMs, sonDistintos,
     textoCompletado, textoDuracion, textoReloj, textoRelojHablado, textoValores,
+    gananciaDeVolumen, inicioRepeticiones, leerDescanso, leerPreferenciasSonido, textoBotonDescanso,
+    textoDescansoTerminado, textoEstadoDescanso, textoTitulo,
 } from "../public/js/utilidades/pomodoro.js";
 import { alPresionar, alSoltar, sePuedeCerrarPorFuera } from "../public/js/utilidades/modales.js";
 
@@ -213,5 +216,80 @@ describe("cierre de modales con clic por fuera (RF-38, utilidades/modales.js)", 
     it("un modal sin data-cierre-fuera no se cierra por fuera", () => {
         assert.equal(sePuedeCerrarPorFuera({ dataset: {} }), false);
         assert.equal(sePuedeCerrarPorFuera({ dataset: { cierreFuera: "cerrar" } }), true);
+    });
+});
+
+// ---------- Parte B ----------
+
+const TAREA = { id: "7b0f2c9e-1111-4c1d-9e5a-000000000001", titulo: "Pagar arriendo" };
+
+describe("descansos (RF-49, RN-10, RN-12)", () => {
+    it("el botón del aviso dice el descanso que toca, corto o largo, con la copia de la sesión", () => {
+        assert.equal(textoBotonDescanso({ descanso_minutos: 5, descanso_largo: false }), "Iniciar descanso (5 min)");
+        assert.equal(textoBotonDescanso({ descanso_minutos: 15, descanso_largo: true }), "Iniciar descanso largo (15 min)");
+        assert.equal(textoBotonDescanso({ descanso_minutos: 10, descanso_largo: false }), "Iniciar descanso (10 min)");
+    });
+
+    it("la barra y el aviso del descanso", () => {
+        assert.equal(textoEstadoDescanso({ minutos: 5, largo: false }), "Descanso · 5 min");
+        assert.equal(textoEstadoDescanso({ minutos: 15, largo: true }), "Descanso largo · 15 min");
+        assert.equal(textoDescansoTerminado({ minutos: 5, largo: false, tarea: TAREA }), "Se acabó tu descanso de 5 min. ¿Sigues con «Pagar arriendo»?");
+        assert.equal(textoDescansoTerminado({ minutos: 15, largo: true, tarea: TAREA }), "Se acabó tu descanso largo de 15 min. ¿Sigues con «Pagar arriendo»?");
+    });
+
+    it("el descanso guardado en localStorage se recupera solo si tiene la forma esperada", () => {
+        const bueno = { id: "s1-descanso", fin: 1_800_000_000_000, minutos: 5, largo: false, tarea: TAREA, extra: "se ignora" };
+        assert.deepEqual(leerDescanso(JSON.stringify(bueno)), { id: "s1-descanso", fin: 1_800_000_000_000, minutos: 5, largo: false, tarea: TAREA });
+        assert.equal(leerDescanso("no es json"), null);
+        assert.equal(leerDescanso(null), null);
+        assert.equal(leerDescanso(JSON.stringify({ ...bueno, minutos: 0 })), null);
+        assert.equal(leerDescanso(JSON.stringify({ ...bueno, minutos: 61 })), null);
+        assert.equal(leerDescanso(JSON.stringify({ ...bueno, fin: "mañana" })), null);
+        assert.equal(leerDescanso(JSON.stringify({ ...bueno, tarea: { id: 5 } })), null);
+    });
+});
+
+describe("aviso «Pomodoro completado» con un descanso de 1 minuto", () => {
+    it("dice «1 minuto», no «1 minutos»", () => {
+        const sesion = { duracion_segundos: 60, tarea: TAREA, completados_en_ciclo: 1, pomodoros_por_ciclo: 4, descanso_minutos: 1, descanso_largo: false };
+        assert.equal(textoCompletado(sesion), "1 min en «Pagar arriendo». Llevas 1 de 4 para el descanso largo. Te toca un descanso de 1 minuto.");
+    });
+});
+
+describe("sonido (RF-49)", () => {
+    it("volumen y «Silenciar» se leen con valores de fábrica si faltan o están dañados", () => {
+        assert.deepEqual(leerPreferenciasSonido(null), { volumen: 70, silenciado: false });
+        assert.deepEqual(leerPreferenciasSonido("{roto"), { volumen: 70, silenciado: false });
+        assert.deepEqual(leerPreferenciasSonido(JSON.stringify({ volumen: 40, silenciado: true })), { volumen: 40, silenciado: true });
+        assert.deepEqual(leerPreferenciasSonido(JSON.stringify({ volumen: 250, silenciado: "sí" })), { volumen: 100, silenciado: false });
+        assert.deepEqual(leerPreferenciasSonido(JSON.stringify({ volumen: -3 })), { volumen: 0, silenciado: false });
+        assert.equal(leerPreferenciasSonido(JSON.stringify({ volumen: 43 })).volumen, 45); // de 5 en 5
+    });
+
+    it("el volumen sigue una curva al cuadrado: 0 calla, 100 es el máximo", () => {
+        assert.equal(gananciaDeVolumen(0), 0);
+        assert.equal(gananciaDeVolumen(100), 1);
+        assert.equal(gananciaDeVolumen(50), 0.25);
+        assert.equal(gananciaDeVolumen(130), 1);
+    });
+
+    it("la alarma se repite cada 3 s y nunca pasa de 30 s", () => {
+        const inicios = inicioRepeticiones(1.45);
+        assert.deepEqual(inicios, [0, 3, 6, 9, 12, 15, 18, 21, 24, 27]);
+        assert.ok(inicios.at(-1) + 1.45 <= 30);
+        assert.deepEqual(inicioRepeticiones(2.5, 10, 30), [0, 10, 20]);
+        assert.deepEqual(inicioRepeticiones(31), []); // un sonido más largo que el máximo no se programa
+    });
+});
+
+describe("título de la pestaña (RF-48)", () => {
+    const base = "Mis tareas · Tareas";
+    it("muestra la cuenta regresiva del trabajo y del descanso", () => {
+        assert.equal(textoTitulo({ activo: {}, restante: 18 * 60_000 + 42_000, base }), "18:42 · Tareas");
+        assert.equal(textoTitulo({ descanso: {}, restante: 4 * 60_000 + 59_000, base }), "Descanso 4:59 · Tareas");
+    });
+    it("con un aviso abierto dice cuál, y sin nada en curso vuelve al título normal", () => {
+        assert.equal(textoTitulo({ aviso: { titulo: "Pomodoro completado" }, activo: null, restante: 0, base }), "Pomodoro completado · Tareas");
+        assert.equal(textoTitulo({ aviso: null, activo: null, descanso: null, restante: 0, base }), base);
     });
 });

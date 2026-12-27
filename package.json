@@ -11,7 +11,8 @@
   "scripts": {
     "dev": "node --watch-path=src src/server.js",
     "start": "node src/server.js",
-    "test": "node --test --test-concurrency=1"
+    "test": "node --test --test-concurrency=1",
+    "sonidos": "node scripts/generar-sonidos.js"
   },
   "keywords": [
     "tareas",

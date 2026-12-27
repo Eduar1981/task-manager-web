@@ -9,7 +9,53 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
 
-#### Agregado (paso 3, interfaz parte A, probada y aprobada por Eduar el 2026-12-26; SRS 1.9, SDD 1.22, guía 1.13)
+#### Agregado (paso 3, interfaz parte B, probada y aprobada por Eduar el 2026-12-26, incluida la prueba real de 7 min en segundo plano; SRS 1.10, SDD 1.23, guía 1.14)
+- **Descansos** (RF-49, RN-10):
+  - el aviso «Pomodoro completado» ofrece «Iniciar descanso (5 min)» o «Iniciar descanso largo (15 min)», según el ciclo y la copia de la sesión, y «Ahora no»;
+  - la barra pasa a «Descanso · 5 min», con «Después: «Pagar arriendo»», la cuenta regresiva, el color del descanso y «Saltar descanso»;
+  - al terminar, el aviso «Descanso terminado» ofrece «Iniciar otro pomodoro» (en la misma tarea, con sus valores) y «Ahora no»;
+  - nada arranca solo;
+  - el descanso se guarda en `localStorage` y se recupera al recargar; si terminó con la página cerrada, sale «Tu descanso terminó mientras no estabas.»; se borra al cerrar sesión.
+- **Alarma** (`utilidades/alertas.js`): una para el fin del trabajo y otra distinta para el fin del descanso.
+  - Se repite cada 3 s hasta que respondas, como máximo 30 s.
+  - No suena al pulsar «Terminar» ni al saltar el descanso.
+  - Las 10 repeticiones se programan de una vez en el reloj del audio, que no se frena en segundo plano.
+- **Sonidos propios:** `public/sonidos/fin-trabajo.wav` y `fin-descanso.wav`, creados con ondas seno por `scripts/generar-sonidos.js` (`npm run sonidos`). Sin CDN ni archivos de terceros.
+- **Una sola pestaña suena:** compiten por un candado del navegador (`navigator.locks`) y la que gana anota el evento en `localStorage`. Responder en cualquier pestaña calla a todas (`BroadcastChannel`).
+- **Sonido bloqueado:** sin un clic previo (por ejemplo, después de recargar), la barra muestra «Sonido bloqueado» y «Activar sonido». Cualquier clic o tecla en la página también lo activa.
+- **Modal «Sonido y avisos»** (RF-52), desde el altavoz de la cabecera y de la barra:
+  - volumen de 0 a 100 %, «Silenciar las alarmas» y «Probar sonido» (fin del trabajo y fin del descanso);
+  - el estado de los avisos del sistema;
+  - lo elegido se guarda en este navegador (`tareas:sonido`) y lo ven las demás pestañas.
+- **Avisos del sistema:**
+  - el permiso se pide solo al pulsar «Activar avisos»;
+  - el aviso sale por el Service Worker, una sola vez aunque haya dos pestañas, y se queda hasta que lo atiendas;
+  - al pulsarlo, trae la pestaña al frente (`notificationclick` en `sw.js`), y se cierra al responder en la página.
+- **Cuenta regresiva en el título de la pestaña:**
+  - «18:42 · Tareas» mientras trabajas y «Descanso 4:59 · Tareas» en el descanso;
+  - «Pomodoro completado · Tareas» o «Descanso terminado · Tareas» con el aviso abierto.
+- **Reloj en un Web Worker** (`utilidades/reloj-fondo.js`, RNF-24): manda un «tic» cada 250 ms (1 s con la pestaña oculta) y la página hace el cálculo de siempre, fin menos ahora.
+  - Chrome frena los temporizadores de una pestaña oculta (a uno por minuto después de 5 min), pero no los del worker.
+  - En el camino de la alarma tampoco quedan `setTimeout` de la página: el aviso se abre con `queueMicrotask`.
+- **Pruebas:** 9 nuevas en `frontend-pomodoro.test.js` (textos del descanso, lectura segura de `localStorage`, volumen, repeticiones y título). Total: **289**.
+- Revisado en Chrome contra `task_manager_test`, sin errores en la consola:
+  - **Dos pestañas ocultas** (`hidden`) 7,8 min y 11 min: la alarma del trabajo empezó 1,6 s después de `fin_planeado` y la del descanso 0,1 s después del fin; sonó una sola pestaña, salió un solo aviso del sistema, responder en la otra la calló y el título siguió exacto.
+  - Chrome automatizado no aplicó en este equipo su freno de un disparo por minuto (el `setInterval` de control no pasó de 8 s), así que se repitió con ese freno **simulado** en la página: el control saltó de 60 en 60 s y las alarmas empezaron a +1,1 s (trabajo) y +0,1 s (descanso).
+  - Visible, a 360 × 640 y en escritorio: sonido bloqueado al recargar y «Activar sonido» con Enter, «Sonido y avisos» (volumen con flechas, «Silenciar», «Probar sonido», clic por fuera), «Terminar» sin alarma, descanso completo, recuperar el descanso al recargar, «Saltar descanso», «Iniciar otro pomodoro» y Esc.
+
+#### Corregido (paso 3, interfaz parte B)
+- «Te toca un descanso de 1 minutos» → «de 1 minuto» (parte A; solo se veía con un descanso de 1 minuto).
+- Encontrado en la revisión en el navegador:
+  - **Clic perdido:** al presionar «Saltar descanso» o «Terminar» con el sonido bloqueado, la fila «Sonido bloqueado» desaparecía antes de soltar, el botón se corría y el clic no llegaba. El estado del sonido ahora se publica al soltar.
+  - **Foco:** después de «Iniciar descanso» o «Iniciar otro pomodoro», el foco iba a «Nueva tarea» y no a la barra. Chrome envía `close` en el mismo instante del cierre, antes de que se muestre la barra; ahora el foco se devuelve justo después.
+  - **«Ahora no» en una pestaña oculta:** el diálogo se cerraba, pero el aviso seguía vivo y la alarma no se callaba en las demás pestañas, porque Chrome demora el evento `close` con la pestaña oculta. «Ahora no» y «Entendido» ahora responden en el store primero, y un `close` atrasado no descarta un aviso nuevo.
+  - **Aviso abierto tarde en una pestaña oculta:** `$nextTick` de Alpine usa `setTimeout`, que se frena en segundo plano. El aviso se abre con `queueMicrotask`.
+
+#### Cambiado (paso 3, interfaz parte B)
+- **SDD 1.23:** la alarma usa archivos de sonido propios en lugar del sonido sintetizado sin archivo que preveía la 1.17. Eduar pidió sonidos guardados en el proyecto.
+- `sw.js` sube a la versión v4 (cambió `estilos.css`). `.gitattributes` marca `*.wav` como binario.
+
+#### Agregado (paso 3, interfaz parte A, probada y aprobada por Eduar el 2026-12-26, commit ea992fb; SRS 1.9, SDD 1.22, guía 1.13)
 - **Ojo de la contraseña** en el inicio de sesión y el registro (RF-37):
   - cambia el campo entre oculto y visible sin borrar lo escrito ni mover el cursor;
   - el botón pasa de «Mostrar contraseña» a «Ocultar contraseña», sin `aria-pressed`, y mide 44 × 44 px;

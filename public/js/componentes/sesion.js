@@ -32,6 +32,8 @@ export function sesion() {
         },
         get nombre() { return this.$store.sesion.nombre; },
         get hayNombre() { return this.$store.sesion.nombre !== ""; },
+        /** El modal «Sonido y avisos» vive en el componente de la lista: se le pide con un evento. */
+        abrirSonido() { window.dispatchEvent(new CustomEvent("abrir-sonido")); },
         get textoSalir() { return this.saliendo ? "Cerrando…" : "Cerrar sesión"; },
 
         async salir() {
@@ -44,7 +46,8 @@ export function sesion() {
                 return;
             }
             // En un computador compartido, el siguiente usuario no debe ver borradores de este.
-            Object.keys(localStorage).filter((k) => k.startsWith("tareas:borrador:")).forEach((k) => localStorage.removeItem(k));
+            // Tampoco su descanso en curso (RN-10, iteración 11).
+            Object.keys(localStorage).filter((k) => k.startsWith("tareas:borrador:") || k.startsWith("tareas:descanso:")).forEach((k) => localStorage.removeItem(k));
             window.location.assign("/login.html");
         },
     };

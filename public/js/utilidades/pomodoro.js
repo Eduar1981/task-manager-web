@@ -66,9 +66,10 @@ export function textoCompletado(sesion) {
     const base = `${textoDuracion(sesion.duracion_segundos ?? sesion.duracion_planeada_segundos)} en «${sesion.tarea.titulo}».`;
     if (sesion.completados_en_ciclo === undefined) return base; // sin el dato del ciclo (lo cerró otra pestaña)
     const ciclo = `Llevas ${sesion.completados_en_ciclo} de ${sesion.pomodoros_por_ciclo} para el descanso largo.`;
+    const minutos = `${sesion.descanso_minutos} ${sesion.descanso_minutos === 1 ? "minuto" : "minutos"}`;
     const descanso = sesion.descanso_largo
-        ? `Te toca un descanso largo de ${sesion.descanso_minutos} minutos.`
-        : `Te toca un descanso de ${sesion.descanso_minutos} minutos.`;
+        ? `Te toca un descanso largo de ${minutos}.`
+        : `Te toca un descanso de ${minutos}.`;
     return `${base} ${ciclo} ${descanso}`;
 }
 
@@ -130,4 +131,78 @@ export function cuerpoInicio({ campos, referencia, restablecido, guardarEn }) {
     if (sonDistintos(campos, referencia)) return { configuracion: aNumeros(campos), guardar_en: guardarEn };
     if (restablecido) return { restablecer: true };
     return {};
+}
+
+// ---------- Parte B: descansos, sonido y título de la pestaña (RF-48, RF-49, RN-10) ----------
+
+/** Botón principal del aviso «Pomodoro completado»: «Iniciar descanso (5 min)» o el largo. */
+export function textoBotonDescanso(sesion) {
+    return sesion.descanso_largo
+        ? `Iniciar descanso largo (${sesion.descanso_minutos} min)`
+        : `Iniciar descanso (${sesion.descanso_minutos} min)`;
+}
+
+/** Primera línea de la barra en descanso: «Descanso · 5 min» o «Descanso largo · 15 min». */
+export function textoEstadoDescanso(descanso) {
+    return `${descanso.largo ? "Descanso largo" : "Descanso"} · ${descanso.minutos} min`;
+}
+
+/** Texto del aviso «Descanso terminado». */
+export function textoDescansoTerminado(descanso) {
+    return `Se acabó tu ${descanso.largo ? "descanso largo" : "descanso"} de ${descanso.minutos} min. ¿Sigues con «${descanso.tarea.titulo}»?`;
+}
+
+/**
+ * Descanso guardado en localStorage (RN-10: no va al servidor). Si el texto no tiene la forma
+ * esperada (otro programa lo cambió, una versión vieja), se descarta en vez de romper la página.
+ * @returns {{ id: string, fin: number, minutos: number, largo: boolean, tarea: { id: string, titulo: string } } | null}
+ */
+export function leerDescanso(texto) {
+    let d;
+    try { d = JSON.parse(texto); } catch { return null; }
+    if (!d || typeof d !== "object") return null;
+    const valido = typeof d.id === "string" && Number.isFinite(d.fin)
+        && Number.isInteger(d.minutos) && d.minutos >= 1 && d.minutos <= 60
+        && typeof d.largo === "boolean"
+        && d.tarea && typeof d.tarea.id === "string" && typeof d.tarea.titulo === "string";
+    return valido ? { id: d.id, fin: d.fin, minutos: d.minutos, largo: d.largo, tarea: { id: d.tarea.id, titulo: d.tarea.titulo } } : null;
+}
+
+export const SONIDO_FABRICA = Object.freeze({ volumen: 70, silenciado: false });
+
+/** Volumen (0 a 100, de 5 en 5) y «Silenciar», guardados en el navegador. Lo raro vuelve al valor de fábrica. */
+export function leerPreferenciasSonido(texto) {
+    let p;
+    try { p = JSON.parse(texto); } catch { p = null; }
+    const volumen = Number.isFinite(p?.volumen) ? Math.min(100, Math.max(0, Math.round(p.volumen / 5) * 5)) : SONIDO_FABRICA.volumen;
+    const silenciado = typeof p?.silenciado === "boolean" ? p.silenciado : SONIDO_FABRICA.silenciado;
+    return { volumen, silenciado };
+}
+
+/** El oído no es lineal: el 50 % del control suena a «la mitad» con una curva al cuadrado. */
+export function gananciaDeVolumen(volumen) {
+    const v = Math.min(100, Math.max(0, volumen)) / 100;
+    return v * v;
+}
+
+/**
+ * Cuándo empieza cada repetición de la alarma, en segundos desde que suena: una cada
+ * `periodo` s hasta `maximo` s (RF-49: «se repite hasta que respondas, máximo 30 segundos»).
+ * Todas se programan de una vez en el reloj del audio, que no se frena en segundo plano.
+ */
+export function inicioRepeticiones(duracionSonido, periodo = 3, maximo = 30) {
+    const inicios = [];
+    for (let t = 0; t + duracionSonido <= maximo + 1e-9; t += periodo) inicios.push(t);
+    return inicios;
+}
+
+/**
+ * Título de la pestaña (RF-48): «18:42 · Tareas» mientras trabaja, «Descanso 4:59 · Tareas»
+ * en el descanso y el nombre del aviso cuando termina. Sin nada en curso, el título normal.
+ */
+export function textoTitulo({ aviso, activo, descanso, restante, base }) {
+    if (aviso) return `${aviso.titulo} · Tareas`;
+    if (activo) return `${textoReloj(restante)} · Tareas`;
+    if (descanso) return `Descanso ${textoReloj(restante)} · Tareas`;
+    return base;
 }

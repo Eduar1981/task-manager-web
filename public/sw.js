@@ -12,7 +12,7 @@
 // Vive en la raíz (/sw.js) para poder atender todas las direcciones del sitio.
 // Al cambiar la lista de archivos, sube VERSION: así se borra la copia anterior.
 
-const VERSION = "tareas-sin-conexion-v3"; // v3 (iteración 11): estilos.css cambió
+const VERSION = "tareas-sin-conexion-v4"; // v4 (iteración 11, parte B): estilos.css cambió
 const PAGINA_SIN_CONEXION = "/errores/sin-conexion.html";
 
 // Lo mínimo para dibujar la página sin conexión con la identidad de Tareas.
@@ -60,6 +60,19 @@ self.addEventListener("fetch", (evento) => {
             // Sin red: la página sin conexión, o el CSS/fuente/logo que ella necesita.
             const copia = await caches.match(esPagina ? PAGINA_SIN_CONEXION : peticion);
             return copia ?? Response.error();
+        }),
+    );
+});
+
+// 4. notificationclick (iteración 11, parte B): al pulsar el aviso del sistema «Pomodoro
+// completado» o «Descanso terminado», se trae al frente la pestaña de Tareas (o se abre una).
+// El aviso dentro de la página ya está ahí esperando la respuesta.
+self.addEventListener("notificationclick", (evento) => {
+    evento.notification.close();
+    evento.waitUntil(
+        self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((pestanas) => {
+            const deTareas = pestanas.find((p) => ["/", "/index.html"].includes(new URL(p.url).pathname));
+            return deTareas ? deTareas.focus() : self.clients.openWindow("/");
         }),
     );
 });

@@ -26,6 +26,7 @@
   <link rel="modulepreload" href="js/componentes/tomar-tiempo.js">
   <link rel="modulepreload" href="js/utilidades/pomodoro.js">
   <link rel="modulepreload" href="js/utilidades/modales.js">
+  <link rel="modulepreload" href="js/utilidades/alertas.js">
 </head>
 <body>
   <header class="cabecera">
@@ -38,6 +39,10 @@
            En móvil el nombre se oculta para que el botón quepa a 320 px. -->
       <div class="usuario" x-data="sesion">
         <span class="usuario__nombre" x-show="hayNombre" x-text="nombre" x-cloak></span>
+        <!-- Iteración 11, parte B: volumen, «Silenciar», «Probar sonido» y avisos del sistema -->
+        <button type="button" class="boton boton--icono" aria-label="Sonido y avisos" aria-haspopup="dialog" @click="abrirSonido">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+        </button>
         <button type="button" class="boton boton--secundario" :disabled="saliendo" @click="salir">
           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
           <span x-text="textoSalir">Cerrar sesión</span>
@@ -46,7 +51,7 @@
     </div>
   </header>
 
-  <main class="principal" x-data="tareas">
+  <main class="principal" x-data="tareas" @abrir-sonido.window="abrirSonido">
     <div class="encabezado-pagina">
       <h1 class="titulo-pagina">Mis tareas</h1>
       <!-- Acción principal en escritorio (en móvil va fija abajo) -->
@@ -372,26 +377,49 @@
     <!-- Pie fijo (RF-48, SDD §2.4): la barra del pomodoro y «Nueva tarea» van juntas. Su alto real
          se mide (ResizeObserver → --alto-pie) y se reserva al final de la lista: nunca tapa nada. -->
     <div class="pie-fijo" x-ref="pieFijo">
-      <section class="barra-pomodoro" x-ref="barraPomodoro" tabindex="-1" aria-labelledby="estado-pomodoro"
-               x-show="hayPomodoro" x-cloak x-effect="pintarAvance">
+      <section :class="claseBarra" x-ref="barraPomodoro" tabindex="-1" aria-labelledby="estado-pomodoro"
+               x-show="hayBarra" x-cloak x-effect="pintarAvance">
         <div class="barra-pomodoro__fila">
           <div class="barra-pomodoro__info">
             <p id="estado-pomodoro" class="barra-pomodoro__estado">
-              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="!enDescanso"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+              <!-- Descanso: taza (guía §2.6) -->
+              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="enDescanso"><path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8zM6 2v2M10 2v2M14 2v2"/></svg>
               <span x-text="textoEstadoBarra"></span>
             </p>
             <p class="barra-pomodoro__tarea" x-text="tareaBarra"></p>
           </div>
           <!-- aria-live="off": la cuenta no se anuncia cada segundo (guía §5) -->
           <p class="barra-pomodoro__reloj" aria-live="off"><span class="solo-lector">Tiempo restante: </span><span x-text="relojBarra"></span></p>
-          <button type="button" class="boton boton--secundario" aria-haspopup="dialog" @click="pedirTerminar">
+          <button type="button" class="boton boton--secundario" aria-haspopup="dialog" @click="pedirTerminar" x-show="!enDescanso">
             <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
             Terminar
           </button>
+          <button type="button" class="boton boton--secundario" @click="saltarDescanso" x-show="enDescanso">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 4 10 8-10 8V4zM19 5v14"/></svg>
+            Saltar descanso
+          </button>
         </div>
-        <div class="barra-pomodoro__avance" role="progressbar" aria-label="Avance del pomodoro" aria-valuemin="0"
+        <div class="barra-pomodoro__avance" role="progressbar" :aria-label="etiquetaAvance" aria-valuemin="0"
              :aria-valuemax="minutosPlaneados" :aria-valuenow="minutosHechos" :aria-valuetext="textoAvance">
           <div class="barra-pomodoro__relleno" x-ref="avancePomodoro"></div>
+        </div>
+        <!-- Parte B: sonido bloqueado (después de recargar, el navegador no deja sonar sin un clic),
+             permiso de avisos sin decidir y el acceso a «Sonido y avisos». -->
+        <div class="barra-pomodoro__extras">
+          <p class="barra-pomodoro__bloqueado" x-show="muestraSonidoBloqueado">
+            <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>
+            <span>Sonido bloqueado</span>
+          </p>
+          <button type="button" class="boton boton--secundario boton--compacto" x-show="muestraSonidoBloqueado" @click="activarSonidoBarra">Activar sonido</button>
+          <button type="button" class="boton boton--fantasma boton--compacto" x-show="muestraActivarAvisos" @click="activarAvisosBarra">
+            <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            Activar avisos
+          </button>
+          <button type="button" class="boton boton--icono barra-pomodoro__ajustes" :aria-label="etiquetaBotonSonido" aria-haspopup="dialog" @click="abrirSonido">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="!sonidoSilenciado"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="sonidoSilenciado"><path d="M11 5 6 9H2v6h4l5 4V5zM22 9l-6 6M16 9l6 6"/></svg>
+          </button>
         </div>
       </section>
 
@@ -708,18 +736,90 @@
       </div>
     </dialog>
 
-    <!-- ===== Aviso al completar (RF-49): siempre visible, haya o no sonido y notificación =====
-         Los descansos («Iniciar descanso») llegan en la parte B. -->
+    <!-- ===== Aviso al terminar (RF-49): siempre visible, haya o no sonido y aviso del sistema =====
+         «Pomodoro completado» ofrece el descanso que toca; «Descanso terminado», otro pomodoro.
+         Nada arranca solo. ✕ no hay: Esc, «Ahora no» o un clic por fuera lo cierran y callan la alarma. -->
     <dialog class="dialogo dialogo--estrecho" role="alertdialog" x-ref="dialogoAvisoPomodoro"
             aria-labelledby="titulo-aviso-pomodoro" aria-describedby="texto-aviso-pomodoro"
             data-cierre-fuera="cerrar" x-effect="sincronizarPomodoro" @close="alCerrarAvisoPomodoro">
-      <div class="aviso-pomodoro__icono" aria-hidden="true">
+      <div class="aviso-pomodoro__icono" aria-hidden="true" x-show="!iconoAvisoDescanso">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
+      </div>
+      <div class="aviso-pomodoro__icono aviso-pomodoro__icono--descanso" aria-hidden="true" x-show="iconoAvisoDescanso">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
       </div>
       <h2 id="titulo-aviso-pomodoro" class="dialogo__titulo" x-text="tituloAvisoPomodoro">Pomodoro completado</h2>
       <p id="texto-aviso-pomodoro" class="dialogo__texto" x-text="textoAvisoPomodoro"></p>
+      <!-- Botones uno encima del otro en móvil, el principal arriba (guía §5) -->
+      <div class="dialogo__acciones dialogo__acciones--apiladas">
+        <template x-if="avisoOfreceDescanso">
+          <button type="button" class="boton boton--primario" autofocus @click="iniciarDescansoAviso">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/></svg>
+            <span x-text="textoBotonDescanso"></span>
+          </button>
+        </template>
+        <template x-if="avisoOfreceOtro">
+          <button type="button" class="boton boton--primario" autofocus :disabled="iniciandoOtro" @click="iniciarOtroAviso">
+            <span class="cargador" aria-hidden="true" x-show="iniciandoOtro"></span>
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" x-show="!iniciandoOtro"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+            <span x-text="textoIniciarOtro"></span>
+          </button>
+        </template>
+        <template x-if="avisoSoloEntendido">
+          <button type="button" class="boton boton--primario" autofocus @click="cerrarAvisoPomodoro">Entendido</button>
+        </template>
+        <button type="button" class="boton boton--secundario" x-show="!avisoSoloEntendido" @click="cerrarAvisoPomodoro">Ahora no</button>
+      </div>
+    </dialog>
+
+    <!-- ===== Modal «Sonido y avisos» (parte B, RF-49). Los cambios se aplican y se guardan al
+         instante en este navegador: no hay nada que confirmar, así que el clic por fuera cierra. ===== -->
+    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoSonido" aria-labelledby="titulo-sonido"
+            data-cierre-fuera="cerrar" @close="devolverFoco">
+      <div class="dialogo__cabecera">
+        <h2 id="titulo-sonido" class="dialogo__titulo">Sonido y avisos</h2>
+        <button type="button" class="boton boton--icono" aria-label="Cerrar" @click="cerrarSonido">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="ajustes-sonido">
+        <div class="campo">
+          <label for="volumen-sonido" class="campo__etiqueta">Volumen de las alarmas</label>
+          <div class="volumen">
+            <input id="volumen-sonido" class="volumen__control" type="range" min="0" max="100" step="5"
+                   x-model.number="ajusteVolumen" @input="alCambiarVolumen" :aria-valuetext="textoVolumen" aria-describedby="estado-sonido">
+            <output class="volumen__valor" for="volumen-sonido" x-text="textoVolumen"></output>
+          </div>
+        </div>
+        <label class="opcion-radio">
+          <input type="checkbox" x-model="ajusteSilenciado" @change="alCambiarSilenciado" aria-describedby="estado-sonido">
+          <span><span class="opcion-radio__texto">Silenciar las alarmas</span></span>
+        </label>
+        <p id="estado-sonido" class="campo__ayuda" x-text="textoEstadoSonido"></p>
+        <div class="probar-sonido" role="group" aria-labelledby="titulo-probar">
+          <p id="titulo-probar" class="campo__etiqueta">Probar sonido</p>
+          <div class="probar-sonido__botones">
+            <button type="button" class="boton boton--secundario" @click="probarTrabajo">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 14 8-14 8V4z"/></svg>
+              Fin del trabajo
+            </button>
+            <button type="button" class="boton boton--secundario" @click="probarDescanso">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 14 8-14 8V4z"/></svg>
+              Fin del descanso
+            </button>
+          </div>
+        </div>
+        <div class="avisos-sistema">
+          <h3 class="campo__etiqueta">Avisos del sistema</h3>
+          <p class="campo__ayuda" x-text="textoEstadoAvisos"></p>
+          <button type="button" class="boton boton--secundario" x-show="muestraActivarAvisos" @click="activarAvisosModal">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            Activar avisos
+          </button>
+        </div>
+      </div>
       <div class="dialogo__acciones">
-        <button type="button" class="boton boton--primario" autofocus @click="cerrarAvisoPomodoro">Entendido</button>
+        <button type="button" class="boton boton--primario" x-ref="listoSonido" autofocus @click="cerrarSonido">Listo</button>
       </div>
     </dialog>
   </main>
