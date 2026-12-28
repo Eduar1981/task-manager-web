@@ -94,6 +94,14 @@ if (!["true", "false"].includes(textoMantenimiento)) {
     errores.push(`MANTENIMIENTO="${process.env.MANTENIMIENTO}" no es válido. Usa true o false.`);
 }
 
+// Registro de cuentas (etapa 9, ADR-023): con REGISTRO_ABIERTO=false nadie puede crear cuentas
+// (POST /auth/registro responde 403). Si falta, se cierra en producción y se abre en local y en
+// las pruebas: olvidar la variable en Hostinger deja el registro CERRADO, que es el lado seguro.
+const textoRegistro = process.env.REGISTRO_ABIERTO?.trim().toLowerCase() || (NODE_ENV === "production" ? "false" : "true");
+if (!["true", "false"].includes(textoRegistro)) {
+    errores.push(`REGISTRO_ABIERTO="${process.env.REGISTRO_ABIERTO}" no es válido. Usa true o false.`);
+}
+
 // Fallar rápido y claro: sin stack, solo qué corregir (mismo estilo que server.js
 // con el puerto ocupado). Es mejor no arrancar que arrancar con datos malos.
 if (errores.length > 0) {
@@ -108,6 +116,7 @@ export const env = Object.freeze({
     PORT,
     esProduccion: NODE_ENV === "production",
     mantenimiento: textoMantenimiento === "true",
+    registroAbierto: textoRegistro === "true",
     db: Object.freeze({ host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }),
     sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS, secretoCsrf: CSRF_SECRET }),
 });

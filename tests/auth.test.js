@@ -58,6 +58,12 @@ describe("Registro (RF-01 a RF-03)", () => {
         assert.match(r.body.errores.password, /tiene 7/);
     });
 
+    it("en local y en pruebas el registro está abierto: GET /configuracion → registro_abierto: true (RF-53)", async () => {
+        const r = await http().get(`${API}/configuracion`);
+        assert.equal(r.status, 200);
+        assert.deepEqual(r.body.datos, { registro_abierto: true });
+    });
+
     it("registro válido → 201 con {id, nombre, correo}, sin contraseña ni hash (RF-01)", async () => {
         const r = await http().post(`${API}/auth/registro`)
             .send({ nombre: "  Ana   María  ", correo: "  Ana@Correo.COM ", password: "clave segura 1" });

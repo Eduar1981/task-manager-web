@@ -43,15 +43,20 @@
         </span>
       </div>
 
-      <h1 class="cuenta__titulo">Crea tu cuenta</h1>
-      <p class="cuenta__subtitulo">
+      <!-- RF-53: con el registro cerrado (REGISTRO_ABIERTO=false) se explica, sin formulario. -->
+      <h1 class="cuenta__titulo" x-show="registroCerrado" x-cloak>Registro cerrado</h1>
+      <p class="cuenta__subtitulo" x-show="registroCerrado" x-cloak>El registro de cuentas está cerrado en esta versión.</p>
+
+      <h1 class="cuenta__titulo" x-show="!registroCerrado">Crea tu cuenta</h1>
+      <p class="cuenta__subtitulo" x-show="!registroCerrado">
         <span class="solo-movil">Solo tú verás tus tareas.</span>
         <span class="solo-pantalla-ancha">Te toma menos de un minuto.</span>
       </p>
 
       <noscript><p class="alerta-error">Para crear tu cuenta necesitas activar JavaScript en tu navegador.</p></noscript>
 
-      <form class="cuenta__formulario" method="post" novalidate @submit.prevent="enviar">
+      <!-- Mientras se consulta si el registro está abierto, el formulario espera oculto (x-cloak). -->
+      <form class="cuenta__formulario" method="post" novalidate @submit.prevent="enviar" x-show="registroAbierto" x-cloak>
         <div class="alerta-error" role="alert" x-show="hayMensaje" x-cloak>
           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
           <span x-text="mensaje"></span>

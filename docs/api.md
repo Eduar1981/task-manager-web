@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.10 | 2026-12-26 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.11 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -14,6 +14,7 @@
 | 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5), implementados en memoria al iniciar la iteración 5B. Textos dañados (`�`) → 400 | RF-25, RF-26, RF-24 |
 | 1.4 | 2026-12-17 | Ruta inexistente abierta desde el navegador: página 404 en vez de JSON (ADR-016); los programas siguen recibiendo JSON | RNF-20 |
 | 1.5 | 2026-12-19 | **Etapa 7, paso 1:** registro, login, logout y `/me` implementados; las rutas de tareas exigen sesión (401). Nombre de 2 a 100 caracteres, solo letras y espacios (estándar UI/UX §3.3; antes decía 1). Registro no inicia sesión. Datos en MySQL desde la etapa 6 | RF-01 a RF-08 |
+| 1.11 | 2026-12-28 | **Iteración 9, preparación (ADR-023):** registro cerrado con `REGISTRO_ABIERTO=false` (403 en `POST /auth/registro`, antes del límite y del validador) y nueva ruta pública `GET /api/v1/configuracion` | RF-53 |
 | 1.10 | 2026-12-26 | **Iteración 11, paso 4 (por revisar):** `GET /pomodoros` (resumen del rango, paginado, con `total_segundos`) y `GET /pomodoros/exportar` (archivo CSV o JSON, ADR-020 aceptada). CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado` con coma decimal; JSON con `duracion_segundos` exacto, `duracion_minutos` y `duracion_horas`. Un parámetro desconocido es 400 | RF-46, RF-47, RNF-21 |
 | 1.9 | 2026-12-24 | **Iteración 11, paso 3 (backend, por revisar):** configuración del pomodoro (ADR-021). `POST …/pomodoros` acepta un cuerpo opcional `{ configuracion, guardar_en }` o `{ restablecer: true }`; nuevo `GET /tareas/{uuid}/configuracion-pomodoro`; la sesión trae `pomodoros_por_ciclo` y, si quedó completada, `descanso_largo`; la duración y el descanso salen de la copia de cada sesión | RF-40, RF-43, RF-44, RF-50, RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.8 | 2026-12-22 | **Iteración 11, paso 2:** iniciar, consultar el activo y terminar un pomodoro; tiempo invertido en el detalle de la tarea; `meta.pomodoro_terminado` al eliminar o completar una tarea con el pomodoro en curso. Resumen y exportación llegan en el paso 4 | RF-13, RF-16, RF-40 a RF-45, RN-07 a RN-09, RN-11, RN-12 |
@@ -32,6 +33,7 @@
 | `POST /api/v1/auth/registro`, `login`, `logout`, `GET /api/v1/auth/me` | ✅ Etapa 7, paso 1 |
 | Token CSRF (403), límite de intentos (429) y `log_accesos` | ✅ Etapa 7, paso 2 |
 | Páginas web protegidas por sesión (`/`, `login.html`, `registro.html`) | ✅ Etapa 7, paso 3 |
+| `GET /api/v1/configuracion` y registro cerrado por variable | ✅ Iteración 9, preparación |
 | `POST /api/v1/tareas/{uuid}/pomodoros`, `GET /api/v1/pomodoros/activo`, `POST /api/v1/pomodoros/{uuid}/terminar` | ✅ Iteración 11, paso 2 (configuración en el paso 3) |
 | `GET /api/v1/tareas/{uuid}/configuracion-pomodoro` | ✅ Iteración 11, paso 3 |
 | `GET /api/v1/pomodoros`, `GET /api/v1/pomodoros/exportar` | ✅ Iteración 11, paso 4 |
@@ -65,7 +67,7 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 | 201 | Registro creado | Etapa 2 |
 | 400 | Datos inválidos (con `errores` por campo), filtro desconocido o JSON mal formado | Etapa 3 |
 | 401 | Sin sesión, sesión vencida o credenciales incorrectas | Etapa 7 |
-| 403 | Falta el token CSRF o no es válido | Etapa 7 |
+| 403 | Falta el token CSRF o no es válido; o el registro está cerrado (`REGISTRO_ABIERTO=false`, desde la iteración 9) | Etapa 7 |
 | 404 | La ruta no existe, o el registro no existe, está inactivo o es de otro usuario. Si la ruta no existe y quien pide es el navegador (`Accept: text/html`), se responde la página 404 de Tareas en lugar del JSON (ADR-016) | Etapa 3 |
 | 405 | La ruta existe pero no acepta ese método (incluye la cabecera `Allow`) | Etapa 3 |
 | 409 | Correo ya registrado | Etapa 7 |
@@ -274,6 +276,7 @@ Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultad
 - Respuesta 201: `{ "ok": true, "mensaje": "Cuenta creada.", "datos": { "id": "<uuid>", "nombre": "Ana", "correo": "ana@correo.com" } }`
 - **No inicia sesión:** después de registrarse se hace login (la interfaz lo hace sola en el paso 3).
 - Errores: 400, 409 (`errores.correo`: "Ya existe una cuenta con este correo. Inicia sesión o usa otro correo."), 429 después de 5 cuentas creadas en una hora desde la misma IP
+- **Registro cerrado (RF-53, ADR-023):** con `REGISTRO_ABIERTO=false` responde **403** `{ "ok": false, "mensaje": "El registro de cuentas está cerrado en esta versión." }` antes de revisar el cuerpo y sin gastar el límite de 5 por hora. Si la variable falta, el registro está cerrado en producción y abierto en local
 
 ### POST /api/v1/auth/login — Iniciar sesión (RF-04 a RF-06)
 - Rol: Visitante
@@ -311,6 +314,11 @@ En la interfaz, una respuesta 401 de la API lleva a `/errores/401.html`; un 403 
 - Rol: cualquiera
 - Respuesta 200: `{ "ok": true, "datos": { "estado": "en_linea", "version": "0.3.0" } }`. Sin datos internos.
 - Errores: 405 (otro método), 503 si la base de datos no responde (desde la etapa 6)
+
+### GET /api/v1/configuracion — Qué permite esta instalación (RF-53, ADR-023)
+- Rol: cualquiera, sin sesión
+- Respuesta 200: `{ "ok": true, "datos": { "registro_abierto": false } }`. Solo opciones públicas; nunca secretos, la base ni el entorno. La usan `login.html` (para mostrar u ocultar «Regístrate») y `registro.html` (formulario o «Registro cerrado»)
+- Errores: 405 (otro método)
 
 ---
 

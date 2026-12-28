@@ -5,6 +5,7 @@ import paquete from "../../package.json" with { type: "json" };
 import { baseDisponible } from "../config/db.js";
 import { responderError, responderExito } from "../helpers/respuestas.js";
 import { metodoNoPermitido, rutaNoEncontrada } from "../middlewares/no-encontrado.js";
+import * as configuracion from "../controllers/configuracion.controller.js";
 import authRouter from "./auth.routes.js";
 import tareasRouter from "./tareas.routes.js";
 import pomodorosRouter from "./pomodoros.routes.js";
@@ -21,6 +22,11 @@ router.route("/salud")
         }
         return responderExito(res, { datos: { estado: "en_linea", version: paquete.version } });
     })
+    .all(metodoNoPermitido(["GET"]));
+
+// GET /api/v1/configuracion — Qué permite esta instalación (RF-53, ADR-023). Público.
+router.route("/configuracion")
+    .get(configuracion.publica)
     .all(metodoNoPermitido(["GET"]));
 
 router.use("/auth", authRouter);

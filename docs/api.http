@@ -41,6 +41,9 @@ X-CSRF-Token: {{csrf}}
 ### ───────────── Salud ─────────────
 GET {{base}}/salud
 
+### Qué permite esta instalación (RF-53): { registro_abierto }. Público, sin sesión
+GET {{base}}/configuracion
+
 ### ───────────── Listar ─────────────
 ### Página 1, 20 por página
 GET {{base}}/tareas

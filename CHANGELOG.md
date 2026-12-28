@@ -5,6 +5,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Iteración 9 — Preparación para Hostinger, paso 1: registro cerrado por variable (2026-12-28)
+
+Decisiones de Eduar del 2026-12-28 para publicar: rama `produccion` para desplegar (`main` sigue siendo la de trabajo), registro cerrado en producción con una variable y, en los pasos siguientes, una demo con cuenta temporal por visitante.
+
+#### Agregado
+- **Variable `REGISTRO_ABIERTO`** (`true` o `false`, ADR-023, RF-53). Con `false`, `POST /api/v1/auth/registro` responde **403** «El registro de cuentas está cerrado en esta versión.», antes del límite de intentos y del validador. Si falta, el registro queda **cerrado en producción** y abierto en local y en las pruebas. Un valor distinto de `true` o `false` detiene el arranque y dice qué corregir.
+- **`GET /api/v1/configuracion`**, público: `{ registro_abierto }`. Solo opciones públicas.
+- **Pantallas:** con el registro cerrado, `login.html` oculta «¿No tienes cuenta? Regístrate» y `registro.html` muestra «Registro cerrado» sin formulario. Mientras llega la respuesta, el enlace y el formulario esperan ocultos; si la consulta falla, se muestran y el servidor decide. El foco inicial del registro pasa al campo nombre cuando el formulario aparece.
+- **12 pruebas nuevas** (`registro-cerrado.test.js` y una en `auth.test.js`). Con el registro cerrado:
+  - responde 403, aun con un cuerpo inválido;
+  - no crea la cuenta;
+  - el sexto intento sigue en 403, no en 429;
+  - `/configuracion` responde `false`, y 405 con otro método;
+  - una cuenta existente sigue entrando.
+
+  Para el valor por defecto, cargan `env.js` en un proceso aparte y sin `.env`: cerrado en producción, abierto en desarrollo y en pruebas, abierto a propósito con `true`, y que se detiene con un valor inválido.
+- **Resultado:** 351 de 351 pruebas pasan.
+- **Revisado en Chrome sin cabeza**, con dos servidores contra `task_manager_test` (cerrado y abierto), a 1280 y 390 px:
+  - cerrado: sin enlace ni formulario, y el POST directo recibe 403;
+  - abierto: todo como antes;
+  - sin errores de JavaScript.
+
+#### Documentación
+- `02-srs.md` 1.12 (RF-53), `03-sdd.md` 1.25, `api.md` 1.11, `api.http`, `04-guia-diseno.md` 1.18 (estado «Registro cerrado» de P-01 y P-02), ADR-023, `.env.example` y `README.md`.
+
+#### Pendiente
+- El panel lateral de `registro.html` sigue diciendo «Crea tu cuenta y empieza hoy» con el registro cerrado. Se ajusta cuando esa pantalla reciba el botón «Probar la demo».
+
 ### Ajuste de los avisos, guía 1.17 (después de la 0.9.0; aprobado el 2026-12-28)
 
 #### Cambiado

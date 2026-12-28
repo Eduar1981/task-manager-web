@@ -7,6 +7,7 @@ import { validar } from "../middlewares/validar.js";
 import { autenticar } from "../middlewares/autenticar.js";
 import { verificarCsrf } from "../middlewares/verificar-csrf.js";
 import { limitarLogin, limitarRegistro } from "../middlewares/limitar-intentos.js";
+import { exigirRegistroAbierto } from "../middlewares/exigir-registro-abierto.js";
 import { metodoNoPermitido } from "../middlewares/no-encontrado.js";
 import { validarLogin, validarRegistro } from "../validators/auth.validator.js";
 import * as auth from "../controllers/auth.controller.js";
@@ -15,8 +16,9 @@ const router = Router();
 
 // El límite va ANTES de validar: en el login, un intento con datos mal formados
 // también cuenta como fallido; en el registro solo cuentan las cuentas creadas.
+// Con el registro cerrado (ADR-023) responde 403 antes del límite y del validador.
 router.route("/registro")
-    .post(limitarRegistro, validar(validarRegistro), auth.registrar)
+    .post(exigirRegistroAbierto, limitarRegistro, validar(validarRegistro), auth.registrar)
     .all(metodoNoPermitido(["POST"]));
 
 router.route("/login")

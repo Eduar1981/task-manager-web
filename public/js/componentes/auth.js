@@ -6,7 +6,7 @@
 //   - Un error nunca borra lo escrito. Las contraseñas nunca se guardan en un borrador.
 // La validación del navegador ayuda; la que protege es la del servidor.
 
-import { iniciarSesion, registrarse } from "../api.js";
+import { configuracionPublica, iniciarSesion, registrarse } from "../api.js";
 import { combinar } from "../utilidades/combinar.js";
 
 export const LIMITES_CUENTA = { nombre: { min: 2, max: 100 }, correo: 150, password: { min: 8, max: 72 } };
@@ -126,6 +126,34 @@ function formularioCuenta({ campos, validar, enviar }) {
     };
 }
 
+/**
+ * ¿El registro está abierto? (RF-53, ADR-023). Empieza en "cargando": ni el enlace
+ * «Regístrate» ni el formulario de registro aparecen hasta saberlo, para que no se vean
+ * un instante y luego desaparezcan. Si la consulta falla (sin red), se muestra como
+ * abierto: el servidor responde 403 de todas formas y el formulario muestra su mensaje.
+ */
+function estadoRegistro({ campoInicial = null } = {}) {
+    return {
+        registro: "cargando", // "cargando" | "abierto" | "cerrado"
+        async init() {
+            try {
+                const { datos } = await configuracionPublica();
+                this.registro = datos.registro_abierto ? "abierto" : "cerrado";
+            } catch {
+                this.registro = "abierto";
+            }
+            // El autofocus del HTML no sirve en un formulario que estaba oculto: se pone aquí.
+            // Se espera un cuadro (requestAnimationFrame) después del $nextTick: hasta que x-show
+            // no muestra el formulario, el campo está oculto y el navegador no le da el foco.
+            if (this.registroAbierto && campoInicial) {
+                this.$nextTick(() => requestAnimationFrame(() => document.getElementById(`campo-${campoInicial}`)?.focus()));
+            }
+        },
+        get registroAbierto() { return this.registro === "abierto"; },
+        get registroCerrado() { return this.registro === "cerrado"; },
+    };
+}
+
 /** P-01 — Inicio de sesión (RF-04, RF-05). */
 export function login() {
     return combinar(formularioCuenta({
@@ -137,7 +165,7 @@ export function login() {
                 sessionStorage.setItem(CLAVE_SALUDO, "1");
                 window.location.assign("/");
             },
-    }), {
+    }), estadoRegistro(), {
         get textoBoton() { return this.enviando ? "Entrando…" : "Iniciar sesión"; },
     });
 }
@@ -159,7 +187,7 @@ export function registro() {
                 sessionStorage.setItem(CLAVE_AVISO, `Cuenta creada. Bienvenido, ${creada.datos.nombre}.`);
                 window.location.assign("/");
             },
-    }), {
+    }), estadoRegistro({ campoInicial: "nombre" }), {
         get textoBoton() { return this.enviando ? "Creando cuenta…" : "Crear cuenta"; },
         // Deshabilitado solo con un error a la vista: con el formulario vacío el botón se puede
         // pulsar y entonces se marcan los campos que faltan (un botón gris sin motivo confunde).

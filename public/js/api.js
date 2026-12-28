@@ -102,6 +102,13 @@ function enviarJson(metodo, ruta, datos, ajustes) {
     }, ajustes);
 }
 
+// ---------- Configuración pública (RF-53, ADR-023) ----------
+
+/** GET /configuracion: { registro_abierto }. Público, sin sesión. */
+export function configuracionPublica() {
+    return pedir("/configuracion", {}, { publica: true });
+}
+
 // ---------- Cuenta (etapa 7, RF-01 a RF-08) ----------
 
 /** POST /auth/registro. Público: un 401 o 429 se muestran en el formulario. */

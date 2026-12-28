@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.17 | 2026-12-28 | En revisión (P-01 a P-12 aprobadas, también el modal móvil a 360 × 640 y con teclado) | Eduar Corrales — Shonna Tech |
+| 1.18 | 2026-12-28 | En revisión (P-01 a P-12 aprobadas, también el modal móvil a 360 × 640 y con teclado) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -28,6 +28,7 @@
 | 1.15 | 2026-12-26 | **Exportar tiempos (paso 4), según el mockup P-11:** el botón «Exportar tiempos» va junto a «Mis tareas» en el celular y en escritorio (allí, a la izquierda de «Nueva tarea»); el foco empieza en «Desde»; los errores de las fechas salen al instante debajo de la ayuda, con icono y el nombre del campo; mientras se cuenta, «Contando tus sesiones…»; sin sesiones o con errores, «Descargar» queda deshabilitado; la sesión vencida se avisa dentro del modal con «Iniciar sesión»; al descargar se cierra y sale el toast «Descargaste 12 sesiones en tiempos-….csv.». A 360 px, «Cancelar» toma su ancho y «Descargar 12 sesiones» el resto, en una línea | RF-46, RF-47 |
 | 1.16 | 2026-12-28 | **Lugar de los toasts** (incluido el saludo), elegido por Eduar: flotantes **arriba, justo debajo de la cabecera**, a la derecha en escritorio y arriba en el celular, en lugar de abajo. Antes salían encima del pie fijo y tapaban botones de la lista cerca de la barra del pomodoro. Regla: **que tapen lo menos posible**: angostos (320 px desde tableta), con ✕, y **solo el aviso recibe clics**: alrededor, el clic pasa a la página. **Nunca tapan la barra ni la tarjeta del pomodoro**. Mientras duran (4 s) pueden tapar un botón de la página; Eduar lo aceptó frente a un espacio que empuje el contenido | RF-34 |
 | 1.17 | 2026-12-28 | **Toasts centrados desde tableta** (pedido de Eduar): en laptop y PC (desde 1024 px), centrados arriba, debajo de la cabecera, de 272 px: no tapan «Nueva tarea» y quedan a unos 4 px de «Exportar tiempos» sin taparlo (a 320 px tapaban 20 px de él). En tableta (640 a 1023 px) también centrados, porque es lo que menos tapa: a la derecha tapaban «Exportar tiempos» entero; centrados no lo tocan desde 700 px y, entre 640 y 699 px, rozan como máximo 16 px de su margen izquierdo. En el celular no cambian. Siguen: 4 s, ✕, máximo 3 y el clic pasa a la página fuera del aviso | RF-34 |
+| 1.18 | 2026-12-28 | **Registro cerrado (RF-53, ADR-023):** con `REGISTRO_ABIERTO=false`, P-01 no muestra «¿No tienes cuenta? Regístrate» y P-02 muestra el título «Registro cerrado» y el texto «El registro de cuentas está cerrado en esta versión.», sin formulario, con «¿Ya tienes cuenta? Inicia sesión». Mientras se consulta, el enlace y el formulario esperan ocultos. Sin componentes nuevos. Pendiente: el panel lateral de P-02 en escritorio sigue diciendo «Crea tu cuenta y empieza hoy» | RF-53 |
 
 ---
 
@@ -361,8 +362,8 @@ Regla: en `estilos.css` **no se escriben colores sueltos** y los espacios, radio
 
 | # | Pantalla | Versiones | Requisitos (SRS) |
 |---|---|---|---|
-| P-01 | Inicio de sesión | Móvil y escritorio; con error de credenciales; ojo para mostrar la contraseña *(1.11; mockup móvil en 1.12)* | RF-04, RF-05, RF-30, RF-37 |
-| P-02 | Registro | Móvil y escritorio; con errores de validación en tiempo real; ojo para mostrar la contraseña *(1.11; mockup móvil en 1.12)* | RF-01 a RF-03, RF-30, RF-37 |
+| P-01 | Inicio de sesión | Móvil y escritorio; con error de credenciales; ojo para mostrar la contraseña *(1.11; mockup móvil en 1.12)*; sin «Regístrate» con el registro cerrado *(1.18)* | RF-04, RF-05, RF-30, RF-37 |
+| P-02 | Registro | Móvil y escritorio; con errores de validación en tiempo real; ojo para mostrar la contraseña *(1.11; mockup móvil en 1.12)*; estado «Registro cerrado» sin formulario *(1.18, RF-53)* | RF-01 a RF-03, RF-30, RF-37, RF-53 |
 | P-03 | Lista de tareas | Móvil y escritorio; con tareas pendientes, completadas y vencidas; buscador y orden; estado cargando (skeleton); botón «Tomar tiempo» visible, sin pomodoro y con uno en curso *(1.11; nombre en 1.12)* | RF-11, RF-12, RF-18, RF-25, RF-26, RF-31 a RF-33, RF-36, RF-48 |
 | P-04 | Lista vacía | Sin tareas / sin resultados del filtro / sin resultados de la búsqueda | RF-31, RF-36 |
 | P-05 | Crear y editar tarea | Modal con help text, contador y errores de validación | RF-10, RF-14, RF-20 a RF-24 |

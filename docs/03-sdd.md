@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.24 | 2026-12-26 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.25 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -25,6 +25,7 @@
 | 1.13 | 2026-12-19 | **Etapa 7, pasos 1 y 2:** límite de intentos decidido por Eduar: login 5 fallidos cada 15 min por IP + correo (los exitosos no cuentan), registro 5 cuentas creadas por hora por IP (§6); token CSRF atado al usuario (HMAC del uuid + valor aleatorio) y repuesto por `GET /auth/me` si falta (§6); `trust proxy` solo en producción | RNF-06, RNF-19, RNF-20 |
 | 1.16 | 2026-12-21 | **Etapa 9, preparación:** modo mantenimiento con la variable `MANTENIMIENTO` (middleware `mantenimiento.js` y página `503.html`, §3, §7, §8, §12.2); los archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto (`registrar-error.js`, `verificar-csrf.js`, `log-acceso.model.js`…, §3); `schema.sql` ya no crea el usuario de prueba | RNF-05, RNF-07 |
 | 1.24 | 2026-12-26 | **Iteración 11, paso 4, exportación (por revisar; columnas aprobadas por Eduar el 2026-12-26, ADR-020 aceptada):** `GET /pomodoros` (resumen) y `GET /pomodoros/exportar` (archivo) con su validador del rango (`validarRangoSesiones`, `validarExportar`; un parámetro desconocido es 400, así que no hay forma de pedir los tiempos de otro usuario) (§5). Columnas del CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado`, con **coma decimal**, Minutos con 2 decimales y Horas con 4, redondeados con enteros; la fila de cada sesión sale de `helpers/tiempos.js` y el CSV de `helpers/csv.js`, que protege también los signos con espacios antes (§3, §6). El modelo trae `tarea_completada` para «Estado de la tarea». Modal «Exportar tiempos» (`exportar-tiempos.js` + `utilidades/exportar.js`, §2.4): resumen en vivo, errores en tiempo real con los mismos textos del servidor, descarga con `fetch` + `Blob` y el 401 dentro del modal (`api.js`, opción `avisarSesion`). Pruebas `exportar.test.js` y `frontend-exportar.test.js` (§9). `sw.js` v5 | RF-46, RF-47, RNF-21, RNF-23 |
+| 1.25 | 2026-12-28 | **Iteración 9, preparación para Hostinger, paso 1 (ADR-023):** registro cerrado por la variable `REGISTRO_ABIERTO` (si falta: cerrado en producción, abierto en local y en las pruebas). Nuevo middleware `exigir-registro-abierto.js` (403 antes del límite y del validador), nuevo `controllers/configuracion.controller.js` y ruta pública `GET /api/v1/configuracion` (§5); `login.html` y `registro.html` la consultan. §7 con `MANTENIMIENTO` y `REGISTRO_ABIERTO`. Prueba nueva `registro-cerrado.test.js` | RF-53 |
 | 1.23 | 2026-12-26 | **Iteración 11, paso 3, parte B de la interfaz (por revisar):** descansos, alarma, avisos del sistema y cuenta regresiva en el título (§2.4). **Reloj en un Web Worker** (`js/utilidades/reloj-fondo.js`): solo manda un «tic» cada 250 ms (1 s con la pestaña oculta) y la página hace el cálculo de siempre; Chrome frena los temporizadores de la página oculta hasta uno por minuto, no los del worker. **Alarma con la Web Audio API y archivos propios** (`public/sonidos/*.wav`, generados por `scripts/generar-sonidos.js`; cambia lo previsto en 1.17, que era sonido sintetizado sin archivo): las 10 repeticiones (cada 3 s, máx. 30 s) se programan de una vez en el reloj del audio. **Una sola pestaña suena:** candado `navigator.locks` + el evento anotado en `localStorage`; responder en cualquiera calla todas por `BroadcastChannel`. El `AudioContext` se crea dentro del primer gesto, y su cambio de estado se publica **al soltar** (si la fila «Sonido bloqueado» desapareciera al presionar, el clic se perdería). Aviso del sistema por el Service Worker (`showNotification`, `requireInteraction`, `notificationclick` trae la pestaña). El aviso se abre con `queueMicrotask` y no con `$nextTick` (que usa `setTimeout`, frenado en segundo plano); «Ahora no» y «Entendido» responden en el store antes de cerrar el diálogo, porque con la pestaña oculta Chrome demora el evento `close`; con la pestaña visible lo envía en el mismo instante del cierre, así que el foco se devuelve justo después. Volumen y «Silenciar» en `localStorage` (`tareas:sonido`). `sw.js` v4 | RF-49, RF-52, RN-10, RNF-24 |
 | 1.22 | 2026-12-26 | **Iteración 11, paso 3, parte A de la interfaz (por revisar):** nuevo `js/utilidades/modales.js`, un solo escuchador para el **cierre de todos los modales con clic por fuera** (RF-38): cada `<dialog>` declara `data-cierre-fuera` («cerrar» o «formulario») y los formularios marcan `data-con-cambios`. Las funciones puras del pomodoro (reloj, desfase, textos, validación y cuerpo del modal) van en `js/utilidades/pomodoro.js` en lugar del `tiempo.js` previsto, y se prueban sin navegador (`frontend-pomodoro.test.js`). **Al llegar a 0 se pide `GET /pomodoros/activo` en vez de `POST /terminar`**: si el reloj del navegador va un poco adelantado, «terminar» guardaría un interrumpido de 1499 s; «activo» solo cierra lo que de verdad venció según el servidor (RN-09). El desfase toma la mitad del viaje de la petición y suma 500 ms porque `ahora` llega en segundos enteros. La hoja inferior sube lo que tape el teclado (`--hueco-teclado`). La barra, la confirmación de «Terminar» y el aviso son una parte más del componente `tareas` (`barraPomodoro()`), igual que `tomarTiempo()`, porque comparten el pie fijo y el manejo del foco | RF-37, RF-38, RF-42, RF-43, RF-48 a RF-51, RN-11 |
 | 1.21 | 2026-12-24 | **Iteración 11, paso 3, backend de la configuración (por revisar):** `GET /tareas/{uuid}/configuracion-pomodoro` agrega **`generales`** (los valores generales del usuario, o `null`): el modal los necesita para el texto «Vuelve a tus valores generales: 30, 5, 15 y 4.» de «Restablecer valores» (ADR-021 §7), y la forma de 1.20 no los traía. El ciclo se calcula en `posicionEnCiclo()`, una función pura del modelo. Pruebas en `configuracion-pomodoro.test.js` (§9) | RF-50, RF-51, RN-12, RN-13 |
@@ -232,6 +233,7 @@ task-manager-web/
 │   │   └── pomodoros.routes.js # ✅ 11 — resumen, exportar, activo y terminar
 │   ├── controllers/
 │   │   ├── auth.controller.js   # ✅ 7
+│   │   ├── configuracion.controller.js # ✅ 9 — GET /configuracion: qué permite la instalación (ADR-023)
 │   │   ├── tareas.controller.js # ✅ 4 — lee la petición, llama al modelo, responde
 │   │   └── pomodoros.controller.js # ✅ 11 — iniciar, activo, terminar, resumen y exportar (el archivo, ADR-020)
 │   ├── models/
@@ -245,6 +247,7 @@ task-manager-web/
 │   │   ├── limitar-intentos.js # ✅ 7 — 429 en login y registro
 │   │   ├── paginas-privadas.js # ✅ 7 — / exige sesión; login y registro llevan a / si ya la hay
 │   │   ├── mantenimiento.js # ✅ 9 — Con MANTENIMIENTO=true todo responde 503
+│   │   ├── exigir-registro-abierto.js # ✅ 9 (ADR-023) — 403 en el registro con REGISTRO_ABIERTO=false
 │   │   ├── validar.js       # ✅ 3 — ejecuta un validador; 400 con errores por campo
 │   │   ├── exigir-json.js    # ✅ 3 — 415 si el cuerpo no es JSON
 │   │   ├── no-encontrado.js  # ✅ 3 — 404 y 405 en JSON (ruta inexistente pedida por el navegador: página 404, ADR-016)
@@ -281,7 +284,8 @@ task-manager-web/
 │   ├── frontend-pomodoro.test.js # ✅ 11 (1.22, 1.23) — utilidades del navegador: reloj, textos, modal «Tomar tiempo», clic por fuera (RF-38); descanso, sonido y título
 │   ├── exportar.test.js     # ✅ 11 (1.24) — RF-46, RF-47, RNF-21: bytes, fórmulas, suma de minutos y horas, medianoche, títulos difíciles, otros usuarios, errores; con TZ=UTC
 │   ├── frontend-exportar.test.js # ✅ 11 (1.24) — rango, errores y textos del modal «Exportar tiempos»
-│   └── zona-horaria.test.js # ✅ 11 — RNF-23 con el proceso en Asia/Tokyo
+│   ├── zona-horaria.test.js # ✅ 11 — RNF-23 con el proceso en Asia/Tokyo
+│   └── registro-cerrado.test.js # ✅ 9 — RF-53: 403, configuración pública y valor por defecto según NODE_ENV
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
 ├── .env.example             # ✅ Plantilla sin secretos (sí se sube)
@@ -647,7 +651,8 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 
 | Método | Ruta | Body | Éxito | Errores |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/registro` | `{nombre, correo, password}` | 201 usuario | 400, 409, 429 |
+| GET | `/api/v1/configuracion` | — | 200 `{ registro_abierto }` *(1.25, público)* | 405 |
+| POST | `/api/v1/auth/registro` | `{nombre, correo, password}` | 201 usuario | 400, 403 *(registro cerrado, 1.25)*, 409, 429 |
 | POST | `/api/v1/auth/login` | `{correo, password}` | 200 usuario + cookie `token` | 400, 401, 429 |
 | POST | `/api/v1/auth/logout` | — | 200 | 401 |
 | GET | `/api/v1/auth/me` | — | 200 usuario | 401 |
@@ -717,7 +722,7 @@ La versión estándar de Alpine evalúa las expresiones de los atributos con `ne
 
 ## 7. Configuración (variables de entorno)
 
-`.env.example` (las de JWT y CSRF se activan en la etapa 7):
+`.env.example`:
 ```
 NODE_ENV=development
 PORT=3000
@@ -729,11 +734,14 @@ DB_NAME=task_manager
 JWT_SECRET=cambiar_por_una_cadena_larga_y_aleatoria
 JWT_EXPIRES_IN=2h
 CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
+MANTENIMIENTO=false
+REGISTRO_ABIERTO=true
 ```
 
 - `src/config/env.js` carga `.env` con `process.loadEnvFile()` (ADR-018; si no hay archivo, usa las variables del sistema), las valida y detiene la app con un mensaje claro si falta alguna obligatoria (`DB_USER`, `DB_NAME`). Valores por defecto: `DB_HOST=127.0.0.1`, `DB_PORT=3306`.
 - **Usuario de la base con permisos mínimos** (estándar de seguridad): la app nunca se conecta con `root` (`env.js` lo rechaza). En local, `database/usuario-app.sql` crea `task_manager@localhost` con `SELECT, INSERT, UPDATE` sobre `task_manager` (sin `DELETE`: la eliminación es lógica, ADR-010; sin `CREATE`/`ALTER`/`DROP`: la estructura la crea un administrador con `schema.sql`) y además `DELETE` sobre `task_manager_test` para vaciar tablas en las pruebas. La copia con la contraseña real se hace como `*.local.sql`, que Git ignora. En Hostinger la base y su usuario se crean en hPanel.
 - La cookie `token` debe durar lo mismo que el JWT (`maxAge` calculado a partir de `JWT_EXPIRES_IN`). Si la cookie durara más, el navegador enviaría un token ya vencido; si durara menos, la sesión se cerraría antes de tiempo.
+- **Registro cerrado (1.25, ADR-023):** `REGISTRO_ABIERTO=false` cierra `POST /auth/registro` (403). Si la variable falta, `env.js` la toma como `false` en producción y `true` en local y en las pruebas, para que olvidarla en Hostinger deje el registro cerrado. Cualquier valor distinto de `true` o `false` detiene el arranque.
 
 ## 8. Manejo de errores
 
@@ -852,6 +860,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-019](decisiones/ADR-019-tiempo-del-pomodoro-en-el-servidor.md) | El tiempo del pomodoro lo lleva el servidor: inicio guardado, cierre del vencido al leerlo y un solo activo por usuario con índice único | Propuesta (2026-12-21), pendiente de aprobar con el mockup |
 | [ADR-021](decisiones/ADR-021-configuracion-del-pomodoro.md) | Duraciones del pomodoro configurables por tarea y por usuario: columnas en `tareas` y `usuarios`, prioridad tarea > usuario > fábrica, copia en la sesión y ciclo con contador del día | Aceptada (2026-12-24) |
 | [ADR-020](decisiones/ADR-020-exportacion-de-tiempos-como-archivo.md) | Exportación de tiempos como archivo descargable (excepción al formato `{ ok, datos }`), CSV con BOM, coma decimal y protegido contra fórmulas | Aceptada (2026-12-26) |
+| [ADR-023](decisiones/ADR-023-registro-cerrado-por-variable.md) | Registro de cuentas cerrado por una variable de entorno, cerrado por defecto en producción | Aceptada (2026-12-28) |
 
 ## 14. Trazabilidad
 
@@ -881,6 +890,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RF-48, RF-49, RF-52, RNF-22, RNF-24 | UI | — | `js/componentes/pomodoro.js`, `exportar-tiempos.js`, `utilidades/alertas.js`, `utilidades/reloj-fondo.js`, `public/sonidos/`, `sw.js` |
 | RN-12 (ciclo) | POMO | sesiones_pomodoro | Activo, iniciar y terminar (`numero_en_ciclo`, `pomodoros_por_ciclo`, `descanso_minutos`) |
 | RF-50, RF-51, RN-13 (configuración) | POMO | tareas, usuarios, sesiones_pomodoro | GET `/api/v1/tareas/{uuid}/configuracion-pomodoro`, POST `/api/v1/tareas/{uuid}/pomodoros` (cuerpo opcional), `config/pomodoro.js`, `pomodoro.validator.js`, `js/componentes/tomar-tiempo.js` |
+| RF-53 | AUTH | — | GET `/api/v1/configuracion`; POST `/api/v1/auth/registro` (403); `exigir-registro-abierto.js`; `js/componentes/auth.js` |
 | RNF-23 (zona horaria) | POMO | sesiones_pomodoro | `config/db.js` (sesión y `mysql2` en −05:00), `helpers/fechas.js`, resumen y exportar |
 
 ## 15. Preguntas abiertas

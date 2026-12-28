@@ -95,7 +95,8 @@
         </button>
       </form>
 
-      <p class="cuenta__cambio">¿No tienes cuenta? <a class="cuenta__enlace" href="/registro.html">Regístrate</a></p>
+      <!-- RF-53: con el registro cerrado (REGISTRO_ABIERTO=false) el enlace no aparece. -->
+      <p class="cuenta__cambio" x-show="registroAbierto" x-cloak>¿No tienes cuenta? <a class="cuenta__enlace" href="/registro.html">Regístrate</a></p>
     </div>
   </main>
 </body>
