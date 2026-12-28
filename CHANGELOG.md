@@ -5,6 +5,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Ajuste de los avisos, guía 1.17 (después de la 0.9.0; aprobado el 2026-12-28)
+
+#### Cambiado
+- **Toasts centrados desde tableta** (pedido de Eduar el 2026-12-28). En laptop y PC (desde 1024 px) salen centrados arriba, debajo de la cabecera, con **272 px** de ancho (antes 320 px, a la derecha). No tapan «Nueva tarea» y quedan a unos 4 px de «Exportar tiempos» sin taparlo; centrados a 320 px le tapaban 20 px.
+- **Tableta (640 a 1023 px), elegido por menos tapado:** también centrados y de 272 px. A la derecha tapaban «Exportar tiempos» entero (176 × 44 px); centrados no lo tocan desde 700 px y, entre 640 y 699 px, rozan como máximo 16 px de su margen izquierdo, antes del icono. A la izquierda tapaban el título «Mis tareas».
+- En el celular no cambian. Siguen igual: 4 s, ✕, máximo 3, y el clic pasa a la página fuera del aviso.
+- `sw.js` v6, para que el navegador no siga con el `estilos.css` guardado en caché.
+- **Medido** en Chrome sin cabeza contra `task_manager_test` a 360, 640, 700, 768, 1023, 1024, 1280 y 1920 px, con el saludo y con «Descargaste 12 sesiones en tiempos-….csv.»: desde 1024 px, 0 px de botones tapados. Con 3 avisos y un pomodoro en curso, ninguno toca la barra ni la tarjeta, y el clic al lado y entre avisos llega a la página. Sin errores de JavaScript.
+
 ### Iteración 11 — Pomodoro (versión 0.9.0, 2026-12-28; iniciada el 2026-12-21)
 
 - **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y lleva la versión 0.9.0.

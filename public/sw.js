@@ -12,7 +12,7 @@
 // Vive en la raíz (/sw.js) para poder atender todas las direcciones del sitio.
 // Al cambiar la lista de archivos, sube VERSION: así se borra la copia anterior.
 
-const VERSION = "tareas-sin-conexion-v5"; // v5 (iteración 11, paso 4): estilos.css cambió (exportar tiempos)
+const VERSION = "tareas-sin-conexion-v6"; // v6 (guía 1.17): estilos.css cambió (avisos centrados)
 const PAGINA_SIN_CONEXION = "/errores/sin-conexion.html";
 
 // Lo mínimo para dibujar la página sin conexión con la identidad de Tareas.

@@ -384,7 +384,7 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 .detalle dd { margin: 0; white-space: pre-line; } /* respeta los saltos de línea de la descripción */
 
 /* ---------- Avisos flotantes (P-07) ---------- */
-/* Iteración 11 (guía 1.16): arriba, debajo de la cabecera (a la derecha en escritorio), angostos.
+/* Iteración 11 (guía 1.16 y 1.17): arriba, debajo de la cabecera; centrados desde tableta, angostos.
    Lejos del pie fijo, así nunca tapan la barra ni la tarjeta del pomodoro. El contenedor no recibe
    clics (pointer-events: none): solo el aviso los recibe, y alrededor el clic pasa a la página.
    --alto-cabecera lo mide avisos.js. El máximo de alto los corta antes de llegar al pie fijo; el
@@ -587,7 +587,12 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
   .dialogo__pie .boton { min-height: var(--tactil); }
   /* Tableta y escritorio: en fila, el principal a la derecha (va primero en el HTML) */
   .dialogo__acciones--apiladas { flex-direction: row-reverse; justify-content: flex-start; align-items: center; }
-  .avisos { width: 336px; } /* angostos: 320 px de aviso + el padding que deja ver la sombra */
+  /* Tableta, laptop y PC (guía 1.17): centrados arriba, de 272 px (+ 16 de padding para la sombra).
+     Con el ancho máximo de 960 px, desde 1024 px quedan a 4 px de «Exportar tiempos» sin taparlo,
+     lejos de «Nueva tarea». El mensaje más largo («Descargaste … .csv.») queda igual de alto que a 320 px.
+     En tableta «Nueva tarea» va en el pie: centrado no toca «Exportar tiempos» desde 700 px
+     (a la derecha lo tapaba entero). */
+  .avisos { width: 288px; left: 0; right: 0; margin-inline: auto; }
 }
 
 /* ---------- Laptop y PC (≥ 1024 px): la lista pasa a tabla ---------- */
