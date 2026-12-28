@@ -219,6 +219,24 @@ X-CSRF-Token: {{csrf}}
 ### Detalle con el tiempo invertido (tiempo_invertido_segundos, pomodoros_…)
 GET {{base}}/tareas/{{crear.response.body.datos.id}}
 
+### Resumen del mes actual → 200 con meta.total y meta.total_segundos (RF-47)
+GET {{base}}/pomodoros
+
+### Resumen de un rango, de 5 en 5
+GET {{base}}/pomodoros?desde=2026-12-01&hasta=2026-12-31&por_pagina=5
+
+### Exportar a CSV → archivo tiempos-2026-12-01-a-2026-12-31.csv (RF-46, ADR-020)
+GET {{base}}/pomodoros/exportar?formato=csv&desde=2026-12-01&hasta=2026-12-31
+
+### Exportar a JSON
+GET {{base}}/pomodoros/exportar?formato=json&desde=2026-12-01&hasta=2026-12-31
+
+### Fechas al revés → 400 en hasta: "No puede ser anterior a «Desde» (2026-12-31)."
+GET {{base}}/pomodoros/exportar?desde=2026-12-31&hasta=2026-12-01
+
+### Un parámetro de más → 400 "Este parámetro no existe." (nunca los tiempos de otro usuario)
+GET {{base}}/pomodoros/exportar?usuario_id=2
+
 ### ───────────── Eliminar ─────────────
 ### Eliminar (lógico) → 200
 DELETE {{base}}/tareas/{{crear.response.body.datos.id}}

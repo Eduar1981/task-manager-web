@@ -16,6 +16,8 @@
   <link rel="modulepreload" href="js/componentes/conexion.js">
   <link rel="modulepreload" href="js/componentes/tareas.js">
   <link rel="modulepreload" href="js/componentes/formulario-tarea.js">
+  <link rel="modulepreload" href="js/componentes/exportar-tiempos.js">
+  <link rel="modulepreload" href="js/utilidades/exportar.js">
   <link rel="modulepreload" href="js/api.js">
   <link rel="modulepreload" href="js/utilidades/fechas.js">
   <link rel="modulepreload" href="js/utilidades/combinar.js">
@@ -54,11 +56,18 @@
   <main class="principal" x-data="tareas" @abrir-sonido.window="abrirSonido">
     <div class="encabezado-pagina">
       <h1 class="titulo-pagina">Mis tareas</h1>
-      <!-- Acción principal en escritorio (en móvil va fija abajo) -->
-      <button type="button" class="boton boton--primario solo-escritorio" @click="abrirCrear">
-        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        Nueva tarea
-      </button>
+      <div class="encabezado-pagina__acciones">
+        <!-- Exportar tiempos (paso 4, RF-46, guía §5): secundario, en móvil y en escritorio -->
+        <button type="button" class="boton boton--secundario" aria-haspopup="dialog" @click="abrirExportar">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          Exportar tiempos
+        </button>
+        <!-- Acción principal en escritorio (en móvil va fija abajo) -->
+        <button type="button" class="boton boton--primario solo-escritorio" @click="abrirCrear">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Nueva tarea
+        </button>
+      </div>
     </div>
 
     <noscript><p>Para usar Tareas necesitas activar JavaScript en tu navegador.</p></noscript>
@@ -821,6 +830,100 @@
       <div class="dialogo__acciones">
         <button type="button" class="boton boton--primario" x-ref="listoSonido" autofocus @click="cerrarSonido">Listo</button>
       </div>
+    </dialog>
+    <!-- ===== Modal «Exportar tiempos» (paso 4, RF-46, RF-47, mockup P-11, ADR-020). No guarda nada:
+         el clic por fuera cierra. ===== -->
+    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoExportar" aria-labelledby="titulo-exportar" aria-describedby="texto-exportar"
+            data-cierre-fuera="cerrar" @close="devolverFoco">
+      <form class="exportar" novalidate @submit.prevent="descargar">
+        <div class="dialogo__cabecera">
+          <div>
+            <h2 id="titulo-exportar" class="dialogo__titulo">Exportar tiempos</h2>
+            <p id="texto-exportar" class="dialogo__subtitulo">Descarga tus pomodoros para la hoja de tiempos.</p>
+          </div>
+          <button type="button" class="boton boton--icono" aria-label="Cerrar" @click="cerrarExportar">
+            <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="exportar__fechas">
+          <div class="exportar__rango">
+            <div class="campo">
+              <label for="exportar-desde" class="campo__etiqueta">Desde</label>
+              <input id="exportar-desde" class="campo__control" type="date" required autofocus
+                     aria-describedby="ayuda-exportar-fechas error-exportar-desde" :aria-invalid="tieneErrorExportar('desde')"
+                     x-model="ex.desde" @input="alCambiarRango" @change="alCambiarRango">
+            </div>
+            <div class="campo">
+              <label for="exportar-hasta" class="campo__etiqueta">Hasta</label>
+              <input id="exportar-hasta" class="campo__control" type="date" required
+                     aria-describedby="ayuda-exportar-fechas error-exportar-hasta" :aria-invalid="tieneErrorExportar('hasta')"
+                     x-model="ex.hasta" @input="alCambiarRango" @change="alCambiarRango">
+            </div>
+          </div>
+          <p id="ayuda-exportar-fechas" class="campo__ayuda">Ambos días incluidos. Máximo un año.</p>
+          <p id="error-exportar-desde" class="campo__ayuda" aria-live="polite">
+            <span class="campo__error" x-show="tieneErrorExportar('desde')">
+              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>Desde: <span x-text="errorExportar('desde')"></span></span>
+            </span>
+          </p>
+          <p id="error-exportar-hasta" class="campo__ayuda" aria-live="polite">
+            <span class="campo__error" x-show="tieneErrorExportar('hasta')">
+              <svg class="icono--sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+              <span>Hasta: <span x-text="errorExportar('hasta')"></span></span>
+            </span>
+          </p>
+        </div>
+
+        <fieldset class="exportar__formato">
+          <legend class="campo__etiqueta">Formato</legend>
+          <label :class="claseFormato('csv')">
+            <input type="radio" name="exportar-formato" value="csv" x-model="ex.formato" aria-describedby="ayuda-formato-csv">
+            <span><span class="opcion-formato__texto">CSV para Excel</span><span id="ayuda-formato-csv" class="campo__ayuda">Se abre con doble clic y las tildes se ven bien.</span></span>
+          </label>
+          <label :class="claseFormato('json')">
+            <input type="radio" name="exportar-formato" value="json" x-model="ex.formato" aria-describedby="ayuda-formato-json">
+            <span><span class="opcion-formato__texto">JSON</span><span id="ayuda-formato-json" class="campo__ayuda">Para leerlo con otro programa.</span></span>
+          </label>
+        </fieldset>
+
+        <!-- Resumen en vivo (RF-47). role="status": el lector anuncia cada cambio sin mover el foco. -->
+        <div :class="claseResumenExportar" role="status">
+          <template x-if="exportarCargando">
+            <span class="exportar__linea"><span class="cargador" aria-hidden="true"></span>Contando tus sesiones…</span>
+          </template>
+          <template x-if="exportarConSesiones">
+            <span class="exportar__linea">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></svg>
+              <span><strong x-text="textoResumenSesiones"></strong> · <span x-text="textoResumenTiempo"></span></span>
+            </span>
+          </template>
+          <template x-if="exportarSinSesiones">
+            <span class="exportar__linea">
+              <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+              <span>No hay pomodoros en estas fechas. Prueba con otro rango.</span>
+            </span>
+          </template>
+        </div>
+
+        <div class="alerta-error" role="alert" x-show="hayMensajeExportar">
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span>
+            <span x-text="ex.mensaje"></span>
+            <a class="enlace" href="/login.html" x-show="ex.sesionVencida">Iniciar sesión</a>
+          </span>
+        </div>
+
+        <div class="dialogo__acciones exportar__acciones">
+          <button type="button" class="boton boton--secundario" @click="cerrarExportar">Cancelar</button>
+          <button type="submit" class="boton boton--primario" :disabled="descargaDeshabilitada">
+            <span class="cargador" aria-hidden="true" x-show="ex.descargando"></span>
+            <svg class="icono" aria-hidden="true" x-show="!ex.descargando" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span x-text="textoBotonDescargar">Descargar</span>
+          </button>
+        </div>
+      </form>
     </dialog>
   </main>
 

@@ -7,17 +7,19 @@
 // this.estado, Alpine vuelve a pintar solo las partes del HTML que los usan.
 // No hay que buscar elementos con getElementById ni armar HTML a mano.
 //
-// El componente se arma con cuatro partes:
+// El componente se arma con cinco partes:
 //   - esta (lista, menú ⋮, Más detalles, completar y eliminar)
 //   - formularioTarea() en formulario-tarea.js (crear y editar)
 //   - tomarTiempo() en tomar-tiempo.js (botón y modal «Tomar tiempo», iteración 11)
 //   - barraPomodoro() en pomodoro.js (barra fija, «Terminar» y aviso al completar)
+//   - exportarTiempos() en exportar-tiempos.js (botón y modal «Exportar tiempos», paso 4)
 
 import { cambiarCompletada, eliminarTarea, listarTareas } from "../api.js";
 import { fechaCorta, fechaLarga } from "../utilidades/fechas.js";
 import { formularioTarea } from "./formulario-tarea.js";
 import { tomarTiempo } from "./tomar-tiempo.js";
 import { barraPomodoro } from "./pomodoro.js";
+import { exportarTiempos } from "./exportar-tiempos.js";
 import { textoDuracion } from "../utilidades/pomodoro.js";
 import { combinar } from "../utilidades/combinar.js";
 
@@ -36,7 +38,7 @@ const OPCIONES_ORDEN_MOVIL = {
 
 // combinar() une las dos partes conservando sus getters (ver utilidades/combinar.js).
 export function tareas() {
-    return combinar(lista(), formularioTarea(), tomarTiempo(), barraPomodoro());
+    return combinar(lista(), formularioTarea(), tomarTiempo(), barraPomodoro(), exportarTiempos());
 }
 
 function lista() {

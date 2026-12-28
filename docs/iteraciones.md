@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.15 | 2026-12-21 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.17 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -18,6 +18,8 @@
 | 1.7 | 2026-12-19 | **Cierre de la iteración 5B** (versión 0.5.0). Login, registro, `auth.js` y páginas 401/403 pasan a la iteración 7; la página 503 a la 9 | RF-25, RF-26, RF-30 a RF-34, RF-36, RNF-15 a RNF-18 |
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
+| 1.17 | 2026-12-28 | **Cierre de la iteración 11** (versión 0.9.0): exportación de tiempos y avisos arriba (guía 1.16). Se quita la «prueba real de 7 min», que no ocurrió: la base real muestra un pomodoro completado de 1500 s el 2026-12-28 | RF-34, RF-40 a RF-52, RNF-21 a RNF-24 |
+| 1.16 | 2026-12-26 | Iteración 11: paso 3 hecho (interfaz, partes A y B, aprobadas por Eduar) y paso 4 programado (exportación, por probar). Versión 0.9.0 preparada | RF-38, RF-40 a RF-52, RNF-21 a RNF-24 |
 | 1.15 | 2026-12-21 | **Iteración 11 (pomodoro) iniciada**, antes de la 10 y la 9 (orden decidido por Eduar). Paso 1: requisitos, diseño y mockups | RF-13, RF-16, RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 |
 | 1.14 | 2026-12-21 | Iteración 9 **en pausa** por decisión de Eduar: la app sigue en local por ahora | RNF-05 |
 | 1.13 | 2026-12-21 | Iteración 9 iniciada: preparación local (modo mantenimiento, nombres en minúsculas, `schema.sql` sin usuario de prueba) | RNF-05 |
@@ -51,11 +53,11 @@
 | 6 | Base de datos | ✅ | 2026-12-19 | — | 2026-12-19 | 0.6.0 |
 | 7 | Autenticación y seguridad | ✅ | 2026-12-19 | — | 2026-12-19 | 0.7.0 |
 | 8 | Pruebas automáticas | ✅ | 2026-12-19 | — | 2026-12-19 | 0.8.0 |
-| 11 | Pomodoro | 🔶 En curso | 2026-12-21 | Por definir (PA-06) | — | 0.9.0 |
+| 11 | Pomodoro | ✅ | 2026-12-21 | Por definir (PA-06) | 2026-12-28 | 0.9.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 0.10.0 |
 | 9 | Producción en Hostinger | ⏸️ En pausa | 2026-12-21 | Por definir (PA-06) | — | 1.0.0 |
 
-**Avance:** 10 de 12 iteraciones cerradas (0 a 4, 5A, 5B, 6, 7 y 8).
+**Avance:** 11 de 12 iteraciones cerradas (0 a 4, 5A, 5B, 6, 7, 8 y 11). Sigue la 10.
 
 **Orden decidido por Eduar el 2026-12-21:** 11 → 10 → 9. La tabla sigue ese orden. El pomodoro, que estaba planeado como «versión 1.1» después de publicar, pasa a ser la iteración 11 y lleva la versión 0.9.0; la 1.0.0 queda para el día en que se publique.
 
@@ -317,11 +319,11 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## 🔶 Iteración 11 — Pomodoro
+## ✅ Iteración 11 — Pomodoro
 
 **Objetivo:** medir el tiempo real dedicado a cada tarea con la técnica pomodoro y llevarlo a la hoja de tiempos.
 
-**Inicio:** 2026-12-21. **Fin estimada:** por definir (PA-06).
+**Inicio:** 2026-12-21. **Fin estimada:** por definir (PA-06). **Cierre:** 2026-12-28. **Versión:** 0.9.0.
 
 **Origen:** planeada el 2026-12-19 como «versión 1.1» después de publicar. El 2026-12-21 Eduar decidió hacerla ahora, en local, antes de la 10 y la 9, y fijó las reglas:
 - el servidor guarda el inicio y calcula la duración en segundos;
@@ -356,9 +358,18 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
   - [x] cierre del pomodoro al eliminar o completar la tarea, en una transacción;
   - [x] `sesion-pomodoro.test.js`, `pomodoro.test.js` y `zona-horaria.test.js`;
   - [x] `api.md` 1.8 y `api.http`.
-- [ ] Paso 3 (interfaz): store y barra del pomodoro, aviso al terminar, descanso, sincronización entre pestañas, avisos del sistema y tiempo invertido en «Más detalles». Prueba guiada en el navegador.
-- [ ] Paso 4 (exportación): `helpers/csv.js`, `pomodoro.validator.js`, `GET /pomodoros` y `/pomodoros/exportar`, modal «Exportar tiempos» y `exportar.test.js`.
-- [ ] Cierre: versión 0.9.0, CHANGELOG, bitácora y esta sección.
+- [x] Paso 3 (configuración e interfaz), hecho del 2026-12-24 al 2026-12-26 y **probado por Eduar en el navegador**:
+  - [x] configuración del pomodoro en la base, el modelo y la API (ADR-021; commits bf946e2 y 84f3a14; migración aplicada por Eduar en la base real);
+  - [x] parte A: «Tomar tiempo», barra, recuperación, aviso al llegar a 0 y cierre de modales con clic por fuera (commit ea992fb);
+  - [x] parte B: alarmas, descansos, «Sonido y avisos», aviso del sistema y cuenta regresiva en el título, (commit 3627be2). La alarma en segundo plano la confirmó Eduar en uso real el 2026-12-28: en la base real hay un pomodoro completado de 1500 s ese día.
+- [x] Paso 4 (exportación), programado el 2026-12-26 y cerrado el 2026-12-28:
+  - [x] `GET /pomodoros` y `/pomodoros/exportar`, validador del rango, `helpers/csv.js` y `helpers/tiempos.js`, con las columnas aprobadas por Eduar (ADR-020 aceptada);
+  - [x] modal «Exportar tiempos» (P-11);
+  - [x] `exportar.test.js` y `frontend-exportar.test.js` (337 pruebas en verde);
+  - [x] comprobado en Chrome y en Excel 16 es-CO;
+  - [x] avisos (toasts) arriba, debajo de la cabecera, sin tapar la barra del pomodoro (guía 1.16, elegido por Eduar);
+  - [x] commit «agrega: exportación de tiempos y cierre de la versión 0.9.0».
+- [x] Cierre: versión 0.9.0 en `package.json` y CHANGELOG, bitácora del plan y esta sección (2026-12-28). `npm test`: 339 de 339.
 
 **Más adelante, si hace falta:** leer las sesiones con un conector propio (API por HTTPS + servidor MCP). Escribir directo en la hoja de tiempos no se recomienda para empezar, porque exige credenciales y permisos.
 

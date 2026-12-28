@@ -15,6 +15,7 @@ import { responderExito, responderError } from "../helpers/respuestas.js";
 import { fechaHoraColombia } from "../helpers/fechas.js";
 import { FABRICA, LIMITES } from "../config/pomodoro.js";
 import { SIN_CAMBIOS } from "../validators/pomodoro.validator.js";
+import { aRegistroDeTiempo, csvDeTiempos, jsonDeTiempos, nombreArchivo } from "../helpers/tiempos.js";
 
 const { ERROR } = Sesion;
 
@@ -114,4 +115,47 @@ export async function terminar(req, res) {
     if (r.error) return responderErrorDelModelo(res, r.error);
     const mensaje = r.sesion.resultado === "completado" ? "Pomodoro completado." : "Pomodoro terminado.";
     return responderExito(res, { mensaje, datos: aRespuestaSesion(r.sesion) });
+}
+
+// ---------- Resumen y exportación (RF-46, RF-47, ADR-020) ----------
+
+/** Una sesión terminada en la lista del resumen: sin ids internos ni datos del ciclo. */
+function aRespuestaRegistro(sesion) {
+    const r = aRegistroDeTiempo(sesion);
+    return {
+        id: sesion.uuid,
+        tarea: { id: r.tarea_id, titulo: r.tarea, estado: r.estado_tarea },
+        inicio: r.inicio,
+        fin: r.fin,
+        duracion_segundos: r.duracion_segundos,
+        resultado: r.resultado,
+    };
+}
+
+// GET /api/v1/pomodoros?desde=&hasta=&pagina=&por_pagina= — Resumen del rango (RF-47)
+// El modal «Exportar tiempos» lo usa para «12 sesiones · 5 h 0 min» antes de descargar.
+export async function listar(req, res) {
+    const { desde, hasta, pagina, porPagina } = req.datosValidados;
+    const { sesiones, total, total_segundos } = await Sesion.listar(req.usuario.id, { desde, hasta, pagina, porPagina });
+    return responderExito(res, {
+        datos: sesiones.map(aRespuestaRegistro),
+        meta: { desde, hasta, pagina, por_pagina: porPagina, total, total_paginas: Math.ceil(total / porPagina), total_segundos },
+    });
+}
+
+// GET /api/v1/pomodoros/exportar?formato=csv|json&desde=&hasta= — El ARCHIVO (RF-46, ADR-020)
+// La única respuesta de la API sin el sobre { ok, datos }: es un archivo para Excel u otro
+// programa. Los errores (400, 401, 503) siguen siendo JSON con responderError.
+// Un rango sin sesiones descarga el archivo con el encabezado solo (CSV) o la lista vacía (JSON).
+export async function exportar(req, res) {
+    const { formato, desde, hasta } = req.datosValidados;
+    const sesiones = await Sesion.paraExportar(req.usuario.id, { desde, hasta });
+    res.set("Cache-Control", "no-store"); // son datos personales: ni el navegador ni un proxy los guardan
+    res.attachment(nombreArchivo({ desde, hasta }, formato)); // Content-Disposition: attachment; filename="…"
+    if (formato === "json") {
+        res.type("application/json; charset=utf-8");
+        return res.send(JSON.stringify(jsonDeTiempos(sesiones, { desde, hasta, exportadoEn: new Date() }), null, 2));
+    }
+    res.type("text/csv; charset=utf-8");
+    return res.send(csvDeTiempos(sesiones));
 }

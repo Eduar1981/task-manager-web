@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.9 | 2026-12-24 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.10 | 2026-12-26 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -14,6 +14,7 @@
 | 1.3 | 2026-12-15 | Parámetros `buscar`, `orden` y `dir` en `GET /api/v1/tareas` (PA-14, SRS 1.5), implementados en memoria al iniciar la iteración 5B. Textos dañados (`�`) → 400 | RF-25, RF-26, RF-24 |
 | 1.4 | 2026-12-17 | Ruta inexistente abierta desde el navegador: página 404 en vez de JSON (ADR-016); los programas siguen recibiendo JSON | RNF-20 |
 | 1.5 | 2026-12-19 | **Etapa 7, paso 1:** registro, login, logout y `/me` implementados; las rutas de tareas exigen sesión (401). Nombre de 2 a 100 caracteres, solo letras y espacios (estándar UI/UX §3.3; antes decía 1). Registro no inicia sesión. Datos en MySQL desde la etapa 6 | RF-01 a RF-08 |
+| 1.10 | 2026-12-26 | **Iteración 11, paso 4 (por revisar):** `GET /pomodoros` (resumen del rango, paginado, con `total_segundos`) y `GET /pomodoros/exportar` (archivo CSV o JSON, ADR-020 aceptada). CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado` con coma decimal; JSON con `duracion_segundos` exacto, `duracion_minutos` y `duracion_horas`. Un parámetro desconocido es 400 | RF-46, RF-47, RNF-21 |
 | 1.9 | 2026-12-24 | **Iteración 11, paso 3 (backend, por revisar):** configuración del pomodoro (ADR-021). `POST …/pomodoros` acepta un cuerpo opcional `{ configuracion, guardar_en }` o `{ restablecer: true }`; nuevo `GET /tareas/{uuid}/configuracion-pomodoro`; la sesión trae `pomodoros_por_ciclo` y, si quedó completada, `descanso_largo`; la duración y el descanso salen de la copia de cada sesión | RF-40, RF-43, RF-44, RF-50, RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.8 | 2026-12-22 | **Iteración 11, paso 2:** iniciar, consultar el activo y terminar un pomodoro; tiempo invertido en el detalle de la tarea; `meta.pomodoro_terminado` al eliminar o completar una tarea con el pomodoro en curso. Resumen y exportación llegan en el paso 4 | RF-13, RF-16, RF-40 a RF-45, RN-07 a RN-09, RN-11, RN-12 |
 | 1.7 | 2026-12-19 | **Etapa 7, paso 3:** mensaje del login fallido igual al mockup P-01 ("…Revisa los datos e intenta de nuevo."); páginas web protegidas por sesión (303 y página 401) | RF-05, RF-35 |
@@ -33,7 +34,7 @@
 | Páginas web protegidas por sesión (`/`, `login.html`, `registro.html`) | ✅ Etapa 7, paso 3 |
 | `POST /api/v1/tareas/{uuid}/pomodoros`, `GET /api/v1/pomodoros/activo`, `POST /api/v1/pomodoros/{uuid}/terminar` | ✅ Iteración 11, paso 2 (configuración en el paso 3) |
 | `GET /api/v1/tareas/{uuid}/configuracion-pomodoro` | ✅ Iteración 11, paso 3 |
-| `GET /api/v1/pomodoros`, `GET /api/v1/pomodoros/exportar` | ⏳ Iteración 11, paso 4 |
+| `GET /api/v1/pomodoros`, `GET /api/v1/pomodoros/exportar` | ✅ Iteración 11, paso 4 |
 
 Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o curl.
 
@@ -215,6 +216,44 @@ Todos exigen sesión (401) y los `POST`, el token CSRF (403). **Ninguno acepta h
 - La duración la calcula el servidor: `interrumpido` antes de su duración planeada, `completado` desde ella (nunca más). Un pomodoro vencido que se termina sin consultar antes el activo queda `completado` con su duración planeada, no da 409.
 - Respuesta 200: `{ "ok": true, "mensaje": "Pomodoro completado." | "Pomodoro terminado.", "datos": sesión terminada }`
 - Errores: 401, 403, 404 ("No encontramos ese pomodoro."), 409 ("Este pomodoro ya terminó.": por ejemplo, si otra pestaña lo terminó primero)
+
+### GET /api/v1/pomodoros — Resumen de un rango (RF-47)
+- Parámetros: `desde` y `hasta` (`AAAA-MM-DD`, días de Colombia, los dos incluidos; sin ellos, del 1 del mes actual a hoy), `pagina` y `por_pagina` (20; máx. 100). Cualquier otro parámetro es 400: los tiempos siempre son los del usuario de la sesión.
+- Antes de responder cierra el pomodoro vencido (RN-09). Solo sesiones terminadas, también las de tareas completadas o eliminadas.
+- Respuesta 200:
+```json
+{ "ok": true,
+  "datos": [ { "id": "<uuid>", "tarea": { "id": "<uuid>", "titulo": "Diseño del logo", "estado": "pendiente" },
+               "inicio": "2026-12-21T09:00:00-05:00", "fin": "2026-12-21T09:25:00-05:00",
+               "duracion_segundos": 1500, "resultado": "completado" } ],
+  "meta": { "desde": "2026-12-01", "hasta": "2026-12-21", "pagina": 1, "por_pagina": 20,
+            "total": 12, "total_paginas": 1, "total_segundos": 18000 } }
+```
+  `tarea.estado` es `pendiente`, `completada` o `eliminada`.
+- Errores: 400 ("Revisa las fechas.", con el campo: `hasta`: "No puede ser anterior a «Desde» (2026-12-22).", "El rango admite máximo 366 días (tiene 367).", "Falta la fecha «Hasta». Envía desde y hasta juntos, o ninguno."; `desde`: "Escribe una fecha real con formato AAAA-MM-DD (ej. 2026-12-01)."; un parámetro de más: "Este parámetro no existe."), 401
+
+### GET /api/v1/pomodoros/exportar — Descargar los tiempos (RF-46, RNF-21, ADR-020)
+- **Responde un archivo, no el sobre `{ ok, datos }`** (la única excepción de la API, ADR-020). Los errores sí son JSON.
+- Parámetros: `formato` (`csv` por defecto, o `json`), `desde` y `hasta` como en el resumen.
+- Cabeceras: `Content-Disposition: attachment; filename=tiempos-2026-12-01-a-2026-12-21.csv`, `Cache-Control: no-store`, `Content-Type: text/csv; charset=utf-8` o `application/json; charset=utf-8`.
+- **CSV** para Excel en español: UTF-8 con BOM, `;`, líneas con `\r\n`, **coma decimal**; Minutos con 2 decimales y Horas con 4, sin comillas; textos entre comillas; un texto que empieza por `=`, `+`, `-` o `@` (también con espacios antes), tabulador o retorno de carro va con `'` delante.
+```
+Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado
+2026-12-21;09:00:00;09:25:00;25,00;0,4167;"Diseño del logo";"Pendiente";"Completado"
+2026-12-21;10:02:10;10:08:28;6,30;0,1050;"'=HYPERLINK(""http://x"")";"Eliminada";"Interrumpido"
+2026-12-21;23:50:00;00:15:00;25,00;0,4167;"Cierre de mes";"Completada";"Completado"
+```
+  «Fecha» es el día en que empezó la sesión (la última fila terminó el 22).
+- **JSON:**
+```json
+{ "exportado_en": "2026-12-21T18:00:00-05:00", "desde": "2026-12-01", "hasta": "2026-12-21",
+  "total_sesiones": 1, "total_segundos": 378,
+  "sesiones": [ { "fecha": "2026-12-21", "inicio": "2026-12-21T10:02:10-05:00", "fin": "2026-12-21T10:08:28-05:00",
+                  "duracion_segundos": 378, "duracion_minutos": 6.3, "duracion_horas": 0.105,
+                  "tarea": "Diseño del logo", "tarea_id": "<uuid>", "estado_tarea": "pendiente", "resultado": "interrumpido" } ] }
+```
+- Un rango sin sesiones responde 200 con solo el encabezado (CSV) o `"sesiones": []` (JSON).
+- Errores (JSON, sin archivo): 400 (los del resumen, más `formato`: "Elige el formato: csv (para Excel) o json."), 401
 
 ---
 

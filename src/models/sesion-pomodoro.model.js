@@ -41,7 +41,7 @@ export const ERROR = Object.freeze({
 
 /**
  * @typedef {{id:number, uuid:string, usuario_id:number, tarea_id:number, tarea_uuid:string,
- *   tarea_titulo:string, tarea_estado:"activo"|"inactivo", inicio:Date, fin_planeado:Date,
+ *   tarea_titulo:string, tarea_estado:"activo"|"inactivo", tarea_completada:0|1, inicio:Date, fin_planeado:Date,
  *   duracion_planeada_segundos:number, fin:Date|null, duracion_segundos:number|null,
  *   descanso_planeado_segundos:number, descanso_largo_planeado_segundos:number, pomodoros_por_ciclo:number,
  *   resultado:"en_curso"|"completado"|"interrumpido", segundos_restantes:number|null, ahora:Date,
@@ -50,9 +50,10 @@ export const ERROR = Object.freeze({
 
 // Columnas explícitas (nunca SELECT *) con los datos de la tarea, que la API muestra
 // junto a la sesión. La tarea se une SIN filtrar su estado: una tarea eliminada conserva
-// sus tiempos y sale como «Eliminada» en la exportación (RN-11).
+// sus tiempos y sale como «Eliminada» en la exportación (RN-11); tarea_completada da
+// «Completada» o «Pendiente» en la columna «Estado de la tarea».
 const COLUMNAS = `s.id, s.uuid, s.usuario_id, s.tarea_id,
-    t.uuid AS tarea_uuid, t.titulo AS tarea_titulo, t.estado AS tarea_estado,
+    t.uuid AS tarea_uuid, t.titulo AS tarea_titulo, t.estado AS tarea_estado, t.completada AS tarea_completada,
     s.inicio, s.inicio + INTERVAL s.duracion_planeada_segundos SECOND AS fin_planeado,
     s.duracion_planeada_segundos, s.descanso_planeado_segundos, s.descanso_largo_planeado_segundos,
     s.pomodoros_por_ciclo, s.fin, s.duracion_segundos, s.resultado,

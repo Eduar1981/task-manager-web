@@ -5,11 +5,54 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-### Iteración 11 — Pomodoro (en curso desde 2026-12-21)
+### Iteración 11 — Pomodoro (versión 0.9.0, 2026-12-28; iniciada el 2026-12-21)
 
-- **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y llevará la versión 0.9.0.
+- **Orden decidido por Eduar:** 11 (pomodoro) → 10 (documentación final) → 9 (Hostinger). El pomodoro, que estaba planeado como «versión 1.1» después de publicar, se hace ahora en local y lleva la versión 0.9.0.
 
-#### Agregado (paso 3, interfaz parte B, probada y aprobada por Eduar el 2026-12-26, incluida la prueba real de 7 min en segundo plano; SRS 1.10, SDD 1.23, guía 1.14)
+#### Versión 0.9.0 (cerrada el 2026-12-28)
+- `package.json` en **0.9.0** (`/api/v1/salud` la informa).
+- Eduar autorizó el cierre el 2026-12-28; se marcó en `docs/iteraciones.md` (1.17) y en la bitácora del plan.
+- `npm test`: **339 de 339** (289 de antes + 41 de `exportar.test.js` + 7 de `frontend-exportar.test.js` + 2 de `frontend-avisos.test.js`).
+- **Alarma en segundo plano, lo que de verdad se probó:** Eduar confirmó el 2026-12-28 que funciona en su uso real. Se comprobó leyendo la base real (solo lectura, transacción `READ ONLY`): ese día hay un pomodoro **completado de 1500 s**, de 09:24:17 a 09:49:17 (hora de Colombia). El 2026-12-26 hubo uno completado de 1500 s, un descanso de 300 s y pruebas de 60 s. **No hay ninguna sesión de 7 min**: la mención anterior a una «prueba real de 7 min» se quitó de este archivo y de `iteraciones.md`.
+
+#### Cambiado (lugar de los avisos, guía 1.16; elegido por Eduar el 2026-12-28)
+- Los **toasts**, incluido el saludo, salen **arriba, justo debajo de la cabecera**: a la derecha desde tableta (320 px) y a lo ancho en el celular (16 px a cada lado). Antes salían abajo, encima del pie fijo, y tapaban botones de la lista junto a la barra del pomodoro.
+- Regla de Eduar: que tapen lo menos posible. Son angostos, llevan ✕ y **solo el aviso recibe clics** (`pointer-events: none` en el contenedor): alrededor y entre avisos, el clic pasa a la página. **Nunca tapan la barra ni la tarjeta del pomodoro**: el alto disponible termina antes del pie fijo. Mientras duran (4 s) pueden tapar un botón de la página; Eduar lo aceptó frente a un espacio que empuje el contenido.
+- Máximo **3** a la vez; el más nuevo va arriba y sale el más viejo (`avisos.js`). El alto de la cabecera se mide con `ResizeObserver` en `--alto-cabecera`, como `--alto-pie`.
+- **Verificado** en Chrome sin cabeza contra `task_manager_test`, a 360 × 640 y 1280 × 800, con un pomodoro en curso: ningún aviso toca el pie fijo; un clic al lado del aviso y en el hueco entre dos llega a la página; con 4 avisos quedan los 3 más nuevos; sin errores de JavaScript.
+- Pruebas: `tests/frontend-avisos.test.js` (máximo 3 y cierre a los 4 s).
+
+#### Agregado (paso 4, exportación de tiempos; columnas aprobadas por Eduar el 2026-12-26; SRS 1.11, SDD 1.24, guía 1.15, api.md 1.10, ADR-020 aceptada)
+- **`GET /api/v1/pomodoros`** (RF-47): sesiones terminadas de un rango de días de Colombia, paginadas, con `meta.total` y `meta.total_segundos`. Sin fechas, del 1 del mes a hoy.
+- **`GET /api/v1/pomodoros/exportar`** (RF-46, ADR-020): descarga el archivo CSV o JSON (`tiempos-2026-12-01-a-2026-12-21.csv`), con `Cache-Control: no-store`. Los errores siguen en JSON.
+  - CSV con las columnas aprobadas: `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado`.
+  - **Coma decimal**, Minutos con 2 decimales y Horas con 4, sin comillas: Excel en español los toma como números. Se redondea con enteros, sin decimales binarios.
+  - UTF-8 con BOM, `;`, `\r\n`, textos entre comillas con las internas duplicadas: un `;`, unas comillas o un salto de línea en el título no corren las columnas.
+  - Protección contra fórmulas: `'` delante de `=`, `+`, `-` o `@`, **también con espacios antes** (`  =1+1`), y delante de tabulador o retorno de carro.
+  - «Fecha» es el día en que empezó la sesión: una de 23:50 a 00:15 sale con ese día y «Hora de fin» 00:15:00.
+  - JSON con `duracion_segundos` exacto, más `duracion_minutos` y `duracion_horas` con el mismo redondeo.
+  - Cierra antes el pomodoro vencido; incluye las sesiones de tareas completadas y eliminadas; nunca la que está en curso ni las de otro usuario.
+- Validador del rango (`validarRangoSesiones`, `validarExportar`): fechas reales, las dos o ninguna, `desde` ≤ `hasta`, máximo 366 días, `formato` csv o json. **Un parámetro desconocido es 400** (`usuario_id` incluido).
+- `src/helpers/csv.js` (BOM, `;`, comillas, coma decimal, protección) y `src/helpers/tiempos.js` (cada sesión como fila; CSV y JSON del mismo dato).
+- **Modal «Exportar tiempos»** (mockup P-11), con el botón junto a «Mis tareas»:
+  - abre del 1 del mes a hoy, con el foco en «Desde»;
+  - resumen en vivo: «18 sesiones · 6 h 36 min»;
+  - errores al instante con los mismos textos del servidor; sin sesiones, «No hay pomodoros en estas fechas. Prueba con otro rango.» y «Descargar» deshabilitado;
+  - descarga con `fetch` + `Blob`; al terminar se cierra y avisa «Descargaste 18 sesiones en tiempos-….csv.»;
+  - **sesión vencida:** el aviso sale dentro del modal, con «Iniciar sesión», sin perder las fechas.
+- `public/js/utilidades/exportar.js` y `public/js/componentes/exportar-tiempos.js`; en `api.js`, `resumenTiempos()` y `descargarTiempos()`.
+- Pruebas: `tests/exportar.test.js` (41) y `tests/frontend-exportar.test.js` (7). Incluyen las que pidió Eduar: la suma de Minutos y Horas frente a los segundos exactos, una sesión que cruza la medianoche, títulos con `;`, comillas, tildes y salto de línea, y fórmulas con espacios antes del signo.
+- `docs/api.http`: resumen, exportar y los errores.
+
+#### Cambiado (paso 4)
+- ADR-020 pasa a **Aceptada**, con las columnas nuevas (antes: `…;Tarea;Duración;Segundos;Resultado;Estado de la tarea`, la duración como `0:25:00`).
+- SRS 1.11 (RF-46, RNF-21), SDD 1.24 (§2.4, §3, §5, §6, §9, ADR, trazabilidad), guía 1.15 (componente «Exportar tiempos»), `api.md` 1.10.
+- `sesion-pomodoro.model.js` trae `tarea_completada`, para «Estado de la tarea».
+- `api.js`: opción `avisarSesion` para que una pantalla reciba el 401 como error en vez de ir a la página 401.
+- `sw.js` v5 (cambió `estilos.css`).
+- **Verificado:** `npm test` 337 de 337. En Chrome sin cabeza contra `task_manager_test` (a 360 × 640 y en escritorio): el modal, los errores, el rango vacío, el clic por fuera, Esc, el foco, la descarga real del CSV y del JSON y la sesión vencida, sin errores de JavaScript. **En Excel 16 es-CO** (abierto con la configuración regional, como el doble clic): 19 filas y 8 columnas, fechas, horas, minutos y horas como números, la suma cuadra con los segundos y ninguna celda queda con fórmula. En un CSV de control sin protección, Excel sí ejecutó `=1+1`, `+1+1` y `-1+1`.
+
+#### Agregado (paso 3, interfaz parte B, probada y aprobada por Eduar el 2026-12-26; la alarma en segundo plano, confirmada en uso real el 2026-12-28 con un pomodoro de 1500 s; SRS 1.10, SDD 1.23, guía 1.14)
 - **Descansos** (RF-49, RN-10):
   - el aviso «Pomodoro completado» ofrece «Iniciar descanso (5 min)» o «Iniciar descanso largo (15 min)», según el ciclo y la copia de la sesión, y «Ahora no»;
   - la barra pasa a «Descanso · 5 min», con «Después: «Pagar arriendo»», la cuenta regresiva, el color del descanso y «Saltar descanso»;

@@ -27,6 +27,9 @@ function irA(pagina) {
     return new Promise(() => {});
 }
 
+/** Texto del 401 cuando la pantalla lo muestra en vez de ir a la página 401. */
+export const SESION_VENCIDA = "Tu sesión venció. Inicia sesión de nuevo para descargar tus tiempos.";
+
 /** Error con la forma de nuestra API: { status, mensaje, errores }. */
 export class ErrorApi extends Error {
     constructor(status, mensaje, errores = null) {
@@ -44,10 +47,12 @@ export class ErrorApi extends Error {
  * Etapa 7:
  *   - 401 (sesión vencida o inválida) → página 401 "Tu sesión expiró" (RF-35).
  *     En login y registro NO: ahí un 401 es "correo o contraseña incorrectos".
+ *     Con { avisarSesion: true } (modal «Exportar tiempos», paso 4) tampoco: se lanza
+ *     ErrorApi(401) con SESION_VENCIDA y el modal lo muestra, con lo elegido a la vista.
  *   - 403 (token CSRF) → se pide un token nuevo con /auth/me y se reintenta UNA vez;
  *     si vuelve a fallar, página 403.
  */
-async function pedir(ruta, opciones = {}, { publica = false, reintento = false } = {}) {
+async function pedir(ruta, opciones = {}, { publica = false, reintento = false, avisarSesion = false } = {}) {
     const metodo = (opciones.method ?? "GET").toUpperCase();
     const headers = { Accept: "application/json", ...opciones.headers };
     if (METODOS_QUE_CAMBIAN.has(metodo)) {
@@ -70,7 +75,10 @@ async function pedir(ruta, opciones = {}, { publica = false, reintento = false }
         // La respuesta no era JSON (ej. un proxy devolvió HTML).
     }
 
-    if (!publica && respuesta.status === 401) return irA("/errores/401.html");
+    if (!publica && respuesta.status === 401) {
+        if (avisarSesion) throw new ErrorApi(401, SESION_VENCIDA);
+        return irA("/errores/401.html");
+    }
     if (!publica && respuesta.status === 403) {
         if (!reintento) {
             await fetch(BASE + "/auth/me", { headers: { Accept: "application/json" } }).catch(() => {});
@@ -179,4 +187,40 @@ export function pomodoroActivo() {
 /** POST /pomodoros/{id}/terminar (RF-44). */
 export function terminarPomodoro(sesionId) {
     return pedir(`/pomodoros/${encodeURIComponent(sesionId)}/terminar`, { method: "POST" });
+}
+
+// ---------- Exportar tiempos (iteración 11, paso 4: RF-46, RF-47, ADR-020) ----------
+
+const parametrosRango = ({ desde, hasta }) => new URLSearchParams({ desde, hasta });
+
+/** GET /pomodoros con por_pagina=1: solo interesa meta.total y meta.total_segundos (RF-47). */
+export function resumenTiempos(rango) {
+    const parametros = parametrosRango(rango);
+    parametros.set("por_pagina", "1");
+    return pedir(`/pomodoros?${parametros}`, {}, { avisarSesion: true });
+}
+
+/**
+ * GET /pomodoros/exportar: el ARCHIVO, no el sobre { ok, datos } (ADR-020). Se pide con fetch
+ * y no con un enlace directo, para que un 400 o un 401 se muestren en el modal en vez de dejar
+ * al usuario frente a un JSON crudo. Devuelve { archivo: Blob, cabecera } (Content-Disposition).
+ * Los errores llegan en JSON, como en toda la API, y se lanzan como ErrorApi.
+ */
+export async function descargarTiempos({ formato, desde, hasta }) {
+    const parametros = parametrosRango({ desde, hasta });
+    parametros.set("formato", formato);
+    let respuesta;
+    try {
+        respuesta = await fetch(`${BASE}/pomodoros/exportar?${parametros}`, {
+            headers: { Accept: formato === "csv" ? "text/csv, application/json" : "application/json" },
+        });
+    } catch {
+        throw new ErrorApi(0, "No pudimos conectarnos. Revisa tu conexión e intenta de nuevo.");
+    }
+    if (respuesta.status === 401) throw new ErrorApi(401, SESION_VENCIDA);
+    if (!respuesta.ok) {
+        const cuerpo = await respuesta.json().catch(() => null);
+        throw new ErrorApi(respuesta.status, cuerpo?.mensaje ?? "No pudimos preparar el archivo. Intenta de nuevo en un momento.", cuerpo?.errores);
+    }
+    return { archivo: await respuesta.blob(), cabecera: respuesta.headers.get("Content-Disposition") };
 }
