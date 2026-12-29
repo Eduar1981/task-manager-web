@@ -14,7 +14,11 @@
 import { describe, it, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { app, pool, request, API, limpiarBase, usuarioConSesion } from "./ayudas/preparar.js";
+import jwt from "jsonwebtoken";
+import { app, pool, env, request, API, limpiarBase, usuarioConSesion } from "./ayudas/preparar.js";
+import * as Usuario from "../src/models/usuario.model.js";
+import { limpiarDemosVencidas } from "../src/helpers/limpieza-demos.js";
+import { correoDemo, NOMBRE_DEMO, TAREAS_DE_EJEMPLO } from "../src/config/demo.js";
 
 after(() => pool.end());
 
@@ -312,4 +316,72 @@ describe("Concurrencia forzada (SDD §4.6), con innodb_snapshot_isolation = ON",
             perdio.body.mensaje);
         assert.equal(await cuentasCon(correo), 1);
     });
+});
+
+// ---------- Limpieza de las demos vencidas (iteración 9, paso 4, ADR-022) ----------
+//
+// La limpieza corre en su propia transacción mientras la demo vencida sigue enviando peticiones
+// (una pestaña abierta). La prueba la detiene a mitad de camino con un bloqueo y, mientras espera,
+// la demo y una cuenta real hacen peticiones. Nada puede quedar a medias ni responder 500.
+describe("Limpieza de demos mientras la demo vencida envía peticiones (ADR-022)", () => {
+    const puntos = [
+        // Bloqueo exclusivo de un pomodoro de la demo: la limpieza espera en su PRIMER DELETE.
+        { donde: "en el primer DELETE (pomodoros)", sql: "SELECT id FROM sesiones_pomodoro WHERE usuario_id = ? FOR UPDATE", detenida: "STRAIGHT_JOIN sesiones_pomodoro" },
+        // Bloqueo COMPARTIDO de la cuenta: los JOIN de la limpieza también leen con bloqueo
+        // compartido y pasan, así que ya borró (sin confirmar) pomodoros y tareas, y espera en el ÚLTIMO.
+        { donde: "en el último DELETE (la cuenta)", sql: "SELECT id FROM usuarios WHERE id = ? LOCK IN SHARE MODE", detenida: "DELETE FROM usuarios" },
+    ];
+
+    for (const { donde, sql, detenida } of puntos) {
+        it(`detenida ${donde}: la demo recibe 401 sin esperar, la cuenta real sigue, y al final no queda nada de la demo`, async () => {
+            const demo = await Usuario.crearDemo({ nombre: NOMBRE_DEMO, correo: correoDemo(), passwordHash: "x", segundos: 7200, tareas: TAREAS_DE_EJEMPLO });
+            await pool.query("UPDATE usuarios SET vence_en = NOW() - INTERVAL 10 MINUTE WHERE id = ?", [demo.id]);
+            // La cookie que la demo todavía tiene en su navegador: el JWT sigue vigente.
+            const cookie = `token=${jwt.sign({ sub: demo.uuid }, env.sesion.secreto, { algorithm: "HS256", expiresIn: 3600 })}`;
+            const comoLaDemo = () => Promise.all([
+                request(app).get(`${API}/auth/me`).set("Cookie", cookie),
+                request(app).get(`${API}/tareas`).set("Cookie", cookie),
+                request(app).get(`${API}/pomodoros/activo`).set("Cookie", cookie),
+                request(app).post(`${API}/tareas`).set("Cookie", cookie).send({ titulo: "Una más" }),
+            ]);
+
+            const bloqueo = await pool.getConnection();
+            let limpieza, deAna;
+            try {
+                await bloqueo.beginTransaction();
+                await bloqueo.query(sql, [demo.id]);
+                limpieza = limpiarDemosVencidas();
+                await esperarDetenidas({ [detenida]: 1 });
+
+                // La limpieza está a mitad de su transacción. La demo no la espera: lee lo confirmado.
+                const durante = await comoLaDemo();
+                for (const r of durante) {
+                    assert.equal(r.status, 401, r.text);
+                    assert.equal(r.body.mensaje, "La demo terminó. Puedes empezar otra desde la página de inicio.");
+                }
+                // La cuenta real trabaja al mismo tiempo (puede esperar un instante a la limpieza).
+                deAna = Promise.all([ana.post("/tareas", { titulo: "Mientras tanto" }), iniciar()]);
+                await bloqueo.commit();
+            } finally {
+                await bloqueo.rollback().catch(() => {});
+                bloqueo.release();
+            }
+
+            const borrado = await limpieza;
+            assert.deepEqual([borrado.usuarios, borrado.tareas, borrado.sesiones], [1, 8, 5], JSON.stringify(borrado));
+            const [nueva, pomodoro] = await deAna;
+            assert.equal(nueva.status, 201, nueva.text);
+            assert.equal(pomodoro.status, 201, pomodoro.text);
+
+            // Después: la cuenta ya no existe y su cookie no sirve; log_accesos conserva lo que pasó.
+            for (const r of await comoLaDemo()) {
+                assert.equal(r.status, 401, r.text);
+                assert.equal(r.body.mensaje, "Tu sesión no es válida. Inicia sesión de nuevo.");
+            }
+            const contar = async (tabla, columna) => Number((await pool.query(`SELECT COUNT(*) AS n FROM ${tabla} WHERE ${columna} = ?`, [demo.id]))[0][0].n);
+            assert.deepEqual([await contar("usuarios", "id"), await contar("tareas", "usuario_id"), await contar("sesiones_pomodoro", "usuario_id")], [0, 0, 0]);
+            assert.ok(await contar("log_accesos", "usuario_id") >= 4, "log_accesos no se borra");
+            assert.equal((await ana.get("/tareas")).body.datos.length, 2);
+        });
+    }
 });

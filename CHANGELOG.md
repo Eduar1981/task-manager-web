@@ -5,6 +5,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Iteración 9 — Demo, paso 4: borrado de las demos vencidas (2026-12-29)
+
+Decidido por Eduar el 2026-12-29 (ADR-022), que aprobó también los pasos 2 y 3. Solo servidor: sin interfaz todavía. **No se cambiaron permisos**: el usuario de la app sigue sin `DELETE` en `task_manager`.
+
+#### Agregado
+- **ADR-022:** las cuentas demo vencidas se borran de verdad, con sus pomodoros y sus tareas. Es la única excepción a «nunca `DELETE`» (ADR-010).
+- **`models/demo.model.js` (`borrarVencidas()`)**, el único archivo de `src/` con `DELETE`:
+  - la hora de corte sale una sola vez de `SELECT NOW() - INTERVAL 5 MINUTE`, sin leer tablas;
+  - en una transacción borra `sesiones_pomodoro`, `tareas` y `usuarios`, en ese orden;
+  - cada `DELETE` exige `es_demo = 1`, `vence_en` anterior al corte y el correo `demo-%@demo.invalid`;
+  - `STRAIGHT_JOIN` desde `usuarios` (índice `idx_usuarios_demo`): no bloquea filas de cuentas reales;
+  - `log_accesos` no se borra.
+- **`helpers/limpieza-demos.js`:**
+  - corre solo con `DEMO_ACTIVA=true`, al arrancar y cada 15 minutos; la programa `server.js`, nunca `app.js`;
+  - no se cruza consigo misma;
+  - el reloj va con `unref()`, así que no impide que el proceso se cierre;
+  - si falla (1213, sin permiso, la base apagada), se deshace todo, se registra en `storage/logs/` y espera la siguiente vuelta, sin detener el servidor.
+- **`limpieza-demos.test.js`** (18 pruebas):
+  - qué borra y qué deja intacto (cuenta real con tareas y pomodoros, inactiva, demo vigente, vencida hace menos de 5 minutos);
+  - los fallos con rollback y su registro;
+  - cuándo corre;
+  - una prueba que falla si hay un `DELETE` en `src/` fuera del modelo de la demo.
+- **`concurrencia.test.js`**: la limpieza detenida a mitad de camino mientras la demo vencida y una cuenta real hacen peticiones (2 casos). En total pasan 444 pruebas.
+
+#### Documentación
+- `02-srs.md` 1.16: RF-58 y RN-16.
+- `03-sdd.md` 1.29: §3, §4.4, §4.6, §7, §8, §9, §13 y §14.
+- `api.md` 1.15: el 401 de una demo ya borrada.
+- ADR-010: nota de la excepción. `.env.example`: el permiso que necesita la limpieza.
+
 ### Iteración 9 — Demo, paso 3: «Probar la demo» en el servidor (2026-12-28)
 
 Sigue la propuesta aprobada por Eduar el 2026-12-28. Solo servidor: sin limpieza ni interfaz todavía.

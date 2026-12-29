@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.15 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.16 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -26,6 +26,7 @@
 | 1.13 | 2026-12-28 | Decisión de Eduar al revisar la base de Hostinger (MariaDB 12.3): la app **exige MariaDB 10.11.8 o superior y no funciona con MySQL**. Si la base no sirve, el servidor lo explica al arrancar y se detiene. Nuevo RNF-25 | RNF-25 (nuevo) |
 | 1.14 | 2026-12-28 | Demo con **cuenta temporal por visitante** (propuesta aprobada por Eduar el 2026-12-28), paso 2: la cuenta demo, su vencimiento y lo que no puede hacer. Nuevos RF-54 y RN-14; `GET /auth/me` informa si la cuenta es demo y cuándo vence | RF-54 (nuevo), RN-14 (nuevo), RF-01, RF-04, RF-08 |
 | 1.15 | 2026-12-28 | Demo, paso 3: **«Probar la demo» en el servidor** (`POST /api/v1/auth/demo`), sus datos de ejemplo y sus tres límites: por IP, total y de tareas por demo. `GET /api/v1/configuracion` agrega `demo_activa`. Nuevos RF-55 a RF-57 | RF-55 a RF-57 (nuevos), RF-53, RF-54 |
+| 1.16 | 2026-12-29 | Demo, paso 4: **borrado de las demos vencidas** (ADR-022, decidido por Eduar el 2026-12-29), la única excepción a la eliminación lógica. Nuevos RF-58 y RN-16 | RF-58 (nuevo), RN-16 (nueva), RN-14 |
 
 ---
 
@@ -155,6 +156,7 @@ Duraciones **configurables** desde la versión 1.8 (RF-50, RF-51, RN-13). Valore
 | RF-55 | **Probar la demo** *(nuevo en v1.15)*: `POST /api/v1/auth/demo` crea una demo y deja al visitante dentro, sin pedirle nada. Si ya está en una demo vigente, sigue en la suya. Si tiene la sesión de una cuenta real, no se cambia de cuenta. Solo acepta `Content-Type: application/json`, para que otro sitio no pueda crear una demo en el navegador del visitante. `GET /api/v1/configuracion` responde `demo_activa` | Visitante | Alta | Dado `DEMO_ACTIVA=true`, cuando se envía sin sesión, entonces responde 201 «Demo lista.» con `es_demo: true` y `vence_en`, y cookies que vencen con la demo; con una demo vigente, 200 «Sigues en tu demo.» con la misma cuenta; con una cuenta real, 409 «Ya tienes una sesión iniciada con tu cuenta. Cierra sesión para probar la demo.»; sin JSON, 415. Dado `DEMO_ACTIVA=false`, 403 «La demo no está disponible en esta versión.» y no se crea nada. Cada demo creada queda en `log_accesos` como `demo_creada` |
 | RF-56 | **Datos de ejemplo de la demo** *(nuevo en v1.15)*: 8 tareas ficticias (alta, media y baja; una vencida, «Revisar el presupuesto del mes»; una sin fecha fin; dos completadas) y 5 pomodoros completados de 25 min en días anteriores, para que la lista, los filtros y «Exportar tiempos» tengan algo que mostrar desde el principio | Visitante | Media | Una demo recién creada tiene exactamente esas 8 tareas y 5 pomodoros, con las fechas relativas a hoy en Colombia |
 | RF-57 | **Límites de la demo** *(nuevo en v1.15, RN-15)*: `DEMO_POR_IP` demos creadas por hora desde una IP (5); `DEMO_MAXIMO_ACTIVAS` demos vigentes en total (50); 30 tareas por demo, contando las eliminadas | Visitante | Alta | La sexta demo en una hora desde la misma IP recibe 429 «Ya creaste varias demos. Espera N minutos.» con `Retry-After`, también después de reiniciar el servidor; con 50 demos vigentes, 503 «La demo está llena en este momento. Intenta en unos minutos.»; la tarea 31 de una demo recibe 409 «La demo permite hasta 30 tareas, contando las eliminadas.»; una cuenta real no tiene ese límite |
+| RF-58 | **Borrado de las demos vencidas** *(nuevo en v1.16, ADR-022)*: con `DEMO_ACTIVA=true`, el servidor borra las cuentas demo que vencieron hace más de 5 minutos, con sus tareas y sus pomodoros, al arrancar y cada 15 minutos. Todo en una operación: si algo falla, no se borra nada, queda en el registro de errores y se intenta de nuevo en la siguiente vuelta, sin detener el servidor. Los registros de acceso de la demo se conservan | Sistema | Alta | Dadas una cuenta real con tareas y pomodoros, una cuenta inactiva, una demo vigente, una demo vencida hace 4 min y una vencida hace 6 min, cuando corre la limpieza, entonces solo desaparece la última, con todas sus tareas (también las eliminadas) y sus pomodoros (también el que estaba en curso); sus filas de `log_accesos` siguen ahí. Si la base no deja borrar (sin permiso, interbloqueo o apagada), las cinco cuentas quedan como estaban y el error queda en `storage/logs/`. Con `DEMO_ACTIVA=false` no corre. Una demo que hace peticiones mientras se borra recibe 401, nunca 500 |
 
 ## 4. Reglas del negocio
 
@@ -175,6 +177,7 @@ Duraciones **configurables** desde la versión 1.8 (RF-50, RF-51, RN-13). Valore
 | RN-13 | **Prioridad y copia de la configuración** *(nueva en v1.8, ADR-021)*. Al iniciar, el servidor usa la configuración de la **tarea**; si la tarea no tiene, la **general del usuario**; si tampoco, la **de fábrica** (25, 5, 15 y 4). Las cuatro cifras van siempre juntas: nunca se mezclan valores de dos niveles. La sesión guarda una **copia** de las cuatro, y el cierre (RN-09), el terminar (RF-44), el ciclo (RN-12) y el descanso usan esa copia. Por eso cambiar la configuración **no afecta el pomodoro en curso ni las sesiones guardadas** |
 | RN-14 | **Lo que una cuenta demo no puede hacer** *(nueva en v1.14)*. Una demo vencida no entra, aunque su sesión siga vigente y todavía no se haya borrado: recibe 401 «La demo terminó. Puedes empezar otra desde la página de inicio.». El inicio de sesión con contraseña nunca entra a una demo. El registro rechaza el dominio `@demo.invalid` («Ese correo está reservado para la demo. Usa tu propio correo.»), así ninguna cuenta real lo usa. Solo la creación de la demo marca una cuenta como demo |
 | RN-15 | **Límites de la demo** *(nueva en v1.15)*. No son exactos con peticiones simultáneas: dos demos creadas en el mismo instante pueden dejar 51 vigentes, o una demo con 31 tareas (decidido por Eduar el 2026-12-28: no hace daño y evita bloquear filas) |
+| RN-16 | **Solo se borran de verdad las cuentas demo** *(nueva en v1.16, ADR-022)*. Es la única excepción a la eliminación lógica (RN-04, ADR-010). Una cuenta se borra solo si cumple a la vez tres condiciones: es demo, venció hace más de 5 minutos y su correo es `demo-…@demo.invalid`. Una cuenta real no cumple ninguna. Ningún otro proceso de la app borra filas |
 
 ## 5. Requisitos no funcionales
 
@@ -266,7 +269,7 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | RNF-02, RNF-03, RNF-12 (persistencia; RF-25 y RF-26 pasan a SQL) | 6 |
 | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 | 7 |
 | RNF-13 | 8 |
-| RNF-05, RF-53 a RF-57, RN-14, RN-15, RNF-25, despliegue | 9 |
+| RNF-05, RF-53 a RF-58, RN-14 a RN-16, RNF-25, despliegue | 9 |
 | RNF-14 | 1 y 10 |
 | RF-13 (tiempo invertido), RF-16 (tiempos conservados), RF-37, RF-38, RF-40 a RF-52, RN-07 a RN-13, RNF-21 a RNF-24 | 11 |
 

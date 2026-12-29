@@ -23,3 +23,6 @@ El SRS 1.2 definía borrado físico (RF-16: `DELETE` real). El estándar de base
 
 ## Documentos actualizados
 `02-srs.md` (RF-16, RN-04, PA-01), `03-sdd.md` §4 y §5, `api.md`, `src/routes/tareas.routes.js`.
+
+## Excepción posterior
+**ADR-022 (2026-12-29):** las cuentas demo vencidas se borran de verdad, con sus tareas y sus pomodoros. Es la única excepción. Las tareas de las cuentas reales se siguen eliminando con `estado`.

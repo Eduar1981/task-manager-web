@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.28 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.29 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -41,6 +41,12 @@
 - los datos de ejemplo están en `config/demo.js` (`TAREAS_DE_EJEMPLO`);
 - `tareas.controller.crear` aplica las 30 tareas por demo (409);
 - `GET /configuracion` agrega `demo_activa`; evento nuevo `demo_creada` (§4.2) | RF-55 a RF-57, RN-15 |
+| 1.29 | 2026-12-29 | **Iteración 9, demo, paso 4: borrado de las demos vencidas (ADR-022, decidido por Eduar el 2026-12-29):**
+- `models/demo.model.js` (`borrarVencidas()`), el único archivo de `src/` con `DELETE`: hora de corte de `SELECT NOW() - INTERVAL 5 MINUTE`, y en una transacción `sesiones_pomodoro`, `tareas` y `usuarios`, cada `DELETE` con las tres condiciones y `STRAIGHT_JOIN` desde `usuarios` (§4.4, §4.6);
+- `helpers/limpieza-demos.js`: solo con `DEMO_ACTIVA=true`, al arrancar y cada 15 minutos, sin cruzarse consigo misma y con `unref()`; un fallo se deshace, se registra y espera la siguiente vuelta (§8);
+- `server.js` la programa; `app.js` no (§3);
+- el usuario de la app sigue sin `DELETE` en `task_manager`: darlo es un paso del despliegue (§7);
+- pruebas `limpieza-demos.test.js` y dos casos en `concurrencia.test.js` (§9) | RF-58, RN-16 |
 | 1.23 | 2026-12-26 | **Iteración 11, paso 3, parte B de la interfaz (por revisar):** descansos, alarma, avisos del sistema y cuenta regresiva en el título (§2.4). **Reloj en un Web Worker** (`js/utilidades/reloj-fondo.js`): solo manda un «tic» cada 250 ms (1 s con la pestaña oculta) y la página hace el cálculo de siempre; Chrome frena los temporizadores de la página oculta hasta uno por minuto, no los del worker. **Alarma con la Web Audio API y archivos propios** (`public/sonidos/*.wav`, generados por `scripts/generar-sonidos.js`; cambia lo previsto en 1.17, que era sonido sintetizado sin archivo): las 10 repeticiones (cada 3 s, máx. 30 s) se programan de una vez en el reloj del audio. **Una sola pestaña suena:** candado `navigator.locks` + el evento anotado en `localStorage`; responder en cualquiera calla todas por `BroadcastChannel`. El `AudioContext` se crea dentro del primer gesto, y su cambio de estado se publica **al soltar** (si la fila «Sonido bloqueado» desapareciera al presionar, el clic se perdería). Aviso del sistema por el Service Worker (`showNotification`, `requireInteraction`, `notificationclick` trae la pestaña). El aviso se abre con `queueMicrotask` y no con `$nextTick` (que usa `setTimeout`, frenado en segundo plano); «Ahora no» y «Entendido» responden en el store antes de cerrar el diálogo, porque con la pestaña oculta Chrome demora el evento `close`; con la pestaña visible lo envía en el mismo instante del cierre, así que el foco se devuelve justo después. Volumen y «Silenciar» en `localStorage` (`tareas:sonido`). `sw.js` v4 | RF-49, RF-52, RN-10, RNF-24 |
 | 1.22 | 2026-12-26 | **Iteración 11, paso 3, parte A de la interfaz (por revisar):** nuevo `js/utilidades/modales.js`, un solo escuchador para el **cierre de todos los modales con clic por fuera** (RF-38): cada `<dialog>` declara `data-cierre-fuera` («cerrar» o «formulario») y los formularios marcan `data-con-cambios`. Las funciones puras del pomodoro (reloj, desfase, textos, validación y cuerpo del modal) van en `js/utilidades/pomodoro.js` en lugar del `tiempo.js` previsto, y se prueban sin navegador (`frontend-pomodoro.test.js`). **Al llegar a 0 se pide `GET /pomodoros/activo` en vez de `POST /terminar`**: si el reloj del navegador va un poco adelantado, «terminar» guardaría un interrumpido de 1499 s; «activo» solo cierra lo que de verdad venció según el servidor (RN-09). El desfase toma la mitad del viaje de la petición y suma 500 ms porque `ahora` llega en segundos enteros. La hoja inferior sube lo que tape el teclado (`--hueco-teclado`). La barra, la confirmación de «Terminar» y el aviso son una parte más del componente `tareas` (`barraPomodoro()`), igual que `tomarTiempo()`, porque comparten el pie fijo y el manejo del foco | RF-37, RF-38, RF-42, RF-43, RF-48 a RF-51, RN-11 |
 | 1.21 | 2026-12-24 | **Iteración 11, paso 3, backend de la configuración (por revisar):** `GET /tareas/{uuid}/configuracion-pomodoro` agrega **`generales`** (los valores generales del usuario, o `null`): el modal los necesita para el texto «Vuelve a tus valores generales: 30, 5, 15 y 4.» de «Restablecer valores» (ADR-021 §7), y la forma de 1.20 no los traía. El ciclo se calcula en `posicionEnCiclo()`, una función pura del modelo. Pruebas en `configuracion-pomodoro.test.js` (§9) | RF-50, RF-51, RN-12, RN-13 |
@@ -241,7 +247,8 @@ task-manager-web/
 │   │   ├── sesion.js        # ✅ 7 — Cookie de sesión (JWT) y token CSRF
 │   │   ├── csv.js           # ✅ 11 (1.24) — Arma el CSV: BOM, «;», comillas, coma decimal y protección contra fórmulas (ADR-020)
 │   │   ├── tiempos.js       # ✅ 11 (1.24) — Cada sesión como fila de la hoja de tiempos; CSV y JSON del mismo dato
-│   │   └── registrar-error.js # Detalle técnico → storage/logs/errores-AAAA-MM-DD.log
+│   │   ├── registrar-error.js # Detalle técnico → storage/logs/errores-AAAA-MM-DD.log
+│   │   └── limpieza-demos.js # ✅ 9 (1.29, ADR-022) — Borra las demos vencidas al arrancar y cada 15 min; solo la programa server.js
 │   ├── routes/
 │   │   ├── index.js         # ✅ 2 — monta todo bajo /api/v1 + /salud
 │   │   ├── auth.routes.js   # ✅ 7
@@ -256,7 +263,8 @@ task-manager-web/
 │   │   ├── usuario.model.js # ✅ 7
 │   │   ├── log-acceso.model.js # ✅ 7 — log_accesos (nunca lanza error)
 │   │   ├── tarea.model.js   # ✅ 6 — SQL con consultas preparadas (en la 11: tiempo invertido y cierre del pomodoro al eliminar o completar)
-│   │   └── sesion-pomodoro.model.js # ✅ 11 — sesiones_pomodoro; el reloj es el de la base (NOW())
+│   │   ├── sesion-pomodoro.model.js # ✅ 11 — sesiones_pomodoro; el reloj es el de la base (NOW())
+│   │   └── demo.model.js    # ✅ 9 (1.29, ADR-022) — borrarVencidas(): el único archivo de src/ con DELETE
 │   ├── middlewares/
 │   │   ├── autenticar.js    # ✅ 7 — 401 sin sesión; deja req.usuario
 │   │   ├── verificar-csrf.js # ✅ 7 (ADR-014) — 403 sin token CSRF válido
@@ -307,7 +315,8 @@ task-manager-web/
 │   ├── cuenta-demo.test.js # ✅ 9 (1.27) — RF-54, RN-14: variables DEMO_*, crearDemo en una transacción, demo vencida, login y registro
 │   ├── demo.test.js        # ✅ 9 (1.28) — RF-55 a RF-57: POST /auth/demo, datos de ejemplo, sesión abierta, 415, límites en la base, 503 y 30 tareas
 │   ├── demo-limites.test.js # ✅ 9 (1.28) — RF-57: el límite en memoria de 5 demos por hora por IP
-│   └── concurrencia.test.js # ✅ 9 — §4.6: peticiones que se cruzan de verdad sobre los mismos datos, en los dos órdenes
+│   ├── limpieza-demos.test.js # ✅ 9 (1.29) — RF-58, RN-16: qué borra y qué no, fallos con rollback, cada 15 min y ningún DELETE fuera de demo.model.js
+│   └── concurrencia.test.js # ✅ 9 — §4.6: peticiones que se cruzan de verdad sobre los mismos datos, en los dos órdenes; la limpieza de demos (1.29)
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
 ├── .env.example             # ✅ Plantilla sin secretos (sí se sube)
@@ -622,6 +631,7 @@ CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
 | Zona de las fechas del pomodoro | Hora de Colombia en todo: lo guardado, los días de `desde`/`hasta`, el ciclo del día y el CSV/JSON, aunque la base o el servidor estén en UTC (§4.5, RNF-23) |
 | Duplicado con registro inactivo | No aplica en la v1 (no hay usuarios inactivos). Si se agrega en el futuro: ofrecer reactivar (regla por defecto del estándar) |
 | Celular único | No aplica: el sistema no guarda celular |
+| Borrado físico | **Solo las cuentas demo vencidas** (1.29, ADR-022, RN-16): `demo.model.js` borra en una transacción sus `sesiones_pomodoro`, sus `tareas` y la cuenta cuando venció hace más de 5 minutos. Cada `DELETE` exige `es_demo = 1`, `vence_en < corte` y el correo `demo-%@demo.invalid`. `log_accesos` se conserva (no tiene llave foránea). Ningún otro código borra filas: lo vigila `limpieza-demos.test.js` |
 | Retención de `log_accesos` | 12 meses; depuración automática con cron de Hostinger (etapa 9) |
 | Auditoría de cambios | No se implementa (excepción ADR-012) |
 | Zona horaria | `-05:00` en la conexión (`SET time_zone`) y en las fechas de la API |
@@ -682,10 +692,10 @@ En los cuatro casos el servidor **se detiene** (código 1), igual que con una va
 | Correo repetido al mismo tiempo | Registro | 1062 → 409 |
 | Dos pomodoros a la vez en dos tareas | `iniciar` (índice «uno en curso») | 1062 → 409 |
 | `INSERT … SELECT` o `UPDATE usuarios` mientras otro cambia esa fila | `iniciar` con «Todas mis tareas» | Funciona |
-| `BEGIN` y `SELECT NOW()`, sin leer tablas, y después `DELETE` | Limpieza de demos (paso 4) | Funciona |
+| `BEGIN` y `SELECT NOW()`, sin leer tablas, y después `DELETE` | Limpieza de demos (`borrarVencidas`, 1.29) | Funciona; probado con la limpieza detenida a mitad de camino mientras la demo y una cuenta real hacen peticiones |
 | **`SELECT` normal de una tabla y después bloquear o cambiar una fila que otro cambió** | Ninguna ruta | **1020** |
 
-**Regla de las transacciones:** dentro de una transacción, **primero se bloquea** (`FOR UPDATE`, `UPDATE`, `INSERT`) **y después se lee**. El único `SELECT` normal dentro de una transacción está en `terminarEnCursoDeTarea` (`buscarPorId` y `conCiclo`), y después solo se cambia la fila de la tarea, que la misma transacción ya había bloqueado. La hora de corte de la limpieza (paso 4) sale de `SELECT NOW()`, que no lee tablas.
+**Regla de las transacciones:** dentro de una transacción, **primero se bloquea** (`FOR UPDATE`, `UPDATE`, `INSERT`) **y después se lee**. El único `SELECT` normal dentro de una transacción está en `terminarEnCursoDeTarea` (`buscarPorId` y `conCiclo`), y después solo se cambia la fila de la tarea, que la misma transacción ya había bloqueado. La hora de corte de la limpieza de demos (1.29) sale de `SELECT NOW() - INTERVAL 5 MINUTE`, que no lee tablas, y sus tres `DELETE` usan `STRAIGHT_JOIN` desde `usuarios` (índice `idx_usuarios_demo`): solo bloquean las filas de las demos vencidas, nunca las de una cuenta real. Sus `JOIN` leen `usuarios` con bloqueo compartido, no con un `SELECT` normal.
 
 **Orden de los bloqueos: primero la tarea, después la sesión.** Lo siguen iniciar, completar, eliminar y, desde 1.26, terminar y el cierre de vencidos.
 
@@ -826,6 +836,7 @@ DEMO_POR_IP=5
 
 - `src/config/env.js` carga `.env` con `process.loadEnvFile()` (ADR-018; si no hay archivo, usa las variables del sistema), las valida y detiene la app con un mensaje claro si falta alguna obligatoria (`DB_USER`, `DB_NAME`). Valores por defecto: `DB_HOST=127.0.0.1`, `DB_PORT=3306`.
 - **Usuario de la base con permisos mínimos** (estándar de seguridad): la app nunca se conecta con `root` (`env.js` lo rechaza). En local, `database/usuario-app.sql` crea `task_manager@localhost` con `SELECT, INSERT, UPDATE` sobre `task_manager` (sin `DELETE`: la eliminación es lógica, ADR-010; sin `CREATE`/`ALTER`/`DROP`: la estructura la crea un administrador con `schema.sql`) y además `DELETE` sobre `task_manager_test` para vaciar tablas en las pruebas. La copia con la contraseña real se hace como `*.local.sql`, que Git ignora. En Hostinger la base y su usuario se crean en hPanel.
+  - *(1.29, ADR-022)* La limpieza de demos necesita `DELETE` sobre `sesiones_pomodoro`, `tareas` y `usuarios`. **Los permisos no se cambiaron:** sin ese permiso, la limpieza falla, lo registra y no borra nada. Antes de encender la demo en Hostinger, Eduar decide cómo darlo; la recomendación es solo sobre esas tres tablas, nunca sobre `log_accesos` (ver ADR-022).
 - La cookie `token` debe durar lo mismo que el JWT (`maxAge` calculado a partir de `JWT_EXPIRES_IN`). Si la cookie durara más, el navegador enviaría un token ya vencido; si durara menos, la sesión se cerraría antes de tiempo.
 - **Registro cerrado (1.25, ADR-023):** `REGISTRO_ABIERTO=false` cierra `POST /auth/registro` (403). Si la variable falta, `env.js` la toma como `false` en producción y `true` en local y en las pruebas, para que olvidarla en Hostinger deje el registro cerrado. Cualquier valor distinto de `true` o `false` detiene el arranque.
 - **Demo (1.27, RF-54):**
@@ -835,6 +846,7 @@ DEMO_POR_IP=5
   - `DEMO_POR_IP`: entero de 1 a 100; por defecto 5 por hora.
   - Un valor inválido detiene el arranque y dice qué corregir. Las duraciones usan la misma función que `JWT_EXPIRES_IN` (`leerDuracion`).
   - *(1.28)* La cookie y el JWT de una demo duran `DEMO_DURACION`, no `JWT_EXPIRES_IN`: vencen a la misma hora que la cuenta (`iniciarSesion(res, usuario, segundos)`).
+  - *(1.29)* Con `DEMO_ACTIVA=true`, `server.js` también programa la limpieza de las demos vencidas (al arrancar y cada 15 minutos). Con `false` no corre.
 
 ## 8. Manejo de errores
 
@@ -844,6 +856,7 @@ DEMO_POR_IP=5
 - **Operaciones simultáneas (1.26, §4.6):** los errores de MariaDB **1020** (`ER_CHECKREAD`, la fila cambió después de leerla) y **1213** (`ER_LOCK_DEADLOCK`) responden **409** «Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.». Se reconocen por `errno`, como el CHECK (4025). La transacción ya se deshizo (`ROLLBACK`), así que repetir la operación funciona. Se registran en el log igual que un 500: si se repiten, hará falta reintentar en el servidor. Otros errores de bloqueo, como 1205 (espera agotada), siguen en 500.
 - **Modo mantenimiento (etapa 9):** con `MANTENIMIENTO=true`, `mantenimiento.js` (después de helmet y compression, antes que todo lo demás) responde 503 a todo: la página `errores/503.html` a las personas y JSON "Estamos mejorando el sistema. Vuelve en unos minutos." a la API, con `Retry-After: 600` y `Cache-Control: no-store`. Solo deja pasar `/css`, `/img` y `/fonts`, que usa la propia página. Se activa en las variables de la Web App y reiniciando (§12.2).
 - **Base de datos no disponible (etapa 6):** si MySQL está apagado, rechaza la contraseña o la base no existe (`ECONNREFUSED`, `ETIMEDOUT`, `ER_ACCESS_DENIED_ERROR`, `ER_BAD_DB_ERROR`…), la API responde **503** "El servicio no está disponible en este momento…" y el detalle va al log; `GET /api/v1/salud` hace `SELECT 1` y también responde 503. Al arrancar, `server.js` revisa la base (`revisarBase()` en `config/db.js`) y escribe en la consola qué corregir; no se detiene, porque el pool se conecta solo cuando MySQL vuelve.
+- **Limpieza de demos (1.29, ADR-022):** corre fuera de toda petición, así que no hay cliente a quien responder. Si falla (1213, sin permiso de `DELETE`, la base apagada, una llave foránea), `borrarVencidas()` hace `ROLLBACK` y `limpiarDemosVencidas()` lo registra con `registrarError` (método `LIMPIEZA`, ruta «cuentas demo vencidas») y devuelve `{ error }` **sin lanzarlo**: el servidor sigue y la siguiente vuelta, 15 minutos después, lo intenta de nuevo.
 - **Base de datos incompatible (1.26, §4.6):** si la base es MySQL, una MariaDB anterior a 10.11.8, no tiene `innodb_snapshot_isolation` o la conexión no quedó en `ON`, `revisarCompatibilidad()` lo explica en la consola al arrancar y el servidor **se detiene** (código 1): a diferencia de una base apagada, esperar no lo arregla.
 - **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
@@ -878,6 +891,13 @@ DEMO_POR_IP=5
     3. suelta el bloqueo, y MariaDB atiende primero a la primera.
 
     Cada caso con orden se prueba en los dos órdenes, y ninguna respuesta puede ser 500. Casos: completar dos veces, eliminar dos veces, completar e iniciar, terminar y completar, iniciar guardando la configuración general e iniciar otra tarea, y registro con el mismo correo (con y sin una tercera inserción que se deshace). Corrido 5 veces seguidas sin fallas; cada corrida dio el mismo resultado.
+  - **Limpieza de demos (1.29, ADR-022):**
+    - `limpieza-demos.test.js` carga la app con `DEMO_ACTIVA=true` y llama a la limpieza a mano.
+    - **Qué borra:** solo las demos vencidas hace 5 min 10 s y 3 h, con sus 16 tareas (también una eliminada) y sus 11 pomodoros (también uno en curso). Quedan iguales una cuenta real con tarea y pomodoro, una inactiva, una demo vigente, una vencida hace 4 min 50 s y una vencida hace un día con otro correo. `log_accesos` sigue. Una segunda vuelta no borra nada.
+    - **Fallos:** una llave foránea a mitad de camino (un pomodoro de otra cuenta en una tarea de la demo) deshace también lo ya borrado; un 1213 y un «sin permiso de DELETE» simulados hacen `ROLLBACK` sin `COMMIT`; una base apagada de verdad (puerto 1). En los cuatro, el error queda en `storage/logs/` y la función no lo lanza. Los permisos no se cambiaron para probarlo.
+    - **Cuándo:** no se cruza consigo misma; con `false` no corre; al arrancar y cada 15 minutos (relojes simulados de `node:test`); un proceso que solo la programó termina solo (`unref()`); con la app cargada no corre sola, y solo `server.js` la llama.
+    - **Una sola puerta:** busca `DELETE … FROM` y `TRUNCATE` en cada archivo de `src/` y falla si aparece fuera de `models/demo.model.js`. Se comprobó que falla de verdad con un `DELETE` agregado a `tarea.model.js`. También revisa que los tres `DELETE` del modelo tengan las tres condiciones.
+    - **Concurrencia (`concurrencia.test.js`):** la limpieza se detiene con un bloqueo en su primer `DELETE` y, en otro caso, en el último, ya con pomodoros y tareas borrados sin confirmar. Mientras espera, la demo vencida pide `/auth/me`, `/tareas`, `/pomodoros/activo` y `POST /tareas` y recibe 401 «La demo terminó…» **sin esperar**. La cuenta real crea una tarea e inicia un pomodoro (201). Al final no queda nada de la demo, su cookie recibe 401 «Tu sesión no es válida…» y `log_accesos` sigue. 5 corridas seguidas sin fallas.
   - **Errores de la base:** un CHECK que falla en MariaDB llega con `errno` **4025**, pero `mysql2` le pone el `code` de MySQL `ER_INNODB_AUTOEXTEND_SIZE_OUT_OF_RANGE`, que es otro error. Las pruebas y el código lo reconocen por `errno`, nunca por `code`.
   - **Pie fijo (RF-48):** prueba guiada en DevTools a 360 × 640 con un pomodoro en curso: bajar hasta el final y comprobar que la última tarea y la paginación se ven completas, y recorrer la lista con Tab sin que el foco quede debajo de la barra.
 
@@ -961,6 +981,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-019](decisiones/ADR-019-tiempo-del-pomodoro-en-el-servidor.md) | El tiempo del pomodoro lo lleva el servidor: inicio guardado, cierre del vencido al leerlo y un solo activo por usuario con índice único | Propuesta (2026-12-21), pendiente de aprobar con el mockup |
 | [ADR-021](decisiones/ADR-021-configuracion-del-pomodoro.md) | Duraciones del pomodoro configurables por tarea y por usuario: columnas en `tareas` y `usuarios`, prioridad tarea > usuario > fábrica, copia en la sesión y ciclo con contador del día | Aceptada (2026-12-24) |
 | [ADR-020](decisiones/ADR-020-exportacion-de-tiempos-como-archivo.md) | Exportación de tiempos como archivo descargable (excepción al formato `{ ok, datos }`), CSV con BOM, coma decimal y protegido contra fórmulas | Aceptada (2026-12-26) |
+| [ADR-022](decisiones/ADR-022-borrado-de-cuentas-demo-vencidas.md) | Borrado físico de las cuentas demo vencidas, con sus tareas y pomodoros: la única excepción a la eliminación lógica | Aceptada (2026-12-29) |
 | [ADR-023](decisiones/ADR-023-registro-cerrado-por-variable.md) | Registro de cuentas cerrado por una variable de entorno, cerrado por defecto en producción | Aceptada (2026-12-28) |
 
 ## 14. Trazabilidad
@@ -993,6 +1014,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RF-50, RF-51, RN-13 (configuración) | POMO | tareas, usuarios, sesiones_pomodoro | GET `/api/v1/tareas/{uuid}/configuracion-pomodoro`, POST `/api/v1/tareas/{uuid}/pomodoros` (cuerpo opcional), `config/pomodoro.js`, `pomodoro.validator.js`, `js/componentes/tomar-tiempo.js` |
 | RF-53 | AUTH | — | GET `/api/v1/configuracion`; POST `/api/v1/auth/registro` (403); `exigir-registro-abierto.js`; `js/componentes/auth.js` |
 | RF-55 a RF-57 | AUTH | — | POST `/api/v1/auth/demo`; `exigir-demo-activa.js`; `limitar-intentos.js` (`limitarDemo`); `auth.controller.demo`; `config/demo.js`; `tareas.controller.crear` (30 tareas) |
+| RF-58, RN-16 | AUTH | usuarios, tareas, sesiones_pomodoro (no `log_accesos`) | Sin ruta: `helpers/limpieza-demos.js` (programada por `server.js`), `models/demo.model.js` (ADR-022) |
 | RNF-23 (zona horaria) | POMO | sesiones_pomodoro | `config/db.js` (sesión y `mysql2` en −05:00), `helpers/fechas.js`, resumen y exportar |
 | RNF-25 (base exigida) | — | — | `config/db.js` (`innodb_snapshot_isolation = ON` en cada conexión, `revisarCompatibilidad()`), `server.js` (§4.6) |
 

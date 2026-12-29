@@ -5,6 +5,7 @@
 import { env } from "./config/env.js";
 import { revisarBase, revisarCompatibilidad } from "./config/db.js";
 import app from "./app.js";
+import { programarLimpiezaDemos } from "./helpers/limpieza-demos.js";
 
 // El puerto sale de la variable de entorno PORT (Hostinger asigna el suyo);
 // si no existe, se usa 3000 en local. config/env.js ya lo validó.
@@ -34,6 +35,9 @@ app.listen(PORT, async (error) => {
     if (problema) {
         console.error(`Atención: la base de datos no está lista. ${problema}`);
         console.error("Mientras tanto, la API responde 503 (servicio no disponible).");
+        // La limpieza de demos se programa igual: falla, lo registra y vuelve a intentar en
+        // 15 minutos, cuando la base ya puede estar encendida.
+        programarLimpiezaDemos();
         return;
     }
 
@@ -46,4 +50,8 @@ app.listen(PORT, async (error) => {
         process.exit(1);
     }
     console.log(`Base de datos conectada: ${env.db.database}`);
+
+    // Iteración 9, ADR-022: borra las cuentas demo vencidas al arrancar y cada 15 minutos.
+    // Solo con DEMO_ACTIVA=true; con la demo apagada no hace nada.
+    if (programarLimpiezaDemos()) console.log("Limpieza de cuentas demo vencidas: al arrancar y cada 15 minutos.");
 });
