@@ -5,6 +5,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Revisión final antes de la 1.0.0 (2026-12-29)
+
+#### Corregido
+- `database/usuario-app.sql` decía `CAMBIA_ESTA_CLAVEs` (con una «s» de más, desde la etapa 6). Ahora dice `CAMBIA_ESTA_CLAVE`, el mismo marcador que piden sus instrucciones y el README.
+
+#### Agregado
+- Prueba `repositorio.test.js`: `usuario-app.sql` solo trae el marcador; Git no sigue `.env`, `*.local.sql`, registros ni respaldos `.bak`; `.env.example` no trae secretos.
+
 ### Cambiado — La app se llama «Enfoque» y tiene logo nuevo (2026-12-29)
 
 Decisión de Eduar: la app pasa a llamarse **Enfoque** y se publicará en `enfoque.shonnatech.com`. Guía 1.20, SRS 1.19, SDD 1.32.

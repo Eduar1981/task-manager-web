@@ -1,0 +1,41 @@
+// repositorio.test.js — Lo que nunca debe llegar al repositorio público (revisión antes de la 1.0.0).
+//
+// El repositorio es público: si alguien edita usuario-app.sql con su contraseña real, o Git
+// empieza a seguir un .env, esta prueba falla antes del commit siguiente.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url), "utf8");
+const archivosEnGit = () => execFileSync("git", ["ls-files"], { cwd: new URL("..", import.meta.url), encoding: "utf8" })
+    .split("\n").filter(Boolean);
+
+describe("Repositorio público", () => {
+    it("usuario-app.sql solo trae el marcador CAMBIA_ESTA_CLAVE, nunca una contraseña", () => {
+        const sql = leer("database/usuario-app.sql");
+        const claves = [...sql.matchAll(/IDENTIFIED BY '([^']*)'/g)].map((m) => m[1]);
+        assert.deepEqual(claves, ["CAMBIA_ESTA_CLAVE"]);
+        // Lo mismo que dicen las instrucciones del propio archivo y el README.
+        assert.match(sql, /cámbiale CAMBIA_ESTA_CLAVE/);
+        assert.match(leer("README.md"), /cambia `CAMBIA_ESTA_CLAVE`/);
+    });
+
+    it("Git no sigue el .env, copias *.local.sql ni registros", () => {
+        const peligrosos = archivosEnGit().filter((f) =>
+            /(^|\/)\.env(\.|$)/.test(f) && f !== ".env.example"
+            || /\.local\.sql$/.test(f) || /\.log$/.test(f) || /^storage\/logs\//.test(f) || /\.bak$/.test(f));
+        assert.deepEqual(peligrosos, []);
+        const ignorados = leer(".gitignore");
+        for (const regla of [".env", "*.local.sql", "*.log", "storage/logs/"]) assert.ok(ignorados.includes(regla), regla);
+    });
+
+    it(".env.example no trae secretos: claves vacías o con un texto de ejemplo", () => {
+        const lineas = leer(".env.example").split(/\r?\n/);
+        const valor = (variable) => lineas.find((l) => l.startsWith(`${variable}=`))?.slice(variable.length + 1);
+        assert.equal(valor("DB_PASSWORD"), "");
+        // Un secreto real es aleatorio; el ejemplo son palabras en minúsculas unidas con «_».
+        assert.match(valor("JWT_SECRET"), /^cambiar_[a-z_]+$/);
+        assert.match(valor("CSRF_SECRET"), /^otra_[a-z_]+$/);
+    });
+});

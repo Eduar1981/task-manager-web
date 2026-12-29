@@ -23,7 +23,7 @@ CREATE DATABASE IF NOT EXISTS task_manager
 CREATE DATABASE IF NOT EXISTS task_manager_test
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE USER IF NOT EXISTS 'task_manager'@'localhost' IDENTIFIED BY 'CAMBIA_ESTA_CLAVEs';
+CREATE USER IF NOT EXISTS 'task_manager'@'localhost' IDENTIFIED BY 'CAMBIA_ESTA_CLAVE';
 
 GRANT SELECT, INSERT, UPDATE ON task_manager.* TO 'task_manager'@'localhost';
 
