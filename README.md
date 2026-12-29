@@ -166,12 +166,13 @@ La estructura completa prevista está en [docs/03-sdd.md](docs/03-sdd.md) §3.
 | [04 · Guía de diseño](docs/04-guia-diseno.md) | Identidad visual, tokens, componentes |
 | [API](docs/api.md) | Detalle de cada endpoint ([colección de pruebas](docs/api.http)) |
 | [Decisiones (ADR)](docs/decisiones/) | Decisiones técnicas importantes |
+| [Guía de despliegue](docs/despliegue-hostinger.md) | Cómo subir, actualizar y volver atrás en Hostinger |
 | [Despliegues](docs/despliegues.md) | Registro de subidas a producción |
 | [CHANGELOG](CHANGELOG.md) | Historial de cambios |
 
 ## Despliegue
 
-Pendiente (etapa 9). Pasos previstos en [docs/03-sdd.md](docs/03-sdd.md) §12.2.
+Todavía no está en producción. Se publicará en `https://enfoque.shonnatech.com` como Web App Node.js de Hostinger. Paso a paso, variables de entorno (sin valores) y vuelta atrás en [docs/despliegue-hostinger.md](docs/despliegue-hostinger.md).
 
 ## Licencia
 

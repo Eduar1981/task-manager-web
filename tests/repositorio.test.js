@@ -30,6 +30,24 @@ describe("Repositorio público", () => {
         for (const regla of [".env", "*.local.sql", "*.log", "storage/logs/"]) assert.ok(ignorados.includes(regla), regla);
     });
 
+    it("la guía de despliegue y .env.example listan todas las variables que lee env.js, sin valores secretos", () => {
+        const codigo = leer("src/config/env.js");
+        const leidas = new Set([
+            ...[...codigo.matchAll(/process\.env\.([A-Z_]+)/g)].map((m) => m[1]),
+            ...[...codigo.matchAll(/leer[A-Za-z]*\("([A-Z_]+)"/g)].map((m) => m[1]),
+        ]);
+        const guia = leer("docs/despliegue-hostinger.md");
+        const enLaTabla = new Set([...guia.matchAll(/^\| `([A-Z_]+)` \|/gm)].map((m) => m[1]));
+        const ejemplo = leer(".env.example");
+        for (const variable of leidas) {
+            assert.ok(enLaTabla.has(variable), `${variable} falta en la tabla de docs/despliegue-hostinger.md`);
+            assert.match(ejemplo, new RegExp(`^${variable}=`, "m"), `${variable} falta en .env.example`);
+        }
+        for (const variable of enLaTabla) assert.ok(leidas.has(variable), `${variable} está en la guía pero env.js no la lee`);
+        // La guía no trae secretos: ningún valor largo y aleatorio.
+        assert.doesNotMatch(guia, /[A-Za-z0-9_-]{40,}/);
+    });
+
     it(".env.example no trae secretos: claves vacías o con un texto de ejemplo", () => {
         const lineas = leer(".env.example").split(/\r?\n/);
         const valor = (variable) => lineas.find((l) => l.startsWith(`${variable}=`))?.slice(variable.length + 1);

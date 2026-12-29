@@ -1,6 +1,6 @@
 # Registro de despliegues — task-manager-web
 
-Una fila por cada subida a producción (Hostinger). Pasos y verificación en `03-sdd.md` §12.2.
+Una fila por cada subida a producción (Hostinger). Pasos y verificación en `despliegue-hostinger.md`.
 
 | Fecha y hora | Versión | Qué incluye | Respaldo | Verificación de seguridad | Resultado |
 |---|---|---|---|---|---|

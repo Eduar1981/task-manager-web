@@ -16,6 +16,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - `database/usuario-app.sql` decía `CAMBIA_ESTA_CLAVEs` (con una «s» de más, desde la etapa 6). Ahora dice `CAMBIA_ESTA_CLAVE`, el mismo marcador que piden sus instrucciones y el README.
 
 #### Agregado
+- **Guía de despliegue en Hostinger** (`docs/despliegue-hostinger.md`, SDD 1.34):
+  - las 17 variables de entorno, sin valores, con qué pasa si falta cada una;
+  - la primera instalación, las actualizaciones con y sin cambios en la base, la vuelta atrás, la verificación posterior y los pendientes;
+  - **orden corregido del modo mantenimiento:** respaldo, mantenimiento, migración, código nuevo todavía en mantenimiento, abrir y verificar. El anterior no pedía respaldo ni decía cuándo subir el código;
+  - el aviso de `bcrypt` al instalar con npm 11 (no impide nada: trae versiones compiladas para `linux-x64`);
+  - `repositorio.test.js` comprueba que la guía y `.env.example` tengan todas las variables que lee `env.js`.
 - **Cierre ordenado con SIGTERM** (`helpers/cierre.js`, SDD 1.33):
   - Hostinger manda SIGTERM al reiniciar o desplegar, y Ctrl+C manda SIGINT;
   - el servidor deja de aceptar conexiones, termina las peticiones en curso (también las de keep-alive), detiene la limpieza de demos esperando la vuelta en curso y cierra el pool;

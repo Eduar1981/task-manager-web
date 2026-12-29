@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.33 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.34 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -46,6 +46,7 @@
 | 1.31 | 2026-12-29 | **Sesión renovada con el uso (ADR-024, RNF-26).** El JWT lleva `ini` (hora del inicio de sesión, sin migración); `autenticar` la renueva como mucho una vez por minuto: `exp = min(ahora + JWT_EXPIRES_IN, ini + SESION_MAXIMA)`, cookie con el `Max-Age` que queda y `csrf_token` con el mismo valor (§6, §7). La demo no se renueva. Nueva variable `SESION_MAXIMA` (12 h). Navegador: `utilidades/sesion-viva.js` (el reloj del pomodoro pide `GET /auth/me` cada 10 min mientras corre algo) y `utilidades/volver.js` (al entrar de nuevo, la misma pantalla) (§2.4) | RNF-26, RF-06, RF-35, RF-36 |
 | 1.32 | 2026-12-29 | **La app pasa a llamarse «Enfoque»** y estrena el logo «anillo de enfoque» (guía 1.20, SRS 1.19). Subdominio de producción: **`enfoque.shonnatech.com`** (§12.2). Archivo nuevo `public/img/favicon.svg` (el anillo más grande, para 16 px) y `sw.js` v8 lo guarda para la página sin conexión. No cambian el repositorio, las bases, las rutas de la API, las variables, las cookies ni las claves de `localStorage` (§2.4) | RF-48 |
 | 1.33 | 2026-12-29 | **Cierre ordenado con SIGTERM** (revisión antes de la 1.0.0): `helpers/cierre.js` deja de aceptar conexiones, termina las peticiones en curso (también por keep-alive), detiene la limpieza de demos esperando la vuelta en curso y cierra el pool; con un máximo de 10 s, después corta las conexiones y sale con 1 (§3, §8). `server.js` lo usa con SIGTERM y SIGINT. Prueba `cierre.test.js` (§9) | RNF-05 |
+| 1.34 | 2026-12-29 | **Guía de despliegue** `despliegue-hostinger.md` (§12.2) y **orden corregido del modo mantenimiento**: el anterior no pedía respaldo ni decía cuándo subir el código. Si se sube antes de migrar, el código nuevo usa la base vieja; si se sube después de abrir, el código viejo usa la base nueva. Ahora: respaldo, mantenimiento, migración, código nuevo todavía en mantenimiento, abrir y verificar. Con `MANTENIMIENTO=true` la limpieza de demos no corre (§8) | RNF-05 |
 - `models/demo.model.js` (`borrarVencidas()`), el único archivo de `src/` con `DELETE`: hora de corte de `SELECT NOW() - INTERVAL 5 MINUTE`, y en una transacción `sesiones_pomodoro`, `tareas` y `usuarios`, cada `DELETE` con las tres condiciones y `STRAIGHT_JOIN` desde `usuarios` (§4.4, §4.6);
 - `helpers/limpieza-demos.js`: solo con `DEMO_ACTIVA=true`, al arrancar y cada 15 minutos, sin cruzarse consigo misma y con `unref()`; un fallo se deshace, se registra y espera la siguiente vuelta (§8);
 - `server.js` la programa; `app.js` no (§3);
@@ -952,6 +953,8 @@ GitHub y Hostinger son herramientas de desarrollo y despliegue, no integraciones
 4. `npm run dev` → `http://localhost:3000`.
 
 ### 12.2 Producción (Hostinger)
+**Guía paso a paso** *(1.34)*: [`despliegue-hostinger.md`](despliegue-hostinger.md), con las variables, la primera instalación, las actualizaciones, la vuelta atrás y la verificación. Lo de abajo es el resumen.
+
 El plan de Hostinger **admite Web Apps Node.js** (confirmado el 2026-12-05). Las apps se crean desde hPanel como Web App, importando un repositorio de GitHub o subiendo los archivos.
 
 | Tema | Local | Producción |
@@ -967,7 +970,7 @@ Pasos previstos (se confirmarán en la etapa 9 contra el panel real):
 1. Crear la base de datos de producción en hPanel (MariaDB 12.3; revisar `@@collation_database`, §4.6) y ejecutar `schema.sql`.
 2. Crear la Web App Node.js, conectar el repo `Eduar1981/task-manager-web` y elegir la versión de Node 24 (confirmar disponibilidad: PA-05).
 3. Configurar el comando de inicio (`npm start`) y las variables de entorno de producción (`NODE_ENV=production`, datos de BD, `JWT_SECRET` y `CSRF_SECRET` nuevos, `MANTENIMIENTO=false`).
-   - **Para una actualización con cambios en la base:** poner `MANTENIMIENTO=true` y reiniciar la app; aplicar los cambios; volver a `false` y reiniciar.
+   - **Para una actualización con cambios en la base** *(orden corregido en 1.34)*: respaldo → `MANTENIMIENTO=true` y reiniciar → migración → desplegar el código nuevo **sin quitar el mantenimiento** → `MANTENIMIENTO=false` y reiniciar → verificar. Detalle, motivo del orden y vuelta atrás en [`despliegue-hostinger.md`](despliegue-hostinger.md) §4.2.
 4. Verificar que la app activa `trust proxy` en producción.
 5. Asignar el subdominio **`enfoque.shonnatech.com`** (decidido el 2026-12-29, con el nombre nuevo de la app) desde la Web App y activar SSL. El repositorio sigue siendo `task-manager-web`; el antiguo `tareas.shonnatech.com` ya se eliminó (iteraciones, etapa 9) y no se vuelve a usar.
 6. Verificar `GET /api/v1/salud` y el flujo completo en el navegador.
