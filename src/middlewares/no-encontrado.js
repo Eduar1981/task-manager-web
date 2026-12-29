@@ -10,7 +10,7 @@ import { enviarPaginaError } from "./paginas-error.js";
 // quien pregunta. El navegador, al abrir una dirección, envía "text/html,…";
 // fetch, curl y otros programas envían "*/*" (cualquiera). req.accepts() elige
 // el primero de la lista que el cliente acepta: con "*/*" gana "json".
-// Así una persona ve la página 404 de Tareas y los programas siguen recibiendo JSON.
+// Así una persona ve la página 404 de Enfoque y los programas siguen recibiendo JSON.
 export function rutaNoEncontrada(req, res) {
     res.vary("Accept"); // la respuesta cambia según Accept: que ninguna caché las confunda
     if (req.accepts(["json", "html"]) === "html") {

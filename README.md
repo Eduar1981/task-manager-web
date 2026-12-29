@@ -1,7 +1,9 @@
 # task-manager-web
 
-Aplicación web para gestionar tareas personales: crear, listar, editar, completar y eliminar tareas, cada usuario con su cuenta.
+**Enfoque** es una aplicación web para gestionar tareas personales: crear, listar, editar, completar y eliminar tareas, cada usuario con su cuenta.
 Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de Eduar Corrales (Shonna Tech).
+
+En la interfaz la app se llama **Enfoque** y se publicará en `enfoque.shonnatech.com`. El repositorio, la base de datos, la API y las variables conservan el nombre técnico `task-manager-web`.
 
 > **Estado:** etapa 8 de 10 completada (ver [iteraciones](docs/iteraciones.md)). Cuentas de usuario con login; cada usuario ve y modifica solo sus tareas, guardadas en MySQL/MariaDB; 149 pruebas automáticas (`npm test`). Sigue la salida a producción en Hostinger (etapa 9).
 

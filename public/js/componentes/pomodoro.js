@@ -125,7 +125,7 @@ export const storePomodoro = {
             const usuario = Alpine.store("sesion").id;
             if (usuario) this.recuperarDescanso(usuario);
         });
-        // Título de la pestaña (RF-48): «18:42 · Tareas», «Descanso 4:59 · Tareas»…
+        // Título de la pestaña (RF-48): «18:42 · Enfoque», «Descanso 4:59 · Enfoque»…
         Alpine.effect(() => {
             const titulo = textoTitulo({
                 aviso: this.aviso, activo: this.activo, descanso: this.descanso,

@@ -435,8 +435,9 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 
 /* ---------- Usuario de la sesión en la cabecera (etapa 7) ---------- */
 .usuario { display: flex; align-items: center; gap: var(--espacio-3); min-width: 0; }
-/* «Salir de la demo» es más largo que «Cerrar sesión»: en el celular va sin icono para caber a 360 px. */
-.usuario__salir--demo .icono { display: none; }
+/* «Cerrar sesión» y «Salir de la demo» van sin icono en el celular: con el nombre «Enfoque» (guía 1.20)
+   la marca es 15 px más ancha y, con icono, el botón se partía en dos líneas a 360 px. */
+.usuario__salir .icono { display: none; }
 .usuario__nombre {
   display: none; /* en móvil solo el botón, para que quepa a 320 px */
   max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -601,7 +602,7 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 /* ---------- Tableta (≥ 640 px) ---------- */
 @media (min-width: 640px) {
   .banda-demo__largo { display: inline; }
-  .usuario__salir--demo .icono { display: block; }
+  .usuario__salir .icono { display: block; }
   .banda-demo__corto { display: none; }
   .usuario__nombre { display: block; }
   .herramientas { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }

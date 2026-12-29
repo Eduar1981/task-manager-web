@@ -314,7 +314,7 @@ describe("Con la demo apagada las pantallas quedan como antes", () => {
     it("todo lo de la demo nace oculto (x-cloak) y depende del servidor", () => {
         assert.match(leer("login.html"), /<div class="cuenta__demo" x-show="demoActiva" x-cloak>/);
         assert.match(leer("registro.html"), /<div class="cuenta__demo" x-show="demoEnRegistro" x-cloak>/);
-        assert.match(leer("registro.html"), /<div x-show="demoEnRegistro" x-cloak>\s*<p class="cuenta__lema">Prueba Tareas sin crear una cuenta\.<\/p>/);
+        assert.match(leer("registro.html"), /<div x-show="demoEnRegistro" x-cloak>\s*<p class="cuenta__lema">Prueba Enfoque sin crear una cuenta\.<\/p>/);
         assert.match(leer("index.html"), /<div class="banda-demo" :class="claseBanda" x-ref="banda" x-show="esDemo" x-cloak>/);
     });
 

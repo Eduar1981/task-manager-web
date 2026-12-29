@@ -5,6 +5,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Cambiado — La app se llama «Enfoque» y tiene logo nuevo (2026-12-29)
+
+Decisión de Eduar: la app pasa a llamarse **Enfoque** y se publicará en `enfoque.shonnatech.com`. Guía 1.20, SRS 1.19, SDD 1.32.
+
+#### Cambiado
+- **Nombre visible «Enfoque»** donde «Tareas» era la app:
+  - cabecera, títulos de pestaña («Mis tareas · Enfoque», «18:42 · Enfoque») y pie («Enfoque · por Shonna Tech»);
+  - login, registro («Prueba Enfoque sin crear una cuenta.»), las seis páginas de error, metadatos y textos para lector de pantalla («Enfoque, ir al inicio», «Logo de Enfoque»).
+- **No cambian** «Mis tareas», «Nueva tarea» ni lo que habla de tareas, y tampoco el repositorio, las bases, las rutas de la API, las variables, las cookies, las claves de `localStorage` y `sessionStorage` ni el nombre de la caché del Service Worker.
+- **Logo «anillo de enfoque»:** un anillo abierto con un punto en el centro, en blanco sobre el mismo cuadrado terracota (`#B23A1E`). Reemplaza la «T» con visto en `img/logo.svg` (cabecera, login y registro en móvil, páginas de error, aviso del sistema) y en el panel de login y registro en escritorio.
+- **El logo nunca se anima ni se usa como indicador de carga** (guía §1.3).
+- **«Cerrar sesión» va sin icono en el celular** (menos de 640 px), como ya iba «Salir de la demo»: «Enfoque» es 15 px más ancho que «Tareas» y el botón se partía en dos líneas a 360 px. Desde 640 px lleva su icono.
+- `sw.js` v8: guarda también el favicon para la página sin conexión (y la nueva `estilos.css`).
+- SDD §12.2: el subdominio de producción es `enfoque.shonnatech.com`.
+
+#### Agregado
+- `img/favicon.svg`: el mismo anillo dibujado más grande dentro del fondo (unos 27 de 32 px), para que se lea a 16 px. Lo usan todas las páginas.
+- Prueba `frontend-marca.test.js` (26): el nombre en las nueve páginas, que no quede «Tareas» como nombre, que lo de tareas no cambie, el logo y el favicon, «Cerrar sesión» sin icono en el celular y que el logo no se anime. En total pasan 518.
+
 ### Corregido — La sesión se renueva con el uso (2026-12-29)
 
 Error real que encontró Eduar: la sesión vencía a las 2 h fijas del inicio de sesión y un ciclo de pomodoros de fábrica dura 130 min; lo sacó de la app en pleno descanso largo. Decisión en ADR-024. Sin migración.

@@ -2,7 +2,7 @@
 //
 // Mientras se actualiza la app en producción (por ejemplo, si hay que cambiar la base),
 // se activa con MANTENIMIENTO=true y TODO responde 503 "volvemos en unos minutos":
-//   - una persona ve la página 503 con la identidad de Tareas;
+//   - una persona ve la página 503 con la identidad de Enfoque;
 //   - un programa (api.js, curl) recibe JSON.
 // Retry-After le dice al navegador y a los buscadores cuándo volver (10 minutos).
 //

@@ -283,13 +283,13 @@ describe("sonido (RF-49)", () => {
 });
 
 describe("título de la pestaña (RF-48)", () => {
-    const base = "Mis tareas · Tareas";
+    const base = "Mis tareas · Enfoque";
     it("muestra la cuenta regresiva del trabajo y del descanso", () => {
-        assert.equal(textoTitulo({ activo: {}, restante: 18 * 60_000 + 42_000, base }), "18:42 · Tareas");
-        assert.equal(textoTitulo({ descanso: {}, restante: 4 * 60_000 + 59_000, base }), "Descanso 4:59 · Tareas");
+        assert.equal(textoTitulo({ activo: {}, restante: 18 * 60_000 + 42_000, base }), "18:42 · Enfoque");
+        assert.equal(textoTitulo({ descanso: {}, restante: 4 * 60_000 + 59_000, base }), "Descanso 4:59 · Enfoque");
     });
     it("con un aviso abierto dice cuál, y sin nada en curso vuelve al título normal", () => {
-        assert.equal(textoTitulo({ aviso: { titulo: "Pomodoro completado" }, activo: null, restante: 0, base }), "Pomodoro completado · Tareas");
+        assert.equal(textoTitulo({ aviso: { titulo: "Pomodoro completado" }, activo: null, restante: 0, base }), "Pomodoro completado · Enfoque");
         assert.equal(textoTitulo({ aviso: null, activo: null, descanso: null, restante: 0, base }), base);
     });
 });

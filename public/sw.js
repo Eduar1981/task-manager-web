@@ -1,4 +1,4 @@
-// sw.js — Service Worker de Tareas (P-08 "Sin conexión", ADR-017).
+// sw.js — Service Worker de Enfoque (P-08 "Sin conexión", ADR-017).
 //
 // Un Service Worker es un archivo JavaScript que el navegador instala aparte de
 // la página y que se pone EN MEDIO de cada petición (evento "fetch"). Puede dejarla
@@ -12,15 +12,16 @@
 // Vive en la raíz (/sw.js) para poder atender todas las direcciones del sitio.
 // Al cambiar la lista de archivos, sube VERSION: así se borra la copia anterior.
 
-const VERSION = "tareas-sin-conexion-v7"; // v7 (guía 1.19): estilos.css cambió (banda de la demo)
+const VERSION = "tareas-sin-conexion-v8"; // v8 (guía 1.20): logo y favicon de Enfoque
 const PAGINA_SIN_CONEXION = "/errores/sin-conexion.html";
 
-// Lo mínimo para dibujar la página sin conexión con la identidad de Tareas.
+// Lo mínimo para dibujar la página sin conexión con la identidad de Enfoque.
 const ARCHIVOS = [
     PAGINA_SIN_CONEXION,
     "/css/tokens.css",
     "/css/estilos.css",
     "/img/logo.svg",
+    "/img/favicon.svg",
     "/fonts/inter-latin-400-normal.woff2",
     "/fonts/inter-latin-500-normal.woff2",
     "/fonts/inter-latin-600-normal.woff2",
@@ -65,7 +66,7 @@ self.addEventListener("fetch", (evento) => {
 });
 
 // 4. notificationclick (iteración 11, parte B): al pulsar el aviso del sistema «Pomodoro
-// completado» o «Descanso terminado», se trae al frente la pestaña de Tareas (o se abre una).
+// completado» o «Descanso terminado», se trae al frente la pestaña de Enfoque (o se abre una).
 // El aviso dentro de la página ya está ahí esperando la respuesta.
 self.addEventListener("notificationclick", (evento) => {
     evento.notification.close();

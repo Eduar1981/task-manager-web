@@ -26,7 +26,7 @@ Alpine.start();
 // Cierre con clic por fuera y alto visible de la pantalla, para TODOS los modales (RF-38).
 instalarModales();
 
-// Service Worker (ADR-017): si luego se abre o recarga Tareas sin internet, el navegador
+// Service Worker (ADR-017): si luego se abre o recarga Enfoque sin internet, el navegador
 // muestra nuestra página "Sin conexión" en vez de la suya. Se registra al cargar la app;
 // si el navegador no lo soporta, la app funciona igual.
 if ("serviceWorker" in navigator) {

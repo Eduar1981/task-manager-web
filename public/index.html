@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Organiza tus tareas personales: crea, busca, ordena y marca como completadas las cosas que tienes pendientes.">
-  <title>Mis tareas · Tareas</title>
-  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <title>Mis tareas · Enfoque</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/estilos.css">
   <script type="module" src="js/main.js"></script>
@@ -77,9 +77,9 @@
 
   <header class="cabecera">
     <div class="cabecera__contenido">
-      <a class="marca" href="/" aria-label="Tareas, ir al inicio">
+      <a class="marca" href="/" aria-label="Enfoque, ir al inicio">
         <img class="marca__logo" src="img/logo.svg" alt="">
-        <span aria-hidden="true">Tareas</span>
+        <span aria-hidden="true">Enfoque</span>
       </a>
       <!-- Etapa 7 (RF-07, RF-08): quién tiene la sesión abierta y cómo cerrarla.
            En móvil el nombre se oculta para que el botón quepa a 320 px. -->
@@ -90,7 +90,7 @@
           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
         </button>
         <!-- En la demo dice «Salir de la demo» y antes pregunta (paso 5). -->
-        <button type="button" class="boton boton--secundario" :disabled="saliendo" :class="claseSalir" :aria-haspopup="popupSalir" @click="salir">
+        <button type="button" class="boton boton--secundario usuario__salir" :disabled="saliendo" :class="claseSalir" :aria-haspopup="popupSalir" @click="salir">
           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
           <span x-text="textoSalir">Cerrar sesión</span>
         </button>
@@ -126,7 +126,7 @@
       </div>
     </div>
 
-    <noscript><p>Para usar Tareas necesitas activar JavaScript en tu navegador.</p></noscript>
+    <noscript><p>Para usar Enfoque necesitas activar JavaScript en tu navegador.</p></noscript>
 
     <!-- Sin conexión (P-08): aparece cuando se cae el internet y se va sola al volver -->
     <div class="sin-conexion" x-data="conexion" x-show="sinConexion" x-cloak role="status">
@@ -983,7 +983,7 @@
     </dialog>
   </main>
 
-  <footer class="pie">Tareas · por Shonna Tech</footer>
+  <footer class="pie">Enfoque · por Shonna Tech</footer>
 
   <!-- Mensajes de éxito y de error (P-07, RF-34) -->
   <div class="avisos" x-data="avisos" role="status" aria-live="polite">

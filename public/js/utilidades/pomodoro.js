@@ -197,12 +197,12 @@ export function inicioRepeticiones(duracionSonido, periodo = 3, maximo = 30) {
 }
 
 /**
- * Título de la pestaña (RF-48): «18:42 · Tareas» mientras trabaja, «Descanso 4:59 · Tareas»
+ * Título de la pestaña (RF-48): «18:42 · Enfoque» mientras trabaja, «Descanso 4:59 · Enfoque»
  * en el descanso y el nombre del aviso cuando termina. Sin nada en curso, el título normal.
  */
 export function textoTitulo({ aviso, activo, descanso, restante, base }) {
-    if (aviso) return `${aviso.titulo} · Tareas`;
-    if (activo) return `${textoReloj(restante)} · Tareas`;
-    if (descanso) return `Descanso ${textoReloj(restante)} · Tareas`;
+    if (aviso) return `${aviso.titulo} · Enfoque`;
+    if (activo) return `${textoReloj(restante)} · Enfoque`;
+    if (descanso) return `Descanso ${textoReloj(restante)} · Enfoque`;
     return base;
 }
