@@ -181,6 +181,71 @@ describe("Concurrencia forzada (SDD §4.6), con innodb_snapshot_isolation = ON",
         }
     }
 
+    // cerrarVencidos (RN-09) también bloquea primero la tarea y después la sesión (SDD §4.6). Lo
+    // llaman GET /pomodoros/activo e iniciar, entre otros. El bloqueo de la prueba es la sesión.
+    const DETENIDA_VENCIDO = { conTarea: "SECOND <= NOW() FOR UPDATE", esperaTarea: "FROM tareas WHERE id =" };
+    for (const quien of ["activo", "iniciar otra tarea"]) {
+        for (const accion of ["completar", "eliminar"]) {
+            for (const orden of ordenes("vencido", accion)) {
+                it(`pomodoro vencido: ${quien} y ${accion} su tarea, primero ${orden[0] === "vencido" ? quien : accion} → se cierra una sola vez, sin interbloqueo`, async () => {
+                    const sesion = (await iniciar()).body.datos;
+                    const idSesion = await idDe("sesiones_pomodoro", sesion.id);
+                    await pool.query("UPDATE sesiones_pomodoro SET inicio = NOW() - INTERVAL 3 HOUR WHERE id = ?", [idSesion]);
+                    const otra = (await ana.post("/tareas", { titulo: "Revisar el presupuesto del mes" })).body.datos;
+                    const logAntes = leerLog().length;
+                    const vencidoPrimero = orden[0] === "vencido";
+                    const acciones = {
+                        vencido: { nombre: "vencido", hacer: quien === "activo" ? () => ana.get("/pomodoros/activo") : () => iniciar(otra.id),
+                            detenida: vencidoPrimero ? DETENIDA_VENCIDO.conTarea : DETENIDA_VENCIDO.esperaTarea },
+                        [accion]: { nombre: accion,
+                            hacer: accion === "completar" ? () => ana.patch(`/tareas/${tarea.id}`, { completada: true }) : () => ana.delete(`/tareas/${tarea.id}`),
+                            detenida: vencidoPrimero ? DETENIDA.tarea.esperaTarea : DETENIDA.tarea.conTarea },
+                    };
+                    const r = await cruzar({
+                        sqlBloqueo: "SELECT id FROM sesiones_pomodoro WHERE id = ? FOR UPDATE", params: [idSesion], peticiones: orden.map((n) => acciones[n]),
+                    });
+                    assert.equal(r[accion].status, 200);
+                    // Quien llega segundo encuentra la sesión ya cerrada: no es un error, sigue normal.
+                    if (vencidoPrimero) {
+                        assert.equal(r[accion].body.meta?.pomodoro_terminado ?? null, null);
+                    } else {
+                        assert.equal(r[accion].body.meta?.pomodoro_terminado?.id, sesion.id);
+                    }
+                    if (quien === "activo") {
+                        assert.equal(r.vencido.status, 200);
+                        assert.equal(r.vencido.body.datos, null);
+                        assert.equal(r.vencido.body.meta?.cerrado?.id ?? null, vencidoPrimero ? sesion.id : null);
+                    } else {
+                        assert.equal(r.vencido.status, 201, `iniciar otra tarea: ${r.vencido.text}`);
+                    }
+                    // Cerrado como vencido (RN-09): completado con su duración planeada, lo cierre quien lo cierre.
+                    const [[s]] = await pool.query("SELECT resultado, duracion_segundos FROM sesiones_pomodoro WHERE id = ?", [idSesion]);
+                    assert.equal(s.resultado, "completado");
+                    assert.equal(s.duracion_segundos, 1500);
+                    assert.doesNotMatch(leerLog().slice(logAntes), /Deadlock|Record has changed/, "hubo un 1213 o un 1020");
+                });
+            }
+        }
+    }
+
+    it("sin pomodoro vencido, GET /pomodoros/activo no bloquea nada: responde aunque la tarea y la sesión estén bloqueadas", async () => {
+        const sesion = (await iniciar()).body.datos;
+        const idSesion = await idDe("sesiones_pomodoro", sesion.id);
+        const idTarea = await idDe("tareas", tarea.id);
+        const bloqueo = await pool.getConnection();
+        try {
+            await bloqueo.beginTransaction();
+            await bloqueo.query("SELECT id FROM tareas WHERE id = ? FOR UPDATE", [idTarea]);
+            await bloqueo.query("SELECT id FROM sesiones_pomodoro WHERE id = ? FOR UPDATE", [idSesion]);
+            const r = await ana.get("/pomodoros/activo"); // si esperara un bloqueo, no respondería hasta el ROLLBACK
+            assert.equal(r.status, 200);
+            assert.equal(r.body.datos.id, sesion.id);
+        } finally {
+            await bloqueo.rollback();
+            bloqueo.release();
+        }
+    });
+
     for (const orden of ordenes("guardando", "simple")) {
         it(`iniciar guardando la configuración general e iniciar otra tarea, primero ${orden[0] === "guardando" ? "el que guarda" : "el otro"} → si pierde el que guardaba, no se guarda nada`, async (t) => {
             const otra = (await ana.post("/tareas", { titulo: "Revisar el presupuesto del mes" })).body.datos;

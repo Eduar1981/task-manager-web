@@ -158,25 +158,64 @@ async function cerrarSiSigueEnCurso(id, condicionExtra, conexion) {
     return resultado.affectedRows === 1 ? conCiclo(await buscarPorId(id, conexion), conexion) : null;
 }
 
+const VENCIDA = "AND inicio + INTERVAL duracion_planeada_segundos SECOND <= NOW()";
+
+/**
+ * Cierra la sesión `id` en su propia transacción, con el orden de bloqueo de todo el proyecto
+ * (SDD §4.6): primero la TAREA y después la SESIÓN, como iniciar, completar y eliminar.
+ * `id` y `tareaId` se leen ANTES, fuera de la transacción: dentro, la primera consulta ya bloquea
+ * (un SELECT normal seguido de un FOR UPDATE es el patrón que da 1020). Ya con los dos bloqueos
+ * se vuelve a comprobar que siga en curso (y `condicionExtra`, por ejemplo vencida). Si otra
+ * petición la cerró mientras tanto, no es un error: devuelve false y no cambia nada.
+ * La tarea se bloquea por id, esté completada o eliminada: su estado no cambia nada aquí.
+ * @returns {Promise<boolean>} true si esta llamada la cerró
+ */
+async function cerrarConBloqueos(id, tareaId, usuarioId, condicionExtra = "") {
+    const conexion = await pool.getConnection();
+    try {
+        await conexion.beginTransaction();
+        await conexion.execute("SELECT id FROM tareas WHERE id = ? AND usuario_id = ? FOR UPDATE", [tareaId, usuarioId]);
+        const [sigue] = await conexion.execute(
+            `SELECT id FROM sesiones_pomodoro WHERE id = ? AND resultado = 'en_curso'${condicionExtra && " " + condicionExtra} FOR UPDATE`, [id]);
+        let cerro = false;
+        if (sigue.length === 1) {
+            const [resultado] = await conexion.execute(`UPDATE sesiones_pomodoro SET ${SET_TERMINAR} WHERE id = ?`, [id]);
+            cerro = resultado.affectedRows === 1;
+        }
+        await conexion.commit();
+        return cerro;
+    } catch (error) {
+        await conexion.rollback();
+        throw error;
+    } finally {
+        conexion.release();
+    }
+}
+
 // ---------- Operaciones ----------
 
 /**
  * RN-09: cierra el pomodoro VENCIDO del usuario (más tiempo en curso que su duración planeada)
  * como completado, con la duración planeada de su copia (1500 s con los de fábrica, 3000 s si
  * se inició con 50 min) y fin = inicio + esa duración. Se llama al empezar cada operación de pomodoros.
- * Primero se busca cuál es (para poder decir cuál se cerró, meta.cerrado) y luego se cierra
- * por id repitiendo las condiciones: si dos peticiones llegan a la vez, solo una lo cierra.
+ * Primero se busca cuál es, sin transacción ni bloqueos (para poder decir cuál se cerró,
+ * meta.cerrado). Solo si hay uno vencido se abre la transacción: GET /pomodoros/activo se
+ * consulta seguido y, sin vencido, no bloquea nada. Se cierra con cerrarConBloqueos (primero
+ * la tarea, después la sesión, SDD §4.6), repitiendo las condiciones: si dos peticiones llegan
+ * a la vez, solo una lo cierra y la otra sigue normal, sin error.
  * @returns {Promise<Sesion|null>} la sesión que se cerró ahora, o null
  */
-export async function cerrarVencidos(usuarioId, conexion = pool) {
-    const [filas] = await conexion.execute(
-        `SELECT id FROM sesiones_pomodoro
-         WHERE usuario_id = ? AND resultado = 'en_curso' AND estado = 'activo'
-           AND inicio + INTERVAL duracion_planeada_segundos SECOND <= NOW()`,
+export async function cerrarVencidos(usuarioId) {
+    const [filas] = await pool.execute(
+        `SELECT id, tarea_id FROM sesiones_pomodoro
+         WHERE usuario_id = ? AND resultado = 'en_curso' AND estado = 'activo' ${VENCIDA}`,
         [usuarioId],
     );
     if (filas.length === 0) return null;
-    return cerrarSiSigueEnCurso(filas[0].id, "AND inicio + INTERVAL duracion_planeada_segundos SECOND <= NOW()", conexion);
+    const { id, tarea_id: tareaId } = filas[0];
+    const cerro = await cerrarConBloqueos(id, tareaId, usuarioId, VENCIDA);
+    // Se lee después del COMMIT, ya sin bloqueos ni transacción.
+    return cerro ? conCiclo(await buscarPorId(id)) : null;
 }
 
 /**
@@ -344,26 +383,7 @@ export async function terminar(usuarioId, uuid) {
     const { id, tarea_id: tareaId } = filas[0];
     if (filas[0].resultado !== "en_curso") return { error: ERROR.YA_TERMINADA };
 
-    const conexion = await pool.getConnection();
-    let cerrada;
-    try {
-        await conexion.beginTransaction();
-        await conexion.execute("SELECT id FROM tareas WHERE id = ? AND usuario_id = ? FOR UPDATE", [tareaId, usuarioId]);
-        const [sigue] = await conexion.execute(
-            "SELECT id FROM sesiones_pomodoro WHERE id = ? AND resultado = 'en_curso' FOR UPDATE", [id]);
-        if (sigue.length === 0) {
-            await conexion.rollback();
-            return { error: ERROR.YA_TERMINADA };
-        }
-        const [resultado] = await conexion.execute(`UPDATE sesiones_pomodoro SET ${SET_TERMINAR} WHERE id = ?`, [id]);
-        cerrada = resultado.affectedRows === 1;
-        await conexion.commit();
-    } catch (error) {
-        await conexion.rollback();
-        throw error;
-    } finally {
-        conexion.release();
-    }
+    const cerrada = await cerrarConBloqueos(id, tareaId, usuarioId);
     // Se lee después del COMMIT, ya sin bloqueos ni transacción.
     return cerrada ? { sesion: await conCiclo(await buscarPorId(id)) } : { error: ERROR.YA_TERMINADA };
 }
