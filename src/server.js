@@ -3,18 +3,22 @@
 // y se queda corriendo hasta que se detiene el proceso.
 
 import { env } from "./config/env.js";
-import { revisarBase, revisarCompatibilidad } from "./config/db.js";
+import { pool, revisarBase, revisarCompatibilidad } from "./config/db.js";
 import app from "./app.js";
 import { programarLimpiezaDemos } from "./helpers/limpieza-demos.js";
+import { prepararCierre } from "./helpers/cierre.js";
 
 // El puerto sale de la variable de entorno PORT (Hostinger asigna el suyo);
 // si no existe, se usa 3000 en local. config/env.js ya lo validó.
 const { PORT } = env;
 
+/** La función que detiene la limpieza de demos, si se programó (DEMO_ACTIVA=true). */
+let detenerLimpieza = null;
+
 // En Express 5, app.listen llama a esta función TAMBIÉN cuando falla
 // (por ejemplo, puerto ocupado) y le pasa el error como primer argumento.
 // Si no se revisa, se imprime "Servidor funcionando" aunque no lo esté.
-app.listen(PORT, async (error) => {
+const servidor = app.listen(PORT, async (error) => {
     if (error) {
         if (error.code === "EADDRINUSE") {
             console.error(`El puerto ${PORT} ya está en uso por otro programa.`);
@@ -37,7 +41,7 @@ app.listen(PORT, async (error) => {
         console.error("Mientras tanto, la API responde 503 (servicio no disponible).");
         // La limpieza de demos se programa igual: falla, lo registra y vuelve a intentar en
         // 15 minutos, cuando la base ya puede estar encendida.
-        programarLimpiezaDemos();
+        detenerLimpieza = programarLimpiezaDemos();
         return;
     }
 
@@ -53,5 +57,17 @@ app.listen(PORT, async (error) => {
 
     // Iteración 9, ADR-022: borra las cuentas demo vencidas al arrancar y cada 15 minutos.
     // Solo con DEMO_ACTIVA=true; con la demo apagada no hace nada.
-    if (programarLimpiezaDemos()) console.log("Limpieza de cuentas demo vencidas: al arrancar y cada 15 minutos.");
+    detenerLimpieza = programarLimpiezaDemos();
+    if (detenerLimpieza) console.log("Limpieza de cuentas demo vencidas: al arrancar y cada 15 minutos.");
 });
+
+// Cierre ordenado (helpers/cierre.js): Hostinger manda SIGTERM al reiniciar o desplegar; Ctrl+C
+// en la terminal manda SIGINT. «once»: si llega otra igual mientras cierra, Node cierra en seco,
+// que es lo que se espera de un segundo Ctrl+C.
+const cerrar = prepararCierre({
+    servidor,
+    detenerLimpieza: () => detenerLimpieza?.() ?? null,
+    cerrarBase: () => pool.end(),
+});
+process.once("SIGTERM", () => cerrar("SIGTERM"));
+process.once("SIGINT", () => cerrar("SIGINT"));

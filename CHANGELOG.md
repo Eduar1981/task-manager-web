@@ -11,6 +11,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - `database/usuario-app.sql` decía `CAMBIA_ESTA_CLAVEs` (con una «s» de más, desde la etapa 6). Ahora dice `CAMBIA_ESTA_CLAVE`, el mismo marcador que piden sus instrucciones y el README.
 
 #### Agregado
+- **Cierre ordenado con SIGTERM** (`helpers/cierre.js`, SDD 1.33):
+  - Hostinger manda SIGTERM al reiniciar o desplegar, y Ctrl+C manda SIGINT;
+  - el servidor deja de aceptar conexiones, termina las peticiones en curso (también las de keep-alive), detiene la limpieza de demos esperando la vuelta en curso y cierra el pool;
+  - con un máximo de 10 s: después corta las conexiones y sale con código 1;
+  - `programarLimpiezaDemos()` devuelve ahora un `detener()` que espera la vuelta en curso;
+  - prueba `cierre.test.js` (9), con un servidor HTTP real y con `src/server.js` arrancado contra `task_manager_test`.
 - Prueba `repositorio.test.js`: `usuario-app.sql` solo trae el marcador; Git no sigue `.env`, `*.local.sql`, registros ni respaldos `.bak`; `.env.example` no trae secretos.
 
 ### Cambiado — La app se llama «Enfoque» y tiene logo nuevo (2026-12-29)

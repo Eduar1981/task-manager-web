@@ -56,14 +56,24 @@ export async function limpiarDemosVencidas(borrar = Demo.borrarVencidas) {
  * Programa la limpieza: una vuelta ya y después cada `cadaMs`. Con la demo apagada no hace nada.
  * @param {{activa?: boolean, cadaMs?: number, limpiar?: () => Promise<unknown>}} [opciones]
  *   los valores por defecto son los de producción; las pruebas cambian `limpiar`
- * @returns {(() => void) | null} una función para detenerla, o null si la demo está apagada
+ * @returns {(() => Promise<void>) | null} una función para detenerla, o null si la demo está apagada.
+ *   La promesa termina cuando acaba la vuelta que estuviera en curso: así el cierre ordenado
+ *   (helpers/cierre.js) no cierra la base en medio de una transacción.
  */
 export function programarLimpiezaDemos({ activa = env.demo.activa, cadaMs = CADA_MS, limpiar = limpiarDemosVencidas } = {}) {
     if (!activa) return null;
-    limpiar();
-    const reloj = setInterval(limpiar, cadaMs);
+    let vuelta = null;
+    const correr = () => {
+        // limpiar() nunca lanza (lo registra); el catch es por si una prueba pasa otra que sí.
+        vuelta = Promise.resolve(limpiar()).catch(() => {});
+    };
+    correr();
+    const reloj = setInterval(correr, cadaMs);
     // Sin unref(), este reloj solo bastaría para mantener vivo el proceso aunque el servidor ya
     // hubiera cerrado. Con unref() el proceso termina cuando no le queda nada más que hacer.
     reloj.unref();
-    return () => clearInterval(reloj);
+    return async () => {
+        clearInterval(reloj);
+        await vuelta;
+    };
 }
