@@ -21,6 +21,22 @@ La base de Hostinger es MariaDB 12.3.4, que trae `innodb_snapshot_isolation` en 
   - un 1205 sigue en 500.
 
   Sin el cambio, fallan las tres de 409.
+- **`concurrencia.test.js`**, 11 pruebas que fuerzan el cruce:
+  - la prueba bloquea la fila que las peticiones necesitan;
+  - las lanza una por una, cada una cuando ve la anterior detenida en `PROCESSLIST`;
+  - suelta el bloqueo, y MariaDB atiende primero a la primera.
+
+  Los casos con orden se prueban en los dos órdenes:
+  - completar dos veces;
+  - eliminar dos veces;
+  - completar e iniciar;
+  - terminar y completar;
+  - iniciar guardando la configuración general e iniciar otra tarea;
+  - registro con el mismo correo, con y sin una tercera inserción que se deshace.
+
+  Corrido 5 veces seguidas: 11 de 11, con el mismo resultado en cada corrida. Ninguna respuesta es 500.
+- **Hallazgo: interbloqueo entre terminar y completar o eliminar la tarea.** Piden los bloqueos de la sesión (la fila y su índice) en orden contrario. Si `terminar` llega primero, MariaDB lo deshace (1213) y responde 409 «Intenta de nuevo»; la sesión se cierra una sola vez. Corregirlo está por aprobar (SDD §4.6).
+- **Hallazgo: tres inserciones del mismo correo**, si la primera se deshace, terminan en interbloqueo (1213). La que pierde recibe 409 «Intenta de nuevo» en vez del mensaje del correo; nunca 500.
 - **`compatibilidad-base.test.js`**, 11 pruebas:
   - versiones que sirven (10.11.8, 11.4, 12.3) y que no (10.11.7, 10.6, MySQL);
   - variable que falta, conexión en OFF y otro error de la base, con una base simulada;

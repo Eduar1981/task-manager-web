@@ -287,7 +287,8 @@ task-manager-web/
 │   ├── frontend-exportar.test.js # ✅ 11 (1.24) — rango, errores y textos del modal «Exportar tiempos»
 │   ├── zona-horaria.test.js # ✅ 11 — RNF-23 con el proceso en Asia/Tokyo
 │   ├── registro-cerrado.test.js # ✅ 9 — RF-53: 403, configuración pública y valor por defecto según NODE_ENV
-│   └── compatibilidad-base.test.js # ✅ 9 — RNF-25: versión mínima, MySQL, variable que falta, ON en cada conexión
+│   ├── compatibilidad-base.test.js # ✅ 9 — RNF-25: versión mínima, MySQL, variable que falta, ON en cada conexión
+│   └── concurrencia.test.js # ✅ 9 — §4.6: peticiones que se cruzan de verdad sobre los mismos datos, en los dos órdenes
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
 ├── .env.example             # ✅ Plantilla sin secretos (sí se sube)
@@ -667,6 +668,13 @@ En los cuatro casos el servidor **se detiene** (código 1), igual que con una va
 
 **Regla de las transacciones:** dentro de una transacción, **primero se bloquea** (`FOR UPDATE`, `UPDATE`, `INSERT`) **y después se lee**. El único `SELECT` normal dentro de una transacción está en `terminarEnCursoDeTarea` (`buscarPorId` y `conCiclo`), y después solo se cambia la fila de la tarea, que la misma transacción ya había bloqueado. La hora de corte de la limpieza (paso 4) sale de `SELECT NOW()`, que no lee tablas.
 
+**Interbloqueo conocido (encontrado con `concurrencia.test.js`):**
+- `terminar` (un `UPDATE` suelto) toma primero la fila de la sesión por su `id` y después su índice `(tarea_id, resultado)`.
+- Completar o eliminar la tarea, en `terminarEnCursoDeTarea`, toma el índice y después la fila.
+- Si `terminar` llega primero y el otro justo detrás, MariaDB deshace `terminar` (1213) y responde 409 «Intenta de nuevo».
+
+La sesión se cierra una sola vez y no se pierde nada. No depende de `innodb_snapshot_isolation`. Corregirlo exige que `terminar` siga el orden «primero la tarea, después la sesión»: está por aprobar.
+
 **Si aun así llega un 1020 o un 1213**, la API responde **409** «Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.» (§8). No hay reintento automático: se decide si los logs muestran que hace falta.
 
 **Collation.** Todas las tablas declaran `utf8mb4_unicode_ci` y no dependen del valor por defecto de la base. MariaDB 11.5 y posteriores usan por defecto `utf8mb4_uca1400_ai_ci`: al crear la base en hPanel se revisa con `SELECT @@collation_database`.
@@ -822,6 +830,12 @@ REGISTRO_ABIERTO=true
   - **Ciclo (RN-12):** con 3 completados hoy, el siguiente es `numero_en_ciclo = 4` y al completarlo trae `descanso_minutos = 15`; el siguiente vuelve a 1. Un completado con `inicio` de ayer no cuenta, y los interrumpidos tampoco.
   - **Configuración (1.20, ADR-021):** prioridad tarea > usuario > fábrica; «Solo esta tarea» no cambia las demás; «Todas mis tareas» respeta las que tienen valores propios y quita los de la tarea desde la que se abrió; un 409 al iniciar no deja la configuración guardada; los límites (0, 121, 2,5, texto, el ciclo en 1 y en 11) responden 400 sin crear la sesión; **cambiar la configuración con un pomodoro en curso no mueve su `fin_planeado`**; el cierre de un vencido con 50 min usa 3000 s; y el ciclo con dos tareas de ciclos 4 y 2 da el ejemplo de ADR-021. Las pruebas que hoy usan 1500 s y el ciclo de 4 siguen valiendo con los valores de fábrica. **En la base** (script de verificación sobre `task_manager_test`): el CHECK rechaza cada caso con **una sola** columna vacía (4 casos por tabla), cada valor fuera de rango (0, 121, 61, el ciclo en 1 y en 11) y acepta las cuatro vacías y las cuatro llenas; las sesiones de antes de la migración quedan con 300, 900 y 4. `restablecer` deja las cuatro columnas de la tarea en NULL.
   - **Zona horaria (RNF-23, §4.5):** `exportar.test.js` corre con `process.env.TZ = "UTC"`; un archivo aparte (`zona-horaria.test.js`) repite lo esencial con `Asia/Tokyo`, porque cada archivo de pruebas es un proceso propio. *(Comprobado en la 1.19: Node 24 sí aplica un cambio de `process.env.TZ` en caliente; `sesion-pomodoro.test.js` cambia a `Asia/Tokyo` dentro del mismo archivo.)*
+  - **Concurrencia forzada (1.26, §4.6), `concurrencia.test.js`:** dos peticiones lanzadas con `Promise.all` pueden cruzarse o no. Aquí el cruce se fuerza:
+    1. la prueba abre su propia transacción y bloquea la fila que las dos necesitan;
+    2. lanza las peticiones **una por una**, cada una cuando ve la anterior detenida en `information_schema.PROCESSLIST` (el usuario de la app ve sus propias conexiones sin el permiso PROCESS);
+    3. suelta el bloqueo, y MariaDB atiende primero a la primera.
+
+    Cada caso con orden se prueba en los dos órdenes, y ninguna respuesta puede ser 500. Casos: completar dos veces, eliminar dos veces, completar e iniciar, terminar y completar, iniciar guardando la configuración general e iniciar otra tarea, y registro con el mismo correo (con y sin una tercera inserción que se deshace). Corrido 5 veces seguidas sin fallas; cada corrida dio el mismo resultado.
   - **Errores de la base:** un CHECK que falla en MariaDB llega con `errno` **4025**, pero `mysql2` le pone el `code` de MySQL `ER_INNODB_AUTOEXTEND_SIZE_OUT_OF_RANGE`, que es otro error. Las pruebas y el código lo reconocen por `errno`, nunca por `code`.
   - **Pie fijo (RF-48):** prueba guiada en DevTools a 360 × 640 con un pomodoro en curso: bajar hasta el final y comprobar que la última tarea y la paginación se ven completas, y recorrer la lista con Tab sin que el foco quede debajo de la barra.
 
