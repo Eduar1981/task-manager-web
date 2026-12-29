@@ -5,6 +5,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+Nada todavía.
+
+## [1.0.0] - 2026-12-29
+
+Primera versión para producción (Hostinger, `https://enfoque.shonnatech.com`). Aún sin etiqueta Git: se crea al desplegar.
+
+- **La app se llama «Enfoque»** y tiene logo nuevo (guía 1.21).
+- **Lista para producción:** MariaDB exigida (10.11.8 o superior), registro cerrado por variable, demo con cuenta temporal (apagada por defecto), sesión que se renueva con el uso, cierre ordenado con SIGTERM y guía de despliegue (`docs/despliegue-hostinger.md`).
+- `package.json` en **1.0.0** (`/api/v1/salud` la informa). `npm test`: 537 de 537. `npm audit`: 0 vulnerabilidades.
+
 ### Revisión final antes de la 1.0.0 (2026-12-29)
 
 #### Cambiado
@@ -313,6 +323,8 @@ Decisiones de Eduar del 2026-12-28 para publicar: rama `produccion` para despleg
 - En el celular no cambian. Siguen igual: 4 s, ✕, máximo 3, y el clic pasa a la página fuera del aviso.
 - `sw.js` v6, para que el navegador no siga con el `estilos.css` guardado en caché.
 - **Medido** en Chrome sin cabeza contra `task_manager_test` a 360, 640, 700, 768, 1023, 1024, 1280 y 1920 px, con el saludo y con «Descargaste 12 sesiones en tiempos-….csv.»: desde 1024 px, 0 px de botones tapados. Con 3 avisos y un pomodoro en curso, ninguno toca la barra ni la tarjeta, y el clic al lado y entre avisos llega a la página. Sin errores de JavaScript.
+
+## Versiones anteriores (0.1.0 a 0.9.0)
 
 ### Iteración 11 — Pomodoro (versión 0.9.0, 2026-12-28; iniciada el 2026-12-21)
 

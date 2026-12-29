@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.17 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.18 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -19,6 +19,7 @@
 | 1.8 | 2026-12-19 | Iteración 6 implementada y verificada (base de datos); `dotenv` reemplazado por `process.loadEnvFile()` (ADR-018) | RNF-02, RNF-03, RNF-12 |
 | 1.9 | 2026-12-19 | **Cierre de la iteración 6** (versión 0.6.0) | RNF-02, RNF-03, RNF-12 |
 | 1.17 | 2026-12-28 | **Cierre de la iteración 11** (versión 0.9.0): exportación de tiempos y avisos arriba (guía 1.16). Se quita la «prueba real de 7 min», que no ocurrió: la base real muestra un pomodoro completado de 1500 s el 2026-12-28 | RF-34, RF-40 a RF-52, RNF-21 a RNF-24 |
+| 1.18 | 2026-12-29 | Iteración 9 retomada el 2026-12-28 (preparación para Hostinger): lo hecho hasta la **versión 1.0.0** (sin etiqueta: se crea al desplegar) y lo que falta en Hostinger. La app pasa a llamarse «Enfoque» (`enfoque.shonnatech.com`) | RNF-05, RNF-25, RNF-26 |
 | 1.16 | 2026-12-26 | Iteración 11: paso 3 hecho (interfaz, partes A y B, aprobadas por Eduar) y paso 4 programado (exportación, por probar). Versión 0.9.0 preparada | RF-38, RF-40 a RF-52, RNF-21 a RNF-24 |
 | 1.15 | 2026-12-21 | **Iteración 11 (pomodoro) iniciada**, antes de la 10 y la 9 (orden decidido por Eduar). Paso 1: requisitos, diseño y mockups | RF-13, RF-16, RF-40 a RF-49, RN-07 a RN-12, RNF-21 a RNF-23 |
 | 1.14 | 2026-12-21 | Iteración 9 **en pausa** por decisión de Eduar: la app sigue en local por ahora | RNF-05 |
@@ -55,7 +56,7 @@
 | 8 | Pruebas automáticas | ✅ | 2026-12-19 | — | 2026-12-19 | 0.8.0 |
 | 11 | Pomodoro | ✅ | 2026-12-21 | Por definir (PA-06) | 2026-12-28 | 0.9.0 |
 | 10 | Cierre y documentación | ⏳ | — | Por definir (PA-06) | — | 0.10.0 |
-| 9 | Producción en Hostinger | ⏸️ En pausa | 2026-12-21 | Por definir (PA-06) | — | 1.0.0 |
+| 9 | Producción en Hostinger | 🔄 Preparada en local; falta subir | 2026-12-21 | Por definir (PA-06) | — | 1.0.0 |
 
 **Avance:** 11 de 12 iteraciones cerradas (0 a 4, 5A, 5B, 6, 7, 8 y 11). Sigue la 10.
 
@@ -280,13 +281,13 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 
 ---
 
-## ⏸️ Iteración 9 — Producción en Hostinger (en pausa)
+## 🔄 Iteración 9 — Producción en Hostinger (preparada en local, versión 1.0.0)
 
 **Objetivo:** la app funcionando en la URL pública con HTTPS.
 
-**Requisitos:** RNF-05; SDD §12.2.
+**Requisitos:** RNF-05, RNF-25, RNF-26, RF-53 a RF-59; SDD §12.2; guía [`despliegue-hostinger.md`](despliegue-hostinger.md).
 
-**Inicio:** 2026-12-21. **En pausa desde:** 2026-12-21, por decisión de Eduar: la app sigue en local por ahora.
+**Inicio:** 2026-12-21. **En pausa:** del 2026-12-21 al 2026-12-28, por decisión de Eduar. **Retomada:** 2026-12-28. **Versión:** 1.0.0 (2026-12-29, sin etiqueta todavía). **Fin estimada:** la primera subida a Hostinger, por definir.
 
 **Para retomarla:** el 2026-12-21 Eduar eliminó el subdominio `tareas.shonnatech.com`, que había quedado como sitio PHP ("Próximamente"); en Hostinger no queda nada de Tareas (el DNS aún apunta al servidor, pero ya no responde). Al retomar se crea desde cero: base de datos MySQL en hPanel + `schema.sql` por phpMyAdmin; Web App de Node (revisar si ofrece Node 24, PA-05) con el subdominio asignado desde ella; luego conectarla a GitHub con las variables de producción.
 
@@ -294,13 +295,17 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [x] *(Trasladado de la 5B)* Página 503 y modo mantenimiento: `MANTENIMIENTO=true` en las variables de la Web App y reiniciar (5 pruebas nuevas).
 - [x] Revisión local antes de publicar (estándar de despliegue §2 y §3): `.env` nunca subido, `npm audit` sin vulnerabilidades, sin CDN ni `localhost`, los 97 `import` coinciden exactamente con el nombre de su archivo (Linux distingue mayúsculas).
 - [x] Archivos en minúsculas con guiones (regla del proyecto); `schema.sql` sin el usuario de prueba.
+- [x] *(2026-12-28 y 29, preparación para Hostinger)* Registro cerrado por variable (ADR-023); MariaDB 10.11.8 o superior exigida e `innodb_snapshot_isolation = ON`; 409 en los choques de transacciones; demo con cuenta temporal por visitante, su limpieza (ADR-022) y su interfaz; sesión renovada con el uso (ADR-024).
+- [x] *(2026-12-29)* Nombre «Enfoque» y logo nuevo (guía 1.21); panel del login con tareas y tiempo.
+- [x] *(2026-12-29, revisión final)* Cierre ordenado con SIGTERM; limpieza en pausa durante el mantenimiento; `CAMBIA_ESTA_CLAVE` corregido; prueba de la caché del Service Worker; ensayo de producción en un clon limpio (`npm ci --omit=dev`, `NODE_ENV=production` contra `task_manager_test`); `npm audit` sin vulnerabilidades; historial desde `9201ad6` revisado; guía de despliegue con el orden corregido del mantenimiento; versión 1.0.0. `npm test`: 537 de 537.
 
 **Pendiente**
 - [ ] PA-05: confirmar que la Web App ofrece Node.js 24.
 - [ ] BD de producción y `schema.sql`; Web App conectada al repositorio; variables de producción (secretos nuevos).
-- [ ] `trust proxy`, dominio o subdominio y SSL.
-- [ ] Cron de depuración de `log_accesos` (12 meses).
-- [ ] Respaldo, registro en `despliegues.md` y etiqueta `v1.0.0`.
+- [ ] Subdominio `enfoque.shonnatech.com` y SSL (`trust proxy` ya se activa solo con `NODE_ENV=production`).
+- [ ] Cron de depuración de `log_accesos` (12 meses): falta el script.
+- [ ] Permisos del usuario de la base en Hostinger (DELETE solo si se enciende la demo).
+- [ ] Respaldo, registro en `despliegues.md` y etiqueta `v1.0.0` (al desplegar).
 
 **Criterio de salida:** la app funciona en la URL pública.
 

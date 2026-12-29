@@ -52,7 +52,7 @@ Aprender a trabajar con Node.js construyendo un proyecto real, `task-manager-web
 | 6 | Base de datos | MySQL/MariaDB con `mysql2`, consultas preparadas, variables de entorno (`.env`) | Las tareas persisten tras reiniciar el servidor | ✅ Cerrada (2026-12-19), versión 0.6.0 |
 | 7 | Autenticación y seguridad | Registro/login, `bcrypt`, JWT en cookie httpOnly, rutas protegidas, cabeceras de seguridad | Cada usuario solo ve y modifica sus tareas | ✅ Cerrada (2026-12-19), versión 0.7.0 |
 | 8 | Pruebas | Pruebas automáticas con `node:test` + `supertest` | `npm test` pasa en verde | ✅ Cerrada (2026-12-19), versión 0.8.0 |
-| 9 | Producción en Hostinger | BD de producción, Web App Node.js desde GitHub, variables de entorno, dominio/subdominio con SSL | La app funciona en la URL pública | ⏸️ En pausa desde 2026-12-21 (va al final) |
+| 9 | Producción en Hostinger | BD de producción, Web App Node.js desde GitHub, variables de entorno, dominio/subdominio con SSL | La app funciona en la URL pública | 🔄 Retomada el 2026-12-28; versión 1.0.0 lista en local (2026-12-29), falta subir |
 | 10 | Cierre y documentación | README completo, capturas, actualización de SRS/SDD, informe final | Repositorio listo como portafolio | Pendiente (después de la 11) |
 | 11 | Pomodoro | Pomodoro por tarea: tabla `sesiones_pomodoro`, tiempo medido por el servidor, un solo activo por usuario, barra y aviso en la interfaz, tiempo invertido y exportación CSV/JSON | Pruebas de RF-40 a RF-49 en verde y flujo completo en el navegador igual a los mockups P-09 a P-11 | 🔶 En curso desde 2026-12-21 (paso 1: diseño) |
 

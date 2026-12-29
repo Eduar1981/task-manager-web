@@ -48,6 +48,17 @@ describe("Repositorio público", () => {
         assert.doesNotMatch(guia, /[A-Za-z0-9_-]{40,}/);
     });
 
+    it("la versión es la misma en package.json, package-lock.json y el CHANGELOG", () => {
+        const { version } = JSON.parse(leer("package.json"));
+        const lock = JSON.parse(leer("package-lock.json"));
+        assert.equal(lock.version, version);
+        assert.equal(lock.packages[""].version, version);
+        const changelog = leer("CHANGELOG.md");
+        const primera = changelog.match(/^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$/m);
+        assert.equal(primera?.[1], version, "la versión más reciente del CHANGELOG es la de package.json");
+        assert.ok(changelog.indexOf("## [Sin publicar]") < changelog.indexOf(`## [${version}]`));
+    });
+
     it(".env.example no trae secretos: claves vacías o con un texto de ejemplo", () => {
         const lineas = leer(".env.example").split(/\r?\n/);
         const valor = (variable) => lineas.find((l) => l.startsWith(`${variable}=`))?.slice(variable.length + 1);

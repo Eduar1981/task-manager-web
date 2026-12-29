@@ -5,7 +5,7 @@ Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de E
 
 En la interfaz la app se llama **Enfoque** y se publicará en `enfoque.shonnatech.com`. El repositorio, la base de datos, la API y las variables conservan el nombre técnico `task-manager-web`.
 
-> **Estado:** etapa 8 de 10 completada (ver [iteraciones](docs/iteraciones.md)). Cuentas de usuario con login; cada usuario ve y modifica solo sus tareas, guardadas en MySQL/MariaDB; 149 pruebas automáticas (`npm test`). Sigue la salida a producción en Hostinger (etapa 9).
+> **Estado:** versión **1.0.0**, lista para Hostinger y todavía en local (ver [iteraciones](docs/iteraciones.md)). Cuentas con login, tareas con búsqueda, filtros y orden, pomodoro con descansos, alarmas y exportación de tiempos, demo opcional; datos en MariaDB; 537 pruebas automáticas (`npm test`). Sigue la primera subida a Hostinger (iteración 9).
 
 ## Stack
 
