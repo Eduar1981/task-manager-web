@@ -303,7 +303,7 @@ Las versiones futuras son una propuesta: una versión MENOR por iteración (SemV
 - [ ] PA-05: confirmar que la Web App ofrece Node.js 24.
 - [ ] BD de producción y `schema.sql`; Web App conectada al repositorio; variables de producción (secretos nuevos).
 - [ ] Subdominio `enfoque.shonnatech.com` y SSL (`trust proxy` ya se activa solo con `NODE_ENV=production`).
-- [ ] Cron de depuración de `log_accesos` (12 meses): falta el script.
+- [ ] Cron de depuración de `log_accesos` (12 meses): **pendiente, falta el script** (SDD PA-16).
 - [ ] Permisos del usuario de la base en Hostinger (DELETE solo si se enciende la demo).
 - [ ] Respaldo, registro en `despliegues.md` y etiqueta `v1.0.0` (al desplegar).
 

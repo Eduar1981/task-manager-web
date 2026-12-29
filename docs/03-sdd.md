@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.34 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.35 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -47,6 +47,7 @@
 | 1.32 | 2026-12-29 | **La app pasa a llamarse «Enfoque»** y estrena el logo «anillo de enfoque» (guía 1.20, SRS 1.19). Subdominio de producción: **`enfoque.shonnatech.com`** (§12.2). Archivo nuevo `public/img/favicon.svg` (el anillo más grande, para 16 px) y `sw.js` v8 lo guarda para la página sin conexión. No cambian el repositorio, las bases, las rutas de la API, las variables, las cookies ni las claves de `localStorage` (§2.4) | RF-48 |
 | 1.33 | 2026-12-29 | **Cierre ordenado con SIGTERM** (revisión antes de la 1.0.0): `helpers/cierre.js` deja de aceptar conexiones, termina las peticiones en curso (también por keep-alive), detiene la limpieza de demos esperando la vuelta en curso y cierra el pool; con un máximo de 10 s, después corta las conexiones y sale con 1 (§3, §8). `server.js` lo usa con SIGTERM y SIGINT. Prueba `cierre.test.js` (§9) | RNF-05 |
 | 1.34 | 2026-12-29 | **Guía de despliegue** `despliegue-hostinger.md` (§12.2) y **orden corregido del modo mantenimiento**: el anterior no pedía respaldo ni decía cuándo subir el código. Si se sube antes de migrar, el código nuevo usa la base vieja; si se sube después de abrir, el código viejo usa la base nueva. Ahora: respaldo, mantenimiento, migración, código nuevo todavía en mantenimiento, abrir y verificar. Con `MANTENIMIENTO=true` la limpieza de demos no corre (§8) | RNF-05 |
+| 1.35 | 2026-12-29 | **ADR-025** (modo mantenimiento por variable, no por archivo bandera) y **ADR-026** (despliegue desde la rama `produccion`, no desde `main`): las dos excepciones al estándar de despliegue, aprobadas por Eduar (§12.2, §13). **Pendiente anotado:** el script que borra lo de `log_accesos` con más de 12 meses (§4.4, §12.2) | RNF-05, RNF-19 |
 - `models/demo.model.js` (`borrarVencidas()`), el único archivo de `src/` con `DELETE`: hora de corte de `SELECT NOW() - INTERVAL 5 MINUTE`, y en una transacción `sesiones_pomodoro`, `tareas` y `usuarios`, cada `DELETE` con las tres condiciones y `STRAIGHT_JOIN` desde `usuarios` (§4.4, §4.6);
 - `helpers/limpieza-demos.js`: solo con `DEMO_ACTIVA=true`, al arrancar y cada 15 minutos, sin cruzarse consigo misma y con `unref()`; un fallo se deshace, se registra y espera la siguiente vuelta (§8);
 - `server.js` la programa; `app.js` no (§3);
@@ -645,7 +646,7 @@ CREATE TABLE IF NOT EXISTS sesiones_pomodoro (
 | Duplicado con registro inactivo | No aplica en la v1 (no hay usuarios inactivos). Si se agrega en el futuro: ofrecer reactivar (regla por defecto del estándar) |
 | Celular único | No aplica: el sistema no guarda celular |
 | Borrado físico | **Solo las cuentas demo vencidas** (1.29, ADR-022, RN-16): `demo.model.js` borra en una transacción sus `sesiones_pomodoro`, sus `tareas` y la cuenta cuando venció hace más de 5 minutos. Cada `DELETE` exige `es_demo = 1`, `vence_en < corte` y el correo `demo-%@demo.invalid`. `log_accesos` se conserva (no tiene llave foránea). Ningún otro código borra filas: lo vigila `limpieza-demos.test.js` |
-| Retención de `log_accesos` | 12 meses; depuración automática con cron de Hostinger (etapa 9) |
+| Retención de `log_accesos` | 12 meses; depuración automática con cron de Hostinger (etapa 9). **Pendiente:** falta el script (§15, PA-16) |
 | Auditoría de cambios | No se implementa (excepción ADR-012) |
 | Zona horaria | `-05:00` en la conexión (`SET time_zone`) y en las fechas de la API |
 
@@ -974,7 +975,7 @@ Pasos previstos (se confirmarán en la etapa 9 contra el panel real):
 4. Verificar que la app activa `trust proxy` en producción.
 5. Asignar el subdominio **`enfoque.shonnatech.com`** (decidido el 2026-12-29, con el nombre nuevo de la app) desde la Web App y activar SSL. El repositorio sigue siendo `task-manager-web`; el antiguo `tareas.shonnatech.com` ya se eliminó (iteraciones, etapa 9) y no se vuelve a usar.
 6. Verificar `GET /api/v1/salud` y el flujo completo en el navegador.
-7. Programar el cron de depuración de `log_accesos` (más de 12 meses, §4.4).
+7. Programar el cron de depuración de `log_accesos` (más de 12 meses, §4.4). **Pendiente (1.35): el script todavía no existe.** Necesitará `DELETE` sobre `log_accesos` (el usuario de la app no lo tiene) y un cron de Hostinger; ver §15.
 8. Registrar la subida en `despliegues.md` y crear la etiqueta Git de la versión.
 
 ## 13. Decisiones de diseño registradas
@@ -1007,6 +1008,8 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-022](decisiones/ADR-022-borrado-de-cuentas-demo-vencidas.md) | Borrado físico de las cuentas demo vencidas, con sus tareas y pomodoros: la única excepción a la eliminación lógica | Aceptada (2026-12-29) |
 | [ADR-023](decisiones/ADR-023-registro-cerrado-por-variable.md) | Registro de cuentas cerrado por una variable de entorno, cerrado por defecto en producción | Aceptada (2026-12-28) |
 | [ADR-024](decisiones/ADR-024-sesion-renovada-con-el-uso.md) | La sesión se renueva con el uso (2 h sin uso, tope de 12 h desde el inicio); la página la renueva mientras corre un pomodoro o un descanso; la demo no | RNF-26 |
+| [ADR-025](decisiones/ADR-025-mantenimiento-por-variable.md) | Modo mantenimiento con la variable `MANTENIMIENTO` y reinicio, no con archivo bandera (excepción al estándar de despliegue §5.1) | Aceptada (2026-12-29) |
+| [ADR-026](decisiones/ADR-026-despliegue-desde-la-rama-produccion.md) | Despliegue desde la rama `produccion`, que solo recibe etiquetas de `main` (excepción al estándar de despliegue §1) | Aceptada (2026-12-29) |
 
 ## 14. Trazabilidad
 
@@ -1049,6 +1052,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 |---|---|---|---|
 | ~~PA-02~~ | ~~Formato de la API~~ | **Resuelta (2026-12-09):** estándar de APIs completo → ADR-011 | §5 |
 | PA-05 | ¿La Web App de Hostinger ofrece Node.js 24? | — | §12.2, R-06 |
+| PA-16 | **Pendiente (anotado el 2026-12-29):** script que borre los registros de `log_accesos` con más de 12 meses, para un cron de Hostinger. Por decidir: con qué usuario corre (el de la app no tiene `DELETE`) y cada cuánto. Puede esperar a después de la primera subida: la tabla tarda meses en llegar a esa edad | Script en `scripts/` + cron / procedimiento manual en phpMyAdmin cada mes | §4.4, §12.2, RNF-19 |
 | ~~PA-13~~ | ~~Token CSRF~~ → **Resuelta (2026-12-09):** sí, token firmado (ADR-014). Texto original: **Token CSRF.** El estándar de APIs §6 pide un token CSRF en las peticiones que modifican datos cuando la sesión va en una cookie. El SDD confía en `SameSite=Strict` + API solo JSON, que ya bloquea CSRF en los navegadores actuales. ¿Se agrega el token? | **A.** Agregar el token CSRF (cumple el estándar; un poco más de código en `api.js` y un middleware). **B.** Solo `SameSite=Strict` y registrar la excepción como ADR | §6, etapa 7 |
 
 PA-01 y PA-04 (resueltas → ADR-010 y ADR-012) están en `02-srs.md` §9.

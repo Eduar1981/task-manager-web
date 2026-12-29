@@ -5,7 +5,7 @@
 | 1.0 | 2026-12-29 | Por revisar con el panel real | Eduar Corrales — Shonna Tech |
 
 **Para quién:** quien sube la app a producción (hoy, Eduar).
-**Relacionado con:** SDD §12.2 (entornos), §7 (variables), ADR-022 (limpieza de demos), ADR-023 (registro cerrado), ADR-024 (sesión), `despliegues.md` (registro) y el estándar de despliegue de Shonna Tech.
+**Relacionado con:** SDD §12.2 (entornos), §7 (variables), ADR-022 (limpieza de demos), ADR-023 (registro cerrado), ADR-024 (sesión), ADR-025 (mantenimiento por variable), ADR-026 (rama `produccion`), `despliegues.md` (registro) y el estándar de despliegue de Shonna Tech.
 
 Algunos pasos dependen del panel de Hostinger y se confirmarán la primera vez. Están marcados con **(confirmar en hPanel)**.
 
@@ -17,7 +17,7 @@ Algunos pasos dependen del panel de Hostinger y se confirmarán la primera vez. 
 |---|---|
 | Dirección | `https://enfoque.shonnatech.com` |
 | Servidor | Web App Node.js de Hostinger, conectada al repositorio `Eduar1981/task-manager-web` en GitHub |
-| Rama que se despliega | `produccion` (decisión de Eduar del 2026-12-28: `main` es la rama de trabajo). Se actualiza desde `main` solo cuando una versión está lista y etiquetada |
+| Rama que se despliega | `produccion` (ADR-026: `main` es la rama de trabajo). Solo recibe versiones etiquetadas de `main`, con `git merge --ff-only` |
 | Node.js | 24 (`engines` en `package.json`). **(confirmar en hPanel: PA-05)** |
 | Base de datos | MariaDB de Hostinger (12.3). La app exige 10.11.8 o superior y no funciona con MySQL: si la base no sirve, lo explica en el log y no arranca |
 | Instalación de dependencias | `npm ci --omit=dev` (solo las de producción, exactamente las de `package-lock.json`) |
@@ -111,7 +111,7 @@ Antes de cada actualización, en local:
    En los dos casos la gente ve errores.
 3. **El mantenimiento no detenía todo.** Las peticiones recibían 503, pero la limpieza de demos seguía borrando cada 15 minutos, también durante la migración. Se corrigió en el código el 2026-12-29: con `MANTENIMIENTO=true` la limpieza no se programa.
 
-**El orden correcto.** El código nuevo solo arranca con la base ya migrada, y nadie lo usa hasta que todo está listo:
+**El orden correcto** (con la variable `MANTENIMIENTO`, no con archivo bandera: ADR-025). El código nuevo solo arranca con la base ya migrada, y nadie lo usa hasta que todo está listo:
 
 | # | Paso | Cómo se comprueba |
 |---|---|---|
@@ -174,6 +174,6 @@ Ensayo local del 2026-12-29: clon limpio, `npm ci --omit=dev` y `NODE_ENV=produc
 | Tema | Estado |
 |---|---|
 | **Permisos del usuario de la base** | Por decidir en Hostinger. La app necesita `SELECT`, `INSERT` y `UPDATE`. Necesita `DELETE` solo si se enciende la demo (la limpieza borra demos vencidas, ADR-022). hPanel suele dar todos los permisos al usuario que crea **(confirmar en hPanel si se pueden limitar)** |
-| **Depuración de `log_accesos`** (más de 12 meses, SDD §4.4) | No hay script todavía. Necesita `DELETE` sobre `log_accesos` y un cron de Hostinger. Puede esperar: la tabla tarda meses en crecer |
+| **Depuración de `log_accesos`** (más de 12 meses, SDD §4.4, **PA-16**) | **Pendiente:** no hay script todavía. Necesita `DELETE` sobre `log_accesos` y un cron de Hostinger. Puede esperar: la tabla tarda meses en crecer |
 | **Node 24 en Hostinger** (PA-05) | Confirmar en hPanel al crear la Web App |
 | **Si despliega solo al recibir un push** | Confirmar en hPanel. Cambia el paso 4 de §4.2: con despliegue automático, el `git push` a `produccion` **es** el despliegue |

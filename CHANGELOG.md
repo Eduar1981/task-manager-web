@@ -5,7 +5,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
-Nada todavía.
+### Documentación — Excepciones al estándar de despliegue (2026-12-29)
+
+- **ADR-025:** el modo mantenimiento se queda con la variable `MANTENIMIENTO` y un reinicio, no con el archivo bandera del estándar (§5.1). Un archivo subido a mano desaparecería al desplegar el código nuevo desde GitHub, en medio de la actualización. Consecuencia: nadie entra a probar durante el mantenimiento; el arranque se comprueba en el log.
+- **ADR-026:** se despliega desde la rama `produccion`, que solo recibe etiquetas de `main` con `git merge --ff-only`, no desde `main` como pide el estándar (§1): `main` es la rama de trabajo.
+- **Pendiente anotado (SDD PA-16):** el script que borra los registros de `log_accesos` con más de 12 meses, para un cron de Hostinger. Falta decidir con qué usuario corre, porque el de la app no tiene `DELETE`.
+- SDD 1.35 (§4.4, §12.2, §13, §15), `despliegue-hostinger.md` e iteraciones los enlazan.
 
 ## [1.0.0] - 2026-12-29
 
