@@ -10,7 +10,8 @@
 // archivos viejos.
 //
 // Vive en la raíz (/sw.js) para poder atender todas las direcciones del sitio.
-// Al cambiar la lista de archivos, sube VERSION: así se borra la copia anterior.
+// Al cambiar la lista de archivos O alguno de ellos, sube VERSION: así se borra la copia anterior.
+// tests/service-worker.test.js guarda la huella de cada versión y falla si se olvida.
 
 const VERSION = "tareas-sin-conexion-v8"; // v8 (guía 1.20): logo y favicon de Enfoque
 const PAGINA_SIN_CONEXION = "/errores/sin-conexion.html";

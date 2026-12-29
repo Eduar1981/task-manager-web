@@ -22,6 +22,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
   - `programarLimpiezaDemos()` devuelve ahora un `detener()` que espera la vuelta en curso;
   - prueba `cierre.test.js` (9), con un servidor HTTP real y con `src/server.js` arrancado contra `task_manager_test`.
 - **Comprobado: quien abre «/» sin haber entrado nunca llega al login**, no a «Tu sesión expiró». Ya funcionaba (`paginas-privadas.js`: sin cookie `token`, 303 a `login.html`); se revisó con curl y en Chrome con un perfil nuevo, sin cookies ni Service Worker. La página 401 solo sale con una cookie de sesión vencida o alterada. Prueba nueva en `seguridad.test.js`: con búsqueda en la URL y con solo la cookie CSRF.
+- **Caché del Service Worker:** se revisó y sigue en v8 a propósito. La v8 entró en el mismo commit que cambió el logo, el favicon, `estilos.css` y la página sin conexión, y desde entonces ninguno de los archivos que guarda cambió (el panel del login no se guarda). Prueba nueva `service-worker.test.js`: guarda la huella (SHA-256) de esos archivos por versión y falla si alguno cambia sin subir `VERSION`, con el número y la huella que hay que poner.
 - Prueba `repositorio.test.js`: `usuario-app.sql` solo trae el marcador; Git no sigue `.env`, `*.local.sql`, registros ni respaldos `.bak`; `.env.example` no trae secretos.
 
 ### Cambiado — La app se llama «Enfoque» y tiene logo nuevo (2026-12-29)
