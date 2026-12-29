@@ -127,6 +127,36 @@ export async function crear(usuarioId, datos) {
     return buscar(uuid, usuarioId);
 }
 
+/**
+ * Una tarea de ejemplo de la demo (iteración 9), dentro de la transacción de usuario.crearDemo.
+ * Las fechas son relativas a hoy y las calcula la base (CURDATE() y NOW() en hora de Colombia).
+ * Un día NULL deja la fecha vacía: CURDATE() + INTERVAL NULL DAY da NULL.
+ * @param {import("mysql2/promise").PoolConnection} conexion
+ * @param {import("../config/demo.js").TareaDeEjemplo} tarea
+ * @returns {Promise<number>} el id de la tarea
+ */
+export async function crearDeEjemplo(conexion, usuarioId, tarea) {
+    const completada = tarea.completadaHaceDias == null ? 0 : 1;
+    const [resultado] = await conexion.execute(
+        `INSERT INTO tareas (uuid, usuario_id, titulo, descripcion, prioridad, fecha_inicio, fecha_fin_estimada,
+                             completada, completada_en, estado)
+         VALUES (?, ?, ?, ?, ?, CURDATE() + INTERVAL ? DAY, CURDATE() + INTERVAL ? DAY, ?, NOW() - INTERVAL ? DAY, 'activo')`,
+        [randomUUID(), usuarioId, tarea.titulo, tarea.descripcion ?? null, tarea.prioridad, tarea.inicioEnDias,
+            tarea.finEnDias ?? null, completada, tarea.completadaHaceDias ?? null],
+    );
+    return resultado.insertId;
+}
+
+/**
+ * Cuántas tareas tiene el usuario, CONTANDO LAS ELIMINADAS (estado inactivo): siguen ocupando
+ * espacio, y así crear y eliminar en bucle no hace crecer la base (límite de la demo).
+ * @returns {Promise<number>}
+ */
+export async function contarTodas(usuarioId) {
+    const [[{ n }]] = await pool.execute("SELECT COUNT(*) AS n FROM tareas WHERE usuario_id = ?", [usuarioId]);
+    return Number(n);
+}
+
 // ---------- Transacciones (iteración 11, RN-11) ----------
 
 /**

@@ -5,6 +5,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Iteración 9 — Demo, paso 2: la cuenta demo (2026-12-28)
+
+Eduar migró `task_manager` el 2026-12-28 y probó la app; desde ahí el código ya lee `es_demo` y `vence_en`. Sigue la propuesta de la demo aprobada ese día. Sin limpieza ni interfaz todavía.
+
+#### Agregado
+- **Variables `DEMO_ACTIVA`, `DEMO_DURACION`, `DEMO_MAXIMO_ACTIVAS` y `DEMO_POR_IP`**:
+  - por defecto: apagada, 2 h, 50 y 5;
+  - la demo está apagada si la variable falta, en todos los entornos;
+  - un valor inválido detiene el arranque con el motivo;
+  - documentadas en `.env.example`.
+- **`usuario.crearDemo()`:** crea la cuenta «Visitante», con su correo `demo-…@demo.invalid`, sus tareas y sus pomodoros de ejemplo, en **una transacción**.
+  - `vence_en` lo calcula la base.
+  - Es la única función que escribe `es_demo = 1`; `crear()` escribe 0 de forma explícita.
+  - También `contarDemosVigentes()`, `tarea.crearDeEjemplo()`, `tarea.contarTodas()` y `sesiones.crearDeEjemplo()`.
+- **`config/demo.js`:** el nombre, el dominio, el correo inventado y el máximo de 30 tareas.
+- **Una demo vencida recibe 401** «La demo terminó. Puedes empezar otra desde la página de inicio.» en cualquier ruta con sesión, aunque el JWT siga vigente. Se borran las cookies y se registra `sesion_expirada` con el detalle «demo vencida».
+- **El login nunca entra a una demo** (`AND es_demo = 0`).
+- **El registro rechaza `@demo.invalid`** (400 en `correo`).
+- **`GET /auth/me` agrega `es_demo` y `vence_en`**.
+- **`cuenta-demo.test.js`**, 13 pruebas. `auth.test.js` espera los campos nuevos de `/auth/me`. En total pasan 401 pruebas.
+
+#### Documentación
+- `02-srs.md` 1.14: RF-54 y RN-14 nuevos.
+- `03-sdd.md` 1.27: §3, §4.2 y §7.
+- `api.md` 1.13: registro, login y `/auth/me`.
+
 ### Iteración 9 — Preparación para Hostinger: MariaDB exigida e innodb_snapshot_isolation (2026-12-28)
 
 La base de Hostinger es MariaDB 12.3.4, que trae `innodb_snapshot_isolation` en ON; la local 10.11 la trae en OFF. Lo aprobó Eduar el 2026-12-28.

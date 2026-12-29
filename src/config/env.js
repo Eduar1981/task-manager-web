@@ -80,12 +80,30 @@ if (CSRF_SECRET.length < MINIMO_SECRETO || CSRF_SECRET.startsWith("otra_cadena")
 // Se convierte a segundos una sola vez y se usa para el JWT Y para la cookie,
 // así los dos vencen al mismo tiempo (SDD §7).
 const UNIDADES = { s: 1, m: 60, h: 3600, d: 86400 };
-const textoDuracion = process.env.JWT_EXPIRES_IN?.trim() || "2h";
-const partes = /^(\d+)([smhd])$/.exec(textoDuracion);
-const SESION_SEGUNDOS = partes ? Number(partes[1]) * UNIDADES[partes[2]] : 0;
-if (!partes || SESION_SEGUNDOS < 60) {
-    errores.push(`JWT_EXPIRES_IN="${textoDuracion}" no es válido. Usa un número y una unidad (s, m, h, d) de mínimo 1 minuto, ej. 2h.`);
+
+/** Duración «número + unidad» (2h, 30m) en segundos, entre un mínimo y un máximo, o registra el error. */
+function leerDuracion(nombre, porDefecto, { minimo, textoMinimo, maximo, textoMaximo }) {
+    const texto = process.env[nombre]?.trim() || porDefecto;
+    const partes = /^(\d+)([smhd])$/.exec(texto);
+    const segundos = partes ? Number(partes[1]) * UNIDADES[partes[2]] : 0;
+    if (!partes || segundos < minimo || (maximo && segundos > maximo)) {
+        const rango = maximo ? `entre ${textoMinimo} y ${textoMaximo}` : `de mínimo ${textoMinimo}`;
+        errores.push(`${nombre}="${texto}" no es válido. Usa un número y una unidad (s, m, h, d) ${rango}, ej. ${porDefecto}.`);
+    }
+    return segundos;
 }
+
+/** Número entero entre un mínimo y un máximo, o registra el error. */
+function leerEntero(nombre, porDefecto, minimo, maximo) {
+    const texto = process.env[nombre]?.trim() || String(porDefecto);
+    const numero = Number(texto);
+    if (!Number.isInteger(numero) || numero < minimo || numero > maximo) {
+        errores.push(`${nombre}="${texto}" no es válido. Debe ser un número entero entre ${minimo} y ${maximo}.`);
+    }
+    return numero;
+}
+
+const SESION_SEGUNDOS = leerDuracion("JWT_EXPIRES_IN", "2h", { minimo: 60, textoMinimo: "1 minuto" });
 
 // Modo mantenimiento (etapa 9, P-08): con MANTENIMIENTO=true la app responde 503 a todo
 // mientras se actualiza. En Hostinger se cambia en las variables de la Web App y se reinicia.
@@ -102,6 +120,19 @@ if (!["true", "false"].includes(textoRegistro)) {
     errores.push(`REGISTRO_ABIERTO="${process.env.REGISTRO_ABIERTO}" no es válido. Usa true o false.`);
 }
 
+// Demo con cuenta temporal por visitante (iteración 9, aprobado por Eduar el 2026-12-28).
+// Apagada por defecto en TODOS los entornos: se enciende a propósito con DEMO_ACTIVA=true.
+//   DEMO_DURACION        cuánto dura cada cuenta demo (2h); el JWT y la cookie vencen a la misma hora.
+//   DEMO_MAXIMO_ACTIVAS  demos vigentes al mismo tiempo (50); con dos clics a la vez puede pasarse por 1 o 2.
+//   DEMO_POR_IP          demos creadas por IP cada hora (5).
+const textoDemo = process.env.DEMO_ACTIVA?.trim().toLowerCase() || "false";
+if (!["true", "false"].includes(textoDemo)) {
+    errores.push(`DEMO_ACTIVA="${process.env.DEMO_ACTIVA}" no es válido. Usa true o false.`);
+}
+const DEMO_SEGUNDOS = leerDuracion("DEMO_DURACION", "2h", { minimo: 300, textoMinimo: "5 minutos", maximo: 86400, textoMaximo: "24 horas" });
+const DEMO_MAXIMO_ACTIVAS = leerEntero("DEMO_MAXIMO_ACTIVAS", 50, 1, 1000);
+const DEMO_POR_IP = leerEntero("DEMO_POR_IP", 5, 1, 100);
+
 // Fallar rápido y claro: sin stack, solo qué corregir (mismo estilo que server.js
 // con el puerto ocupado). Es mejor no arrancar que arrancar con datos malos.
 if (errores.length > 0) {
@@ -117,6 +148,12 @@ export const env = Object.freeze({
     esProduccion: NODE_ENV === "production",
     mantenimiento: textoMantenimiento === "true",
     registroAbierto: textoRegistro === "true",
+    demo: Object.freeze({
+        activa: textoDemo === "true",
+        segundos: DEMO_SEGUNDOS,
+        maximoActivas: DEMO_MAXIMO_ACTIVAS,
+        porIp: DEMO_POR_IP,
+    }),
     db: Object.freeze({ host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }),
     sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS, secretoCsrf: CSRF_SECRET }),
 });

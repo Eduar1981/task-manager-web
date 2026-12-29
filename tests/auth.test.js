@@ -167,7 +167,7 @@ describe("Inicio de sesión (RF-04 a RF-06)", () => {
         const sesion = await entrar(ana.correo, ana.password);
         const r = await sesion.get("/auth/me");
         assert.equal(r.status, 200);
-        assert.deepEqual(r.body.datos, { id: ana.uuid, nombre: "Ana Login", correo: ana.correo });
+        assert.deepEqual(r.body.datos, { id: ana.uuid, nombre: "Ana Login", correo: ana.correo, es_demo: false, vence_en: null });
     });
 });
 

@@ -16,6 +16,7 @@ const MENSAJES = {
     sin_sesion: "Inicia sesión para continuar.",
     expirada: "Tu sesión terminó por inactividad. Inicia sesión de nuevo.",
     invalida: "Tu sesión no es válida. Inicia sesión de nuevo.",
+    demoVencida: "La demo terminó. Puedes empezar otra desde la página de inicio.",
 };
 
 export async function autenticar(req, res, next) {
@@ -40,6 +41,15 @@ export async function autenticar(req, res, next) {
         return responderError(res, 401, MENSAJES.invalida);
     }
 
-    req.usuario = usuario; // { id, uuid, nombre, correo }: id solo para las consultas, nunca se envía
+    // Iteración 9: una demo vencida no entra, aunque su JWT siga vigente y la limpieza todavía no
+    // la haya borrado. El JWT de la demo vence a la misma hora; esto cubre el reloj de la base.
+    if (usuario.demo_vencida) {
+        cerrarSesion(res);
+        await LogAcceso.registrar(req, { evento: LogAcceso.EVENTOS.sesionExpirada, usuarioId: usuario.id, detalle: "demo vencida" });
+        return responderError(res, 401, MENSAJES.demoVencida);
+    }
+    // { id, uuid, nombre, correo, es_demo, vence_en }: id solo para las consultas, nunca se envía.
+    const { demo_vencida: _, ...datos } = usuario;
+    req.usuario = datos;
     next();
 }

@@ -3,6 +3,7 @@
 // Los límites coinciden con la tabla usuarios (SDD §4.2) y serán los del formulario.
 
 import { esObjeto, estaDanado, hayErrores, TEXTO_DANADO } from "./comunes.js";
+import { DOMINIO_DEMO } from "../config/demo.js";
 
 export const LIMITES_CUENTA = {
     nombre: { min: 2, max: 100 },
@@ -33,6 +34,8 @@ function revisarCorreo(valor) {
     const correo = normalizarCorreo(valor);
     if (correo.length > LIMITES_CUENTA.correo.max) return `El correo admite máximo ${LIMITES_CUENTA.correo.max} caracteres.`;
     if (!PATRON_CORREO.test(correo)) return "Escribe un correo válido, ej. ana@correo.com.";
+    // Iteración 9: el dominio de las cuentas demo es solo para ellas (barrera de ADR-022).
+    if (correo.endsWith(`@${DOMINIO_DEMO}`)) return "Ese correo está reservado para la demo. Usa tu propio correo.";
 }
 
 /**

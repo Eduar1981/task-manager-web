@@ -12,6 +12,7 @@ import * as Usuario from "../models/usuario.model.js";
 import * as LogAcceso from "../models/log-acceso.model.js";
 import { responderError, responderExito } from "../helpers/respuestas.js";
 import { cerrarSesion, csrfValido, entregarCsrf, iniciarSesion, NOMBRE_COOKIE_CSRF } from "../helpers/sesion.js";
+import { fechaHoraColombia } from "../helpers/fechas.js";
 
 // RNF-01, SDD §6: costo 12 = 2^12 rondas. Cada intento cuesta ~200 ms: nada para
 // una persona, muchísimo para quien prueba millones de contraseñas robadas.
@@ -31,6 +32,13 @@ const hashFicticio = bcrypt.hash("sin-cuenta-" + Math.random(), COSTO_BCRYPT);
 
 /** Vista pública del usuario: nunca el id interno ni el hash. */
 const aRespuesta = (usuario) => ({ id: usuario.uuid, nombre: usuario.nombre, correo: usuario.correo });
+
+/** /auth/me agrega si es una cuenta demo y cuándo vence (iteración 9), para el aviso de la demo. */
+export const aRespuestaConDemo = (usuario) => ({
+    ...aRespuesta(usuario),
+    es_demo: usuario.es_demo === 1,
+    vence_en: usuario.vence_en ? fechaHoraColombia(usuario.vence_en) : null,
+});
 
 // POST /api/v1/auth/registro — RF-01 a RF-03
 export async function registrar(req, res) {
@@ -90,5 +98,5 @@ export async function salir(req, res) {
 // con una sesión válida pero sin poder guardar nada.
 export async function yo(req, res) {
     if (!csrfValido(req.cookies?.[NOMBRE_COOKIE_CSRF], req.usuario)) entregarCsrf(res, req.usuario);
-    return responderExito(res, { datos: aRespuesta(req.usuario) });
+    return responderExito(res, { datos: aRespuestaConDemo(req.usuario) });
 }

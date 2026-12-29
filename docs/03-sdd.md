@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.26 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.27 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -27,6 +27,13 @@
 | 1.24 | 2026-12-26 | **Iteración 11, paso 4, exportación (por revisar; columnas aprobadas por Eduar el 2026-12-26, ADR-020 aceptada):** `GET /pomodoros` (resumen) y `GET /pomodoros/exportar` (archivo) con su validador del rango (`validarRangoSesiones`, `validarExportar`; un parámetro desconocido es 400, así que no hay forma de pedir los tiempos de otro usuario) (§5). Columnas del CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado`, con **coma decimal**, Minutos con 2 decimales y Horas con 4, redondeados con enteros; la fila de cada sesión sale de `helpers/tiempos.js` y el CSV de `helpers/csv.js`, que protege también los signos con espacios antes (§3, §6). El modelo trae `tarea_completada` para «Estado de la tarea». Modal «Exportar tiempos» (`exportar-tiempos.js` + `utilidades/exportar.js`, §2.4): resumen en vivo, errores en tiempo real con los mismos textos del servidor, descarga con `fetch` + `Blob` y el 401 dentro del modal (`api.js`, opción `avisarSesion`). Pruebas `exportar.test.js` y `frontend-exportar.test.js` (§9). `sw.js` v5 | RF-46, RF-47, RNF-21, RNF-23 |
 | 1.25 | 2026-12-28 | **Iteración 9, preparación para Hostinger, paso 1 (ADR-023):** registro cerrado por la variable `REGISTRO_ABIERTO` (si falta: cerrado en producción, abierto en local y en las pruebas). Nuevo middleware `exigir-registro-abierto.js` (403 antes del límite y del validador), nuevo `controllers/configuracion.controller.js` y ruta pública `GET /api/v1/configuracion` (§5); `login.html` y `registro.html` la consultan. §7 con `MANTENIMIENTO` y `REGISTRO_ABIERTO`. Prueba nueva `registro-cerrado.test.js` | RF-53 |
 | 1.26 | 2026-12-28 | **Iteración 9, preparación para Hostinger (aprobado por Eduar el 2026-12-28):** la app **exige MariaDB 10.11.8 o superior y no funciona con MySQL** (§1, §4.6, §12). Cada conexión fija `innodb_snapshot_isolation = ON` junto a `time_zone`, para que la local 10.11 (OFF por defecto) se comporte como la 12.3 de Hostinger (ON). Al arrancar, `revisarCompatibilidad()` revisa la versión y la variable y, si no sirven, explica qué pasa y detiene el servidor (§4.6, §8). Regla de las transacciones: primero bloquear, después leer (§4.6). Migración `2026-12-28-cuentas-demo.sql`: `es_demo` y `vence_en` en `usuarios`, que todavía ningún código lee (§4.2) | RNF-25 (nuevo) |
+| 1.27 | 2026-12-28 | **Iteración 9, demo, paso 2 (cuenta demo; `task_manager` migrada por Eduar el 2026-12-28):**
+- variables `DEMO_ACTIVA` (apagada por defecto), `DEMO_DURACION`, `DEMO_MAXIMO_ACTIVAS` y `DEMO_POR_IP` (§7);
+- `config/demo.js` con el nombre, el dominio y el máximo de tareas;
+- `usuario.crearDemo()`: la cuenta, sus tareas y sus pomodoros de ejemplo en **una transacción**, la única que escribe `es_demo = 1`;
+- `autenticar.js` rechaza una demo vencida con su propio 401;
+- el login excluye las demos y el registro rechaza `@demo.invalid`;
+- `GET /auth/me` agrega `es_demo` y `vence_en` (§4.2, §5) | RF-54, RN-14 |
 | 1.23 | 2026-12-26 | **Iteración 11, paso 3, parte B de la interfaz (por revisar):** descansos, alarma, avisos del sistema y cuenta regresiva en el título (§2.4). **Reloj en un Web Worker** (`js/utilidades/reloj-fondo.js`): solo manda un «tic» cada 250 ms (1 s con la pestaña oculta) y la página hace el cálculo de siempre; Chrome frena los temporizadores de la página oculta hasta uno por minuto, no los del worker. **Alarma con la Web Audio API y archivos propios** (`public/sonidos/*.wav`, generados por `scripts/generar-sonidos.js`; cambia lo previsto en 1.17, que era sonido sintetizado sin archivo): las 10 repeticiones (cada 3 s, máx. 30 s) se programan de una vez en el reloj del audio. **Una sola pestaña suena:** candado `navigator.locks` + el evento anotado en `localStorage`; responder en cualquiera calla todas por `BroadcastChannel`. El `AudioContext` se crea dentro del primer gesto, y su cambio de estado se publica **al soltar** (si la fila «Sonido bloqueado» desapareciera al presionar, el clic se perdería). Aviso del sistema por el Service Worker (`showNotification`, `requireInteraction`, `notificationclick` trae la pestaña). El aviso se abre con `queueMicrotask` y no con `$nextTick` (que usa `setTimeout`, frenado en segundo plano); «Ahora no» y «Entendido» responden en el store antes de cerrar el diálogo, porque con la pestaña oculta Chrome demora el evento `close`; con la pestaña visible lo envía en el mismo instante del cierre, así que el foco se devuelve justo después. Volumen y «Silenciar» en `localStorage` (`tareas:sonido`). `sw.js` v4 | RF-49, RF-52, RN-10, RNF-24 |
 | 1.22 | 2026-12-26 | **Iteración 11, paso 3, parte A de la interfaz (por revisar):** nuevo `js/utilidades/modales.js`, un solo escuchador para el **cierre de todos los modales con clic por fuera** (RF-38): cada `<dialog>` declara `data-cierre-fuera` («cerrar» o «formulario») y los formularios marcan `data-con-cambios`. Las funciones puras del pomodoro (reloj, desfase, textos, validación y cuerpo del modal) van en `js/utilidades/pomodoro.js` en lugar del `tiempo.js` previsto, y se prueban sin navegador (`frontend-pomodoro.test.js`). **Al llegar a 0 se pide `GET /pomodoros/activo` en vez de `POST /terminar`**: si el reloj del navegador va un poco adelantado, «terminar» guardaría un interrumpido de 1499 s; «activo» solo cierra lo que de verdad venció según el servidor (RN-09). El desfase toma la mitad del viaje de la petición y suma 500 ms porque `ahora` llega en segundos enteros. La hoja inferior sube lo que tape el teclado (`--hueco-teclado`). La barra, la confirmación de «Terminar» y el aviso son una parte más del componente `tareas` (`barraPomodoro()`), igual que `tomarTiempo()`, porque comparten el pie fijo y el manejo del foco | RF-37, RF-38, RF-42, RF-43, RF-48 a RF-51, RN-11 |
 | 1.21 | 2026-12-24 | **Iteración 11, paso 3, backend de la configuración (por revisar):** `GET /tareas/{uuid}/configuracion-pomodoro` agrega **`generales`** (los valores generales del usuario, o `null`): el modal los necesita para el texto «Vuelve a tus valores generales: 30, 5, 15 y 4.» de «Restablecer valores» (ADR-021 §7), y la forma de 1.20 no los traía. El ciclo se calcula en `posicionEnCiclo()`, una función pura del modelo. Pruebas en `configuracion-pomodoro.test.js` (§9) | RF-50, RF-51, RN-12, RN-13 |
@@ -219,6 +226,7 @@ task-manager-web/
 │   ├── config/
 │   │   ├── env.js           # ✅ 4 — Lee y valida PORT y NODE_ENV (BD en la etapa 6)
 │   │   ├── db.js            # ✅ 6 — Pool de conexiones mysql2
+│   │   ├── demo.js          # ✅ 9 (1.27) — Nombre, dominio @demo.invalid, correo inventado y 30 tareas de la demo
 │   │   └── pomodoro.js      # ✅ 11 — Valores de fábrica (25, 5, 15, 4) y límites del pomodoro (ADR-021)
 │   ├── helpers/             # ✅ 2–3
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
@@ -288,6 +296,7 @@ task-manager-web/
 │   ├── zona-horaria.test.js # ✅ 11 — RNF-23 con el proceso en Asia/Tokyo
 │   ├── registro-cerrado.test.js # ✅ 9 — RF-53: 403, configuración pública y valor por defecto según NODE_ENV
 │   ├── compatibilidad-base.test.js # ✅ 9 — RNF-25: versión mínima, MySQL, variable que falta, ON en cada conexión
+│   ├── cuenta-demo.test.js # ✅ 9 (1.27) — RF-54, RN-14: variables DEMO_*, crearDemo en una transacción, demo vencida, login y registro
 │   └── concurrencia.test.js # ✅ 9 — §4.6: peticiones que se cruzan de verdad sobre los mismos datos, en los dos órdenes
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
@@ -388,7 +397,7 @@ erDiagram
 | correo | VARCHAR(150) | No | — | UNIQUE | Correo de inicio de sesión, en minúsculas (RN-02) |
 | password_hash | VARCHAR(255) | No | — | — | Hash bcrypt (RNF-01) |
 | pomodoro_trabajo_minutos, pomodoro_descanso_minutos, pomodoro_descanso_largo_minutos, pomodoro_ciclo | TINYINT UNSIGNED | Sí | NULL | CHECK `chk_usuarios_pomodoro` (ver abajo) | *(1.20, ADR-021)* Configuración **general** del usuario («Todas mis tareas», RF-51). NULL = usa los valores de fábrica |
-| es_demo | TINYINT(1) | No | 0 | CHECK `chk_usuarios_demo`; índice `idx_usuarios_demo (es_demo, vence_en)` | *(1.26, ADR-022 en preparación)* 1 = cuenta temporal de demo. Migración `2026-12-28-cuentas-demo.sql`. **Ningún código la lee todavía** |
+| es_demo | TINYINT(1) | No | 0 | CHECK `chk_usuarios_demo`; índice `idx_usuarios_demo (es_demo, vence_en)` | *(1.26; se usa desde 1.27, RF-54)* 1 = cuenta temporal de demo. Migración `2026-12-28-cuentas-demo.sql`. Solo `usuario.crearDemo()` escribe 1; `usuario.crear()` escribe 0 de forma explícita. `buscarPorUuid` calcula en la base `demo_vencida = (es_demo = 1 AND vence_en <= NOW())` y `autenticar.js` responde 401; `buscarParaLogin` agrega `AND es_demo = 0` |
 | vence_en | DATETIME | Sí | NULL | CHECK `chk_usuarios_demo`: una cuenta real (0) nunca vence; una demo (1) siempre vence | *(1.26)* Hora de Colombia en que vence la demo |
 | estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Los usuarios no se inactivan en la v1; la columna se incluye por el estándar |
 | creado_en | DATETIME | No | CURRENT_TIMESTAMP | — | Fecha de registro |
@@ -716,7 +725,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | POST | `/api/v1/auth/registro` | `{nombre, correo, password}` | 201 usuario | 400, 403 *(registro cerrado, 1.25)*, 409, 429 |
 | POST | `/api/v1/auth/login` | `{correo, password}` | 200 usuario + cookie `token` | 400, 401, 429 |
 | POST | `/api/v1/auth/logout` | — | 200 | 401 |
-| GET | `/api/v1/auth/me` | — | 200 usuario | 401 |
+| GET | `/api/v1/auth/me` | — | 200 usuario, con `es_demo` y `vence_en` *(1.27)* | 401 (también «La demo terminó…», 1.27) |
 | GET | `/api/v1/tareas?completada=&buscar=&orden=&dir=&pagina=&por_pagina=` | — | 200 lista + `meta` | 400, 401 |
 | GET | `/api/v1/tareas/{uuid}` | — | 200 tarea | 401, 404 |
 | POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_inicio?, fecha_fin_estimada?}` | 201 tarea | 400, 401, 403, 413, 415 |
@@ -797,12 +806,22 @@ JWT_EXPIRES_IN=2h
 CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 MANTENIMIENTO=false
 REGISTRO_ABIERTO=true
+DEMO_ACTIVA=false
+DEMO_DURACION=2h
+DEMO_MAXIMO_ACTIVAS=50
+DEMO_POR_IP=5
 ```
 
 - `src/config/env.js` carga `.env` con `process.loadEnvFile()` (ADR-018; si no hay archivo, usa las variables del sistema), las valida y detiene la app con un mensaje claro si falta alguna obligatoria (`DB_USER`, `DB_NAME`). Valores por defecto: `DB_HOST=127.0.0.1`, `DB_PORT=3306`.
 - **Usuario de la base con permisos mínimos** (estándar de seguridad): la app nunca se conecta con `root` (`env.js` lo rechaza). En local, `database/usuario-app.sql` crea `task_manager@localhost` con `SELECT, INSERT, UPDATE` sobre `task_manager` (sin `DELETE`: la eliminación es lógica, ADR-010; sin `CREATE`/`ALTER`/`DROP`: la estructura la crea un administrador con `schema.sql`) y además `DELETE` sobre `task_manager_test` para vaciar tablas en las pruebas. La copia con la contraseña real se hace como `*.local.sql`, que Git ignora. En Hostinger la base y su usuario se crean en hPanel.
 - La cookie `token` debe durar lo mismo que el JWT (`maxAge` calculado a partir de `JWT_EXPIRES_IN`). Si la cookie durara más, el navegador enviaría un token ya vencido; si durara menos, la sesión se cerraría antes de tiempo.
 - **Registro cerrado (1.25, ADR-023):** `REGISTRO_ABIERTO=false` cierra `POST /auth/registro` (403). Si la variable falta, `env.js` la toma como `false` en producción y `true` en local y en las pruebas, para que olvidarla en Hostinger deje el registro cerrado. Cualquier valor distinto de `true` o `false` detiene el arranque.
+- **Demo (1.27, RF-54):**
+  - `DEMO_ACTIVA` (`true`/`false`) está **apagada si falta, en todos los entornos**.
+  - `DEMO_DURACION`: número y unidad, de 5 minutos a 24 horas; por defecto 2 h.
+  - `DEMO_MAXIMO_ACTIVAS`: entero de 1 a 1000; por defecto 50.
+  - `DEMO_POR_IP`: entero de 1 a 100; por defecto 5 por hora.
+  - Un valor inválido detiene el arranque y dice qué corregir. Las duraciones usan la misma función que `JWT_EXPIRES_IN` (`leerDuracion`).
 
 ## 8. Manejo de errores
 

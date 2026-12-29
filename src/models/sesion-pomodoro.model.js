@@ -427,6 +427,21 @@ export async function tiempoInvertido(tareaId, usuarioId) {
     };
 }
 
+/**
+ * Un pomodoro de ejemplo de la demo (iteración 9), dentro de la transacción de usuario.crearDemo:
+ * completado, con la duración de fábrica, hace `haceDias` días a la hora `hora` (hora de Colombia).
+ * @param {import("mysql2/promise").PoolConnection} conexion
+ * @param {{haceDias:number, hora:string}} pomodoro hora como "09:30:00"
+ */
+export async function crearDeEjemplo(conexion, usuarioId, tareaId, { haceDias, hora }) {
+    const segundos = FABRICA.trabajo_minutos * 60;
+    await conexion.execute(
+        `INSERT INTO sesiones_pomodoro (uuid, usuario_id, tarea_id, inicio, duracion_planeada_segundos, fin, duracion_segundos, resultado)
+         VALUES (?, ?, ?, TIMESTAMP(CURDATE() - INTERVAL ? DAY, ?), ?, TIMESTAMP(CURDATE() - INTERVAL ? DAY, ?) + INTERVAL ? SECOND, ?, 'completado')`,
+        [randomUUID(), usuarioId, tareaId, haceDias, hora, segundos, haceDias, hora, segundos, segundos],
+    );
+}
+
 // ---------- Resumen y exportación (RF-46, RF-47) ----------
 
 // `desde` y `hasta` son días de Colombia ya validados ("AAAA-MM-DD", ambos incluidos).
