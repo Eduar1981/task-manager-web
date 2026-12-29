@@ -160,6 +160,17 @@ describe("Páginas privadas (RF-35)", () => {
         }
     });
 
+    it("quien nunca entró llega al login y no a «Tu sesión expiró»: con búsqueda en la URL o con solo la cookie CSRF", async () => {
+        for (const [ruta, cookie] of [["/?buscar=informe&pagina=2", null], ["/", "csrf_token=abc"], ["/index.html", "otra=1"]]) {
+            const pedido = http().get(ruta);
+            if (cookie) pedido.set("Cookie", cookie);
+            const r = await pedido;
+            assert.equal(r.status, 303, `${ruta} ${cookie ?? "sin cookies"}`);
+            assert.equal(r.headers.location, "/login.html");
+            assert.doesNotMatch(r.text ?? "", /Tu sesión expiró/);
+        }
+    });
+
     it("con la sesión vencida o alterada, / muestra la página 401 y borra la cookie", async () => {
         const r = await http().get("/").set("Cookie", "token=abc.def.ghi");
         assert.equal(r.status, 401);

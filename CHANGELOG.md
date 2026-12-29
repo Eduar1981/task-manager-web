@@ -17,6 +17,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
   - con un máximo de 10 s: después corta las conexiones y sale con código 1;
   - `programarLimpiezaDemos()` devuelve ahora un `detener()` que espera la vuelta en curso;
   - prueba `cierre.test.js` (9), con un servidor HTTP real y con `src/server.js` arrancado contra `task_manager_test`.
+- **Comprobado: quien abre «/» sin haber entrado nunca llega al login**, no a «Tu sesión expiró». Ya funcionaba (`paginas-privadas.js`: sin cookie `token`, 303 a `login.html`); se revisó con curl y en Chrome con un perfil nuevo, sin cookies ni Service Worker. La página 401 solo sale con una cookie de sesión vencida o alterada. Prueba nueva en `seguridad.test.js`: con búsqueda en la URL y con solo la cookie CSRF.
 - Prueba `repositorio.test.js`: `usuario-app.sql` solo trae el marcador; Git no sigue `.env`, `*.local.sql`, registros ni respaldos `.bak`; `.env.example` no trae secretos.
 
 ### Cambiado — La app se llama «Enfoque» y tiene logo nuevo (2026-12-29)
