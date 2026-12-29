@@ -269,6 +269,33 @@ describe("Cuándo corre la limpieza", () => {
         assert.equal((await loQueTiene(demo.id)).usuarios, 1);
     });
 
+    it("con MANTENIMIENTO=true el servidor no la programa: se está migrando la base", async () => {
+        // src/server.js de verdad, contra task_manager_test; se cierra con SIGTERM (process.emit, como en cierre.test.js).
+        const arrancar = async (mantenimiento) => {
+            const puerto = 43000 + Math.floor(Math.random() * 2000);
+            const codigo = `
+                await import(${JSON.stringify(new URL("../src/server.js", import.meta.url).href)});
+                for (let i = 0; i < 50; i++) {
+                    try { await fetch("http://127.0.0.1:${puerto}/api/v1/salud"); break; } catch {}
+                    await new Promise((l) => setTimeout(l, 100));
+                }
+                await new Promise((l) => setTimeout(l, 300));
+                process.emit("SIGTERM");`;
+            const variables = { ...process.env, PORT: String(puerto), NODE_ENV: "test", DB_NAME: "task_manager_test", DEMO_ACTIVA: "true", MANTENIMIENTO: String(mantenimiento) };
+            return new Promise((listo) => {
+                execFile(process.execPath, ["--input-type=module", "-e", codigo], { cwd: RAIZ, env: variables, timeout: 20000 },
+                    (error, salida) => listo({ codigo: error?.code ?? 0, salida }));
+            });
+        };
+        const enMantenimiento = await arrancar(true);
+        assert.equal(enMantenimiento.codigo, 0);
+        assert.match(enMantenimiento.salida, /Limpieza de cuentas demo en pausa mientras dure el mantenimiento\./);
+        assert.doesNotMatch(enMantenimiento.salida, /al arrancar y cada 15 minutos/);
+        const normal = await arrancar(false);
+        assert.equal(normal.codigo, 0);
+        assert.match(normal.salida, /Limpieza de cuentas demo vencidas: al arrancar y cada 15 minutos\./);
+    });
+
     it("solo server.js la programa (app.js, que cargan las pruebas, no)", async () => {
         const llamadas = [];
         for (const archivo of await archivosDeSrc()) {

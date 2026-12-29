@@ -12,6 +12,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 - El logo «anillo de enfoque» y la demo quedan aprobados en pantalla por Eduar (guía 1.21).
 
 #### Corregido
+- **En mantenimiento, la limpieza de demos ya no corre.** Con `MANTENIMIENTO=true` las peticiones recibían 503, pero la limpieza seguía borrando demos vencidas cada 15 minutos (con `DEMO_ACTIVA=true`), también mientras se aplicaba una migración. Ahora `server.js` no la programa y lo dice en la consola; vuelve al reiniciar con `false`. Prueba con el servidor real en `limpieza-demos.test.js`.
 - `database/usuario-app.sql` decía `CAMBIA_ESTA_CLAVEs` (con una «s» de más, desde la etapa 6). Ahora dice `CAMBIA_ESTA_CLAVE`, el mismo marcador que piden sus instrucciones y el README.
 
 #### Agregado

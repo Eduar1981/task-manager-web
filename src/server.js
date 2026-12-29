@@ -15,6 +15,18 @@ const { PORT } = env;
 /** La función que detiene la limpieza de demos, si se programó (DEMO_ACTIVA=true). */
 let detenerLimpieza = null;
 
+/**
+ * Programa la limpieza de demos, salvo en mantenimiento: con MANTENIMIENTO=true se está aplicando
+ * una migración y nada debe tocar la base (docs/despliegue-hostinger.md). Vuelve al reiniciar con false.
+ */
+function iniciarLimpieza() {
+    if (env.mantenimiento) {
+        if (env.demo.activa) console.log("Limpieza de cuentas demo en pausa mientras dure el mantenimiento.");
+        return null;
+    }
+    return programarLimpiezaDemos();
+}
+
 // En Express 5, app.listen llama a esta función TAMBIÉN cuando falla
 // (por ejemplo, puerto ocupado) y le pasa el error como primer argumento.
 // Si no se revisa, se imprime "Servidor funcionando" aunque no lo esté.
@@ -41,7 +53,7 @@ const servidor = app.listen(PORT, async (error) => {
         console.error("Mientras tanto, la API responde 503 (servicio no disponible).");
         // La limpieza de demos se programa igual: falla, lo registra y vuelve a intentar en
         // 15 minutos, cuando la base ya puede estar encendida.
-        detenerLimpieza = programarLimpiezaDemos();
+        detenerLimpieza = iniciarLimpieza();
         return;
     }
 
@@ -57,7 +69,7 @@ const servidor = app.listen(PORT, async (error) => {
 
     // Iteración 9, ADR-022: borra las cuentas demo vencidas al arrancar y cada 15 minutos.
     // Solo con DEMO_ACTIVA=true; con la demo apagada no hace nada.
-    detenerLimpieza = programarLimpiezaDemos();
+    detenerLimpieza = iniciarLimpieza();
     if (detenerLimpieza) console.log("Limpieza de cuentas demo vencidas: al arrancar y cada 15 minutos.");
 });
 
