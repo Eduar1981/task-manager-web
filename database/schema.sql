@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS usuarios (
   pomodoro_descanso_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
   pomodoro_descanso_largo_minutos TINYINT UNSIGNED NULL DEFAULT NULL,
   pomodoro_ciclo TINYINT UNSIGNED NULL DEFAULT NULL,
+  -- Iteración 9 (ADR-022): cuenta temporal de demo. Una cuenta real tiene 0 y NULL.
+  -- En una base que ya existe se agregan con database/migraciones/2026-12-28-cuentas-demo.sql.
+  es_demo TINYINT(1) NOT NULL DEFAULT 0,
+  vence_en DATETIME NULL DEFAULT NULL,
   estado VARCHAR(8) NOT NULL DEFAULT 'activo',
   creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   actualizado_en DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
@@ -40,7 +44,12 @@ CREATE TABLE IF NOT EXISTS usuarios (
      AND pomodoro_trabajo_minutos BETWEEN 1 AND 120 AND pomodoro_descanso_minutos BETWEEN 1 AND 60
      AND pomodoro_descanso_largo_minutos BETWEEN 1 AND 60 AND pomodoro_ciclo BETWEEN 2 AND 10)
   ),
-  INDEX idx_usuarios_estado (estado)
+  -- Una cuenta real nunca vence; una demo siempre vence.
+  CONSTRAINT chk_usuarios_demo CHECK (
+    (es_demo = 0 AND vence_en IS NULL) OR (es_demo = 1 AND vence_en IS NOT NULL)),
+  INDEX idx_usuarios_estado (estado),
+  -- La limpieza de las demos vencidas y el conteo de las vigentes.
+  INDEX idx_usuarios_demo (es_demo, vence_en)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tareas (

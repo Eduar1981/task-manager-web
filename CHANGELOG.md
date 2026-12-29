@@ -5,6 +5,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Iteración 9 — Preparación para Hostinger, paso 2: migración de cuentas demo (2026-12-28)
+
+SQL aprobado por Eduar el 2026-12-28. Ningún código lee todavía las columnas nuevas: primero Eduar respalda y migra `task_manager`.
+
+#### Agregado
+- **Migración `2026-12-28-cuentas-demo.sql`** en `usuarios`:
+  - las columnas `es_demo` (`TINYINT(1)`, 0 por defecto) y `vence_en` (`DATETIME`, nula);
+  - la regla `chk_usuarios_demo`: una cuenta real nunca vence, una demo siempre vence;
+  - el índice `idx_usuarios_demo (es_demo, vence_en)`.
+
+  Las cuentas que ya existen quedan como reales. Se puede aplicar dos veces seguidas.
+- **Reversión `2026-12-28-cuentas-demo_revertir.sql`.** Si queda alguna cuenta demo, se detiene sin cambiar nada (`SIGNAL 45000`): quitar las columnas haría pasar una demo por cuenta real. Nunca se ejecuta con `mariadb --force`.
+- **`schema.sql`** trae las mismas columnas, la regla y el índice.
+- **Ensayo en una base desechable `test_*`**, con la estructura anterior (MariaDB 10.11.19):
+  - migrar dos veces dio la misma estructura;
+  - la regla rechaza los dos casos inválidos;
+  - la reversión se detuvo con una demo y no cambió nada;
+  - sin demos, la reversión devolvió la estructura y los datos de antes;
+  - migrar otra vez dio la misma estructura;
+  - `usuarios` de `schema.sql` es idéntica a la migrada.
+
+  La base desechable se borró al terminar.
+- **Aplicada en `task_manager_test`** por Eduar, como administrador; el usuario de la app sigue sin ALTER ni INDEX. Sus cuatro tablas son idénticas a las de `schema.sql`, y las 351 pruebas pasan.
+
 ### Iteración 9 — Preparación para Hostinger, paso 1: registro cerrado por variable (2026-12-28)
 
 Decisiones de Eduar del 2026-12-28 para publicar: rama `produccion` para desplegar (`main` sigue siendo la de trabajo), registro cerrado en producción con una variable y, en los pasos siguientes, una demo con cuenta temporal por visitante.
