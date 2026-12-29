@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.20 | 2026-12-29 | En revisión (P-01 a P-13 aprobadas; logo «anillo de enfoque» por aprobar en pantalla) | Eduar Corrales — Shonna Tech |
+| 1.21 | 2026-12-29 | Aprobada (P-01 a P-13 y logo «anillo de enfoque» aprobados) | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (RF-30 a RF-35, RNF-09, RNF-10, RNF-15, RNF-16, RNF-18) y `03-sdd.md`
 **Estándar base:** skill `estandares-ui-ux-shonna` (patrones UX de Shonna Tech). Esta guía define la **identidad visual** de este proyecto; los **patrones de comportamiento** (tablas, formularios, validación, estados, errores, sin CDN) vienen del estándar. Ver sección 11.
@@ -31,6 +31,7 @@
 | 1.18 | 2026-12-28 | **Registro cerrado (RF-53, ADR-023):** con `REGISTRO_ABIERTO=false`, P-01 no muestra «¿No tienes cuenta? Regístrate» y P-02 muestra el título «Registro cerrado» y el texto «El registro de cuentas está cerrado en esta versión.», sin formulario, con «¿Ya tienes cuenta? Inicia sesión». Mientras se consulta, el enlace y el formulario esperan ocultos. Sin componentes nuevos. Pendiente: el panel lateral de P-02 en escritorio sigue diciendo «Crea tu cuenta y empieza hoy» | RF-53 |
 | 1.19 | 2026-12-29 | **Interfaz de la demo (iteración 9, paso 5, RF-59):** botón secundario «Probar la demo» en P-01 (debajo del formulario, tras una línea con «o») y en P-02 con el registro cerrado, con su ayuda «Sin correo ni contraseña. Una cuenta solo para ti, que se borra en 2 horas.» (la duración sale de la configuración) y los errores 409, 429 y 503 ahí mismo; con el registro cerrado y la demo encendida, el panel de P-02 dice «Prueba Tareas sin crear una cuenta.» (con la demo apagada el panel sigue como en 1.18). Componentes nuevos: **Banda de la demo**, **«Salir de la demo»** con su confirmación y el aviso **«La demo terminó»**. Pantalla nueva P-13. Con la demo apagada nada cambia (comprobado píxel a píxel a 360, 768 y 1280 px) | RF-53, RF-55, RF-59 |
 | 1.20 | 2026-12-29 | **La app pasa a llamarse «Enfoque»** (decisión de Eduar, G-01) y estrena el **logo «anillo de enfoque»** (G-08): un anillo abierto con un punto en el centro, en blanco sobre el mismo cuadrado terracota, que reemplaza la «T» con visto (§1.3). «Mis tareas», «Nueva tarea» y todo lo que habla de tareas siguen igual (§1.1). El favicon (`favicon.svg`, nuevo) dibuja el anillo más grande dentro del fondo para leerse a 16 px. Regla nueva: **el logo nunca se anima ni se usa como indicador de carga**. Título de la pestaña: «Mis tareas · Enfoque», «18:42 · Enfoque». En el celular «Cerrar sesión» va sin icono, como «Salir de la demo», para caber a 360 px. Se publicará en `enfoque.shonnatech.com` | RF-48, RNF-15 |
+| 1.21 | 2026-12-29 | **Logo y demo aprobados en pantalla por Eduar.** **Panel de P-01 en escritorio** (pedido de Eduar): «Tus tareas y tu tiempo, en un solo lugar.» y debajo «Organiza lo que tienes que hacer y mide cuánto te toma, con pomodoros.» (antes «Lo que tienes que hacer, en un solo lugar.» / «Anota tus tareas, ponles fecha y márcalas cuando las termines.»). Comprobado a 1024 × 768, 1024 × 600, 1280 × 800 y 1280 × 720: dos líneas cada uno, dentro del panel y sin scroll | RF-30 |
 
 ---
 
@@ -486,7 +487,7 @@ Los mockups aprobados de P-03 y P-09 no se tocaron, para poder compararlos.
 | G-05 | Crear y editar en modal o en panel lateral | Modal (hoja inferior en móvil) — aprobado con los wireframes (9 dic 2026) |
 | G-06 | Herramienta de mockups | Lienzo de diseño de Claude — usado para los wireframes aprobados (9 dic 2026) |
 | G-07 | Cómo distinguir el botón Eliminar del primario terracota | **Aprobado (9 dic 2026):** error en carmesí `#BE123C` + icono de papelera en el botón Eliminar |
-| G-08 | Logo | **Aprobado (9 dic 2026):** "T" con check. **Cambiado por Eduar (29 dic 2026):** «anillo de enfoque», sección 1.3 |
+| G-08 | Logo | **Aprobado (9 dic 2026):** "T" con check. **Cambiado por Eduar (29 dic 2026):** «anillo de enfoque», sección 1.3; aprobado en pantalla el mismo día |
 
 ---
 

@@ -54,6 +54,13 @@ describe("Nombre de la app en las páginas", () => {
         assert.ok(css.indexOf(".usuario__salir .icono { display: block; }") > tableta, "y vuelve desde 640 px");
     });
 
+    it("el panel del login habla de tareas y de tiempo (guía 1.21)", () => {
+        const html = leer("login.html");
+        assert.match(html, /<p class="cuenta__lema">Tus tareas y tu tiempo, en un solo lugar\.<\/p>/);
+        assert.match(html, /<p class="cuenta__lema-texto">Organiza lo que tienes que hacer y mide cuánto te toma, con pomodoros\.<\/p>/);
+        assert.doesNotMatch(html, /Lo que tienes que hacer, en un solo lugar/);
+    });
+
     it("lo que habla de tareas no cambia", () => {
         const html = leer("index.html");
         assert.match(html, /<title>Mis tareas · Enfoque<\/title>/);

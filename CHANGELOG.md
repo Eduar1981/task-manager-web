@@ -7,6 +7,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ### Revisión final antes de la 1.0.0 (2026-12-29)
 
+#### Cambiado
+- **Panel del login en escritorio** (pedido de Eduar, guía 1.21): «Tus tareas y tu tiempo, en un solo lugar.» y debajo «Organiza lo que tienes que hacer y mide cuánto te toma, con pomodoros.». Comprobado a 1024 y 1280 px de ancho (también con 600 y 720 de alto): dos líneas cada uno, dentro del panel y sin scroll.
+- El logo «anillo de enfoque» y la demo quedan aprobados en pantalla por Eduar (guía 1.21).
+
 #### Corregido
 - `database/usuario-app.sql` decía `CAMBIA_ESTA_CLAVEs` (con una «s» de más, desde la etapa 6). Ahora dice `CAMBIA_ESTA_CLAVE`, el mismo marcador que piden sus instrucciones y el README.
 
