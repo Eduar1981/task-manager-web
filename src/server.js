@@ -3,7 +3,7 @@
 // y se queda corriendo hasta que se detiene el proceso.
 
 import { env } from "./config/env.js";
-import { revisarBase } from "./config/db.js";
+import { revisarBase, revisarCompatibilidad } from "./config/db.js";
 import app from "./app.js";
 
 // El puerto sale de la variable de entorno PORT (Hostinger asigna el suyo);
@@ -34,7 +34,16 @@ app.listen(PORT, async (error) => {
     if (problema) {
         console.error(`Atención: la base de datos no está lista. ${problema}`);
         console.error("Mientras tanto, la API responde 503 (servicio no disponible).");
-    } else {
-        console.log(`Base de datos conectada: ${env.db.database}`);
+        return;
     }
+
+    // Una base incompatible no se arregla esperando (a diferencia de una base apagada):
+    // se explica y se detiene el servidor, igual que con una variable de entorno inválida.
+    // Si la consulta falla por otra causa (la base se cayó justo ahora), no se detiene: lo dirá /salud.
+    const incompatible = await revisarCompatibilidad().catch(() => null);
+    if (incompatible) {
+        console.error(`La base de datos no es compatible. ${incompatible}`);
+        process.exit(1);
+    }
+    console.log(`Base de datos conectada: ${env.db.database}`);
 });

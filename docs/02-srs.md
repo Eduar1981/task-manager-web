@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.12 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.13 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -23,6 +23,7 @@
 | 1.10 | 2026-12-26 | Pedido de Eduar para la **parte B** de la interfaz del pomodoro. **Alarma** al terminar el trabajo y **otra distinta** al terminar el descanso: se repite hasta que el usuario responda, máximo 30 s, suena en **una sola pestaña** y no suena si el usuario pulsó «Terminar». **Sonidos propios** del proyecto (sin CDN ni archivos de terceros). **Volumen, «Silenciar» y «Probar sonido»**, guardados en el navegador. Si el navegador bloquea el sonido (por ejemplo, después de recargar), la barra lo dice y ofrece «Activar sonido». **«Iniciar descanso»** (corto o largo según el ciclo) y, al terminar, **«Iniciar otro pomodoro»**; nada arranca solo. **Aviso del sistema** con permiso pedido solo al pulsar «Activar avisos». **Cuenta regresiva en el título** de la pestaña. La alarma suena a tiempo con la pestaña más de 5 min en segundo plano. El aviso dentro de la página sale siempre. Se modifican RF-49 y RN-10; nuevos RF-52 y RNF-24 | RF-49, RF-52 (nuevo), RN-10, RNF-24 (nuevo) |
 | 1.11 | 2026-12-26 | Decisiones de Eduar para el **paso 4 (exportación)**. Columnas del CSV: `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado` (antes, la duración como `0:25:00` y los segundos). **Minutos con 2 decimales y Horas con 4**, con **coma decimal** y sin comillas, para que Excel en español los sume; con 4 decimales, 12 pomodoros de 25 min suman 5,0004 h y no 5,04. El JSON conserva `duracion_segundos` exacto y agrega minutos y horas con el mismo redondeo. «Fecha» es el día en que empezó la sesión. La protección contra fórmulas cubre también los **espacios antes del signo** (`  =1+1`). Rango sin sesiones, fechas al revés y sesión vencida: mensaje claro en el modal. Se modifican RF-46 y RNF-21 | RF-46, RNF-21 |
 | 1.12 | 2026-12-28 | Decisión de Eduar para publicar en Hostinger (iteración 9): **registro cerrado por una variable** en producción (`REGISTRO_ABIERTO`), y la consulta pública `GET /api/v1/configuracion` para que las pantallas lo sepan (ADR-023). Nuevo RF-53 | RF-53 (nuevo); RF-01 |
+| 1.13 | 2026-12-28 | Decisión de Eduar al revisar la base de Hostinger (MariaDB 12.3): la app **exige MariaDB 10.11.8 o superior y no funciona con MySQL**. Si la base no sirve, el servidor lo explica al arrancar y se detiene. Nuevo RNF-25 | RNF-25 (nuevo) |
 
 ---
 
@@ -66,7 +67,7 @@ Sistema independiente. Un único servidor Node.js atiende la API (`/api/...`) y 
 
 ### 2.3 Entorno de operación
 - Servidor: Node.js 24.x, Express 5.x.
-- Base de datos: MySQL 8 / MariaDB 10+.
+- Base de datos: **MariaDB 10.11.8 o superior** (local 10.11, Hostinger 12.3). No funciona con MySQL (RNF-25).
 - Cliente: navegadores modernos (Chrome, Edge, Firefox), escritorio y móvil. HTML + CSS + Alpine.js 3.x.
 - Desarrollo: Windows + Git Bash. Producción: Hostinger (Web App Node.js).
 
@@ -195,6 +196,7 @@ Duraciones **configurables** desde la versión 1.8 (RF-50, RF-51, RN-13). Valore
 | RNF-22 | Exactitud | El temporizador del navegador no se atrasa aunque la pestaña quede en segundo plano: calcula el tiempo restante desde `fin_planeado` y la diferencia con el reloj del servidor, no contando segundos *(nuevo en v1.6)* | Con la pestaña en segundo plano 10 min, al volver el tiempo restante coincide con el del servidor (± 1 s) |
 | RNF-23 | Exactitud | **Todo en hora de Colombia (UTC−5)**: inicio y fin de las sesiones, los días de `desde` y `hasta`, el ciclo del día (RN-12) y las horas del CSV y del JSON. El resultado no cambia si el servidor de la base de datos o el sistema operativo del servidor están en UTC u otra zona *(nuevo en v1.6)* | Prueba automática con el proceso de Node en `TZ=UTC` (y en otra zona lejana): la conexión a la base informa `time_zone = '-05:00'`, `NOW()` va 5 horas detrás de `UTC_TIMESTAMP()`, y una sesión de las 11:30 p. m. del 21 de diciembre sale en el CSV como `2026-12-21;23:30:00` y en el rango del 21, no en el del 22 |
 | RNF-24 | Exactitud | **La alarma suena a tiempo en segundo plano** *(nuevo en v1.10)*: aunque el navegador frene los temporizadores de una pestaña oculta (Chrome los lleva a uno por minuto después de 5 min), la alarma, el aviso del sistema y la cuenta del título siguen a tiempo | Con dos pestañas de Tareas ocultas más de 5 min, la alarma del fin del trabajo empieza a más tardar 2 s después de `fin_planeado` (el servidor confirma el cierre) y la del descanso a más tardar 1 s después de su fin; suena una sola pestaña y sale un solo aviso del sistema. Un `setInterval` de control en la misma página muestra que el navegador sí estaba frenando los temporizadores |
+| RNF-25 | Compatibilidad | **Base de datos MariaDB 10.11.8 o superior** *(nuevo en v1.13)*: la app no funciona con MySQL. Cada conexión trabaja con `innodb_snapshot_isolation = ON`, igual en local y en Hostinger | Con MySQL, con una MariaDB anterior a 10.11.8 o si la conexión no queda en ON, el servidor escribe al arrancar qué pasa y qué versión exige, y se detiene. Con la base de pruebas, cada conexión del pool responde `@@session.innodb_snapshot_isolation = 1` |
 
 Falta una categoría mínima del estándar, que queda como pregunta: **disponibilidad** con una meta medible (PA-08).
 
@@ -255,7 +257,7 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | RNF-02, RNF-03, RNF-12 (persistencia; RF-25 y RF-26 pasan a SQL) | 6 |
 | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 | 7 |
 | RNF-13 | 8 |
-| RNF-05, RF-53, despliegue | 9 |
+| RNF-05, RF-53, RNF-25, despliegue | 9 |
 | RNF-14 | 1 y 10 |
 | RF-13 (tiempo invertido), RF-16 (tiempos conservados), RF-37, RF-38, RF-40 a RF-52, RN-07 a RN-13, RNF-21 a RNF-24 | 11 |
 

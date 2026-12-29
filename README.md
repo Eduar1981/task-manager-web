@@ -10,7 +10,7 @@ Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de E
 | Capa | Tecnología |
 |---|---|
 | Servidor | Node.js 24, Express 5 (ES Modules) |
-| Base de datos | MySQL / MariaDB con `mysql2` |
+| Base de datos | MariaDB 10.11.8 o superior con `mysql2` |
 | Frontend | HTML + CSS + Alpine.js + Fetch (etapa 5B) |
 | Pruebas | `node:test` + `supertest` (etapa 8) |
 | Producción | Hostinger (Web App Node.js) |
@@ -19,7 +19,7 @@ Proyecto de aprendizaje de **Node.js + Express** con calidad de portafolio, de E
 
 - Node.js 24 o superior (`node -v`)
 - npm 11 o superior
-- MySQL 8 o MariaDB 10.6 o superior (XAMPP, o el instalador de MariaDB)
+- **MariaDB 10.11.8 o superior** (el instalador de MariaDB). No funciona con MySQL: si la base no sirve, el servidor lo explica al arrancar y se detiene (SDD §4.6)
 
 ## Instalación local
 

@@ -5,6 +5,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Iteración 9 — Preparación para Hostinger: MariaDB exigida e innodb_snapshot_isolation (2026-12-28)
+
+La base de Hostinger es MariaDB 12.3.4, que trae `innodb_snapshot_isolation` en ON; la local 10.11 la trae en OFF. Lo aprobó Eduar el 2026-12-28.
+
+#### Cambiado
+- **Cada conexión fija `SET SESSION innodb_snapshot_isolation = ON`**, junto a `time_zone` (`config/db.js`). Es de sesión, nunca `GLOBAL`. Así local y Hostinger se comportan igual, y un error 1020 nuevo aparece primero en las pruebas.
+- **La app exige MariaDB 10.11.8 o superior y no funciona con MySQL** (RNF-25). Al arrancar, `revisarCompatibilidad()` revisa la versión y la variable. Si no sirven, escribe qué pasa y qué versión exige, y el servidor se detiene.
+
+#### Agregado
+- **`compatibilidad-base.test.js`**, 11 pruebas:
+  - versiones que sirven (10.11.8, 11.4, 12.3) y que no (10.11.7, 10.6, MySQL);
+  - variable que falta, conexión en OFF y otro error de la base, con una base simulada;
+  - cuatro conexiones a la vez, todas en ON y en −05:00;
+  - el código nunca usa `SET GLOBAL`.
+
+#### Comprobado antes del cambio
+- Las 351 pruebas ya pasaban con la variable en ON, puesta desde fuera de la app.
+- Con dos conexiones a la vez en MariaDB 10.11.19, ninguna ruta de la app recibe 1020. Solo lo recibe un `SELECT` normal seguido de bloquear o cambiar una fila que otro cambió, y la app no hace eso (SDD §4.6).
+- Charset y collation: las cuatro tablas y las 18 columnas de texto están en `utf8mb4_unicode_ci`. `schema.sql`, las migraciones y `usuario-app.sql` las fijan en todo.
+
+#### Documentación
+- `03-sdd.md` 1.26: §1, §3, §4.2 (`es_demo` y `vence_en`), nueva §4.6, §8, §12 y §14.
+- `02-srs.md` 1.13: entorno de operación y RNF-25 nuevo.
+- `README.md`: requisitos y stack.
+
 ### Iteración 9 — Preparación para Hostinger, paso 2: migración de cuentas demo (2026-12-28)
 
 SQL aprobado por Eduar el 2026-12-28. Ningún código lee todavía las columnas nuevas: primero Eduar respalda y migra `task_manager`.

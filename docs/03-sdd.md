@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.25 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.26 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -26,6 +26,7 @@
 | 1.16 | 2026-12-21 | **Etapa 9, preparación:** modo mantenimiento con la variable `MANTENIMIENTO` (middleware `mantenimiento.js` y página `503.html`, §3, §7, §8, §12.2); los archivos en camelCase pasan a minúsculas con guiones, como pide la regla del proyecto (`registrar-error.js`, `verificar-csrf.js`, `log-acceso.model.js`…, §3); `schema.sql` ya no crea el usuario de prueba | RNF-05, RNF-07 |
 | 1.24 | 2026-12-26 | **Iteración 11, paso 4, exportación (por revisar; columnas aprobadas por Eduar el 2026-12-26, ADR-020 aceptada):** `GET /pomodoros` (resumen) y `GET /pomodoros/exportar` (archivo) con su validador del rango (`validarRangoSesiones`, `validarExportar`; un parámetro desconocido es 400, así que no hay forma de pedir los tiempos de otro usuario) (§5). Columnas del CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado`, con **coma decimal**, Minutos con 2 decimales y Horas con 4, redondeados con enteros; la fila de cada sesión sale de `helpers/tiempos.js` y el CSV de `helpers/csv.js`, que protege también los signos con espacios antes (§3, §6). El modelo trae `tarea_completada` para «Estado de la tarea». Modal «Exportar tiempos» (`exportar-tiempos.js` + `utilidades/exportar.js`, §2.4): resumen en vivo, errores en tiempo real con los mismos textos del servidor, descarga con `fetch` + `Blob` y el 401 dentro del modal (`api.js`, opción `avisarSesion`). Pruebas `exportar.test.js` y `frontend-exportar.test.js` (§9). `sw.js` v5 | RF-46, RF-47, RNF-21, RNF-23 |
 | 1.25 | 2026-12-28 | **Iteración 9, preparación para Hostinger, paso 1 (ADR-023):** registro cerrado por la variable `REGISTRO_ABIERTO` (si falta: cerrado en producción, abierto en local y en las pruebas). Nuevo middleware `exigir-registro-abierto.js` (403 antes del límite y del validador), nuevo `controllers/configuracion.controller.js` y ruta pública `GET /api/v1/configuracion` (§5); `login.html` y `registro.html` la consultan. §7 con `MANTENIMIENTO` y `REGISTRO_ABIERTO`. Prueba nueva `registro-cerrado.test.js` | RF-53 |
+| 1.26 | 2026-12-28 | **Iteración 9, preparación para Hostinger (aprobado por Eduar el 2026-12-28):** la app **exige MariaDB 10.11.8 o superior y no funciona con MySQL** (§1, §4.6, §12). Cada conexión fija `innodb_snapshot_isolation = ON` junto a `time_zone`, para que la local 10.11 (OFF por defecto) se comporte como la 12.3 de Hostinger (ON). Al arrancar, `revisarCompatibilidad()` revisa la versión y la variable y, si no sirven, explica qué pasa y detiene el servidor (§4.6, §8). Regla de las transacciones: primero bloquear, después leer (§4.6). Migración `2026-12-28-cuentas-demo.sql`: `es_demo` y `vence_en` en `usuarios`, que todavía ningún código lee (§4.2) | RNF-25 (nuevo) |
 | 1.23 | 2026-12-26 | **Iteración 11, paso 3, parte B de la interfaz (por revisar):** descansos, alarma, avisos del sistema y cuenta regresiva en el título (§2.4). **Reloj en un Web Worker** (`js/utilidades/reloj-fondo.js`): solo manda un «tic» cada 250 ms (1 s con la pestaña oculta) y la página hace el cálculo de siempre; Chrome frena los temporizadores de la página oculta hasta uno por minuto, no los del worker. **Alarma con la Web Audio API y archivos propios** (`public/sonidos/*.wav`, generados por `scripts/generar-sonidos.js`; cambia lo previsto en 1.17, que era sonido sintetizado sin archivo): las 10 repeticiones (cada 3 s, máx. 30 s) se programan de una vez en el reloj del audio. **Una sola pestaña suena:** candado `navigator.locks` + el evento anotado en `localStorage`; responder en cualquiera calla todas por `BroadcastChannel`. El `AudioContext` se crea dentro del primer gesto, y su cambio de estado se publica **al soltar** (si la fila «Sonido bloqueado» desapareciera al presionar, el clic se perdería). Aviso del sistema por el Service Worker (`showNotification`, `requireInteraction`, `notificationclick` trae la pestaña). El aviso se abre con `queueMicrotask` y no con `$nextTick` (que usa `setTimeout`, frenado en segundo plano); «Ahora no» y «Entendido» responden en el store antes de cerrar el diálogo, porque con la pestaña oculta Chrome demora el evento `close`; con la pestaña visible lo envía en el mismo instante del cierre, así que el foco se devuelve justo después. Volumen y «Silenciar» en `localStorage` (`tareas:sonido`). `sw.js` v4 | RF-49, RF-52, RN-10, RNF-24 |
 | 1.22 | 2026-12-26 | **Iteración 11, paso 3, parte A de la interfaz (por revisar):** nuevo `js/utilidades/modales.js`, un solo escuchador para el **cierre de todos los modales con clic por fuera** (RF-38): cada `<dialog>` declara `data-cierre-fuera` («cerrar» o «formulario») y los formularios marcan `data-con-cambios`. Las funciones puras del pomodoro (reloj, desfase, textos, validación y cuerpo del modal) van en `js/utilidades/pomodoro.js` en lugar del `tiempo.js` previsto, y se prueban sin navegador (`frontend-pomodoro.test.js`). **Al llegar a 0 se pide `GET /pomodoros/activo` en vez de `POST /terminar`**: si el reloj del navegador va un poco adelantado, «terminar» guardaría un interrumpido de 1499 s; «activo» solo cierra lo que de verdad venció según el servidor (RN-09). El desfase toma la mitad del viaje de la petición y suma 500 ms porque `ahora` llega en segundos enteros. La hoja inferior sube lo que tape el teclado (`--hueco-teclado`). La barra, la confirmación de «Terminar» y el aviso son una parte más del componente `tareas` (`barraPomodoro()`), igual que `tomarTiempo()`, porque comparten el pie fijo y el manejo del foco | RF-37, RF-38, RF-42, RF-43, RF-48 a RF-51, RN-11 |
 | 1.21 | 2026-12-24 | **Iteración 11, paso 3, backend de la configuración (por revisar):** `GET /tareas/{uuid}/configuracion-pomodoro` agrega **`generales`** (los valores generales del usuario, o `null`): el modal los necesita para el texto «Vuelve a tus valores generales: 30, 5, 15 y 4.» de «Restablecer valores» (ADR-021 §7), y la forma de 1.20 no los traía. El ciclo se calcula en `posicionEnCiclo()`, una función pura del modelo. Pruebas en `configuracion-pomodoro.test.js` (§9) | RF-50, RF-51, RN-12, RN-13 |
@@ -46,7 +47,7 @@
 | Entorno de ejecución | Node.js 24.x | Objetivo del aprendizaje |
 | Framework HTTP | Express 5.x | Estándar de facto, mínimo y fácil de entender |
 | Módulos | ES Modules (`"type": "module"`, `import/export`) | Sintaxis moderna, igual a la del navegador (ADR-001). **Aplicado desde la etapa 1** |
-| Base de datos | MySQL / MariaDB | Ya se domina; disponible en XAMPP y en Hostinger |
+| Base de datos | MariaDB 10.11.8 o superior (local 10.11, Hostinger 12.3). **No funciona con MySQL** (§4.6) | Ya se domina; es la que ofrece Hostinger |
 | Driver BD | `mysql2/promise` | Soporta async/await y consultas preparadas |
 | Contraseñas | `bcrypt` | Hash seguro |
 | Sesión | `jsonwebtoken` + `cookie-parser` | JWT en cookie httpOnly |
@@ -285,7 +286,8 @@ task-manager-web/
 │   ├── exportar.test.js     # ✅ 11 (1.24) — RF-46, RF-47, RNF-21: bytes, fórmulas, suma de minutos y horas, medianoche, títulos difíciles, otros usuarios, errores; con TZ=UTC
 │   ├── frontend-exportar.test.js # ✅ 11 (1.24) — rango, errores y textos del modal «Exportar tiempos»
 │   ├── zona-horaria.test.js # ✅ 11 — RNF-23 con el proceso en Asia/Tokyo
-│   └── registro-cerrado.test.js # ✅ 9 — RF-53: 403, configuración pública y valor por defecto según NODE_ENV
+│   ├── registro-cerrado.test.js # ✅ 9 — RF-53: 403, configuración pública y valor por defecto según NODE_ENV
+│   └── compatibilidad-base.test.js # ✅ 9 — RNF-25: versión mínima, MySQL, variable que falta, ON en cada conexión
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
 ├── .env.example             # ✅ Plantilla sin secretos (sí se sube)
@@ -385,6 +387,8 @@ erDiagram
 | correo | VARCHAR(150) | No | — | UNIQUE | Correo de inicio de sesión, en minúsculas (RN-02) |
 | password_hash | VARCHAR(255) | No | — | — | Hash bcrypt (RNF-01) |
 | pomodoro_trabajo_minutos, pomodoro_descanso_minutos, pomodoro_descanso_largo_minutos, pomodoro_ciclo | TINYINT UNSIGNED | Sí | NULL | CHECK `chk_usuarios_pomodoro` (ver abajo) | *(1.20, ADR-021)* Configuración **general** del usuario («Todas mis tareas», RF-51). NULL = usa los valores de fábrica |
+| es_demo | TINYINT(1) | No | 0 | CHECK `chk_usuarios_demo`; índice `idx_usuarios_demo (es_demo, vence_en)` | *(1.26, ADR-022 en preparación)* 1 = cuenta temporal de demo. Migración `2026-12-28-cuentas-demo.sql`. **Ningún código la lee todavía** |
+| vence_en | DATETIME | Sí | NULL | CHECK `chk_usuarios_demo`: una cuenta real (0) nunca vence; una demo (1) siempre vence | *(1.26)* Hora de Colombia en que vence la demo |
 | estado | VARCHAR(8) | No | 'activo' | CHECK activo/inactivo | Los usuarios no se inactivan en la v1; la columna se incluye por el estándar |
 | creado_en | DATETIME | No | CURRENT_TIMESTAMP | — | Fecha de registro |
 | actualizado_en | DATETIME | Sí | NULL, ON UPDATE CURRENT_TIMESTAMP | — | Último cambio |
@@ -628,6 +632,43 @@ Colombia está siempre en **UTC−5**: no tiene horario de verano desde 1993. Po
 - `TIMESTAMPDIFF(HOUR, UTC_TIMESTAMP(), NOW()) = -5`, lo que demuestra que no importa la zona del servidor de la base;
 - una sesión de las 23:30 del 21 de diciembre sale en el rango del 21 y no en el del 22, y en el CSV como `2026-12-21;23:30:00`.
 
+### 4.6 Base de datos exigida y transacciones simultáneas (1.26)
+
+**Versión exigida: MariaDB 10.11.8 o superior. No funciona con MySQL** (RNF-25). Hay dos razones:
+- desde la 10.11.8 existe `innodb_snapshot_isolation` como variable de **sesión**, y la app la fija en cada conexión;
+- las migraciones usan `ADD COLUMN IF NOT EXISTS`, `DROP … IF EXISTS` y `BEGIN NOT ATOMIC`, que son de MariaDB.
+
+**Qué hace la variable.** Con `ON`, si una transacción **leyó** algo (un `SELECT` normal) y después bloquea o cambia una fila que **otra transacción cambió** mientras tanto, MariaDB responde **1020** (`ER_CHECKREAD`) en vez de pisar ese cambio sin avisar. MariaDB 12.3, la de Hostinger, la trae en `ON`, y la local 10.11 en `OFF`.
+
+**Cómo se fija.** En `config/db.js`, `pool.pool.on("connection", …)` ejecuta `SET SESSION innodb_snapshot_isolation = ON` en cada conexión nueva, después de `SET time_zone` (§4.5, capa 1). Así local y producción se comportan igual, y un 1020 nuevo aparece primero en las pruebas. Es `SESSION`, nunca `GLOBAL`: no cambia la base para otros programas.
+
+**Al arrancar**, `server.js` llama a `revisarCompatibilidad()`:
+
+| Situación | Mensaje en la consola |
+|---|---|
+| MySQL | «La base es MySQL 8.0.36. La app exige MariaDB 10.11.8 o superior y no funciona con MySQL.» |
+| MariaDB anterior a 10.11.8 | «La base es MariaDB 10.6.18. La app exige… Antes de esa versión no existe innodb_snapshot_isolation.» |
+| La variable no existe | «La base (…) no tiene la variable innodb_snapshot_isolation. La app exige…» |
+| La conexión quedó en `OFF` | «La conexión quedó con innodb_snapshot_isolation = 0, no ON. Revisa que el usuario … pueda fijar variables de sesión.» |
+
+En los cuatro casos el servidor **se detiene** (código 1), igual que con una variable de entorno inválida: esperar no lo arregla. Una base apagada, en cambio, no lo detiene (§8).
+
+**Qué recibe el 1020.** Se comprobó con dos conexiones simultáneas en MariaDB 10.11.19 con la variable en `ON`, y falta confirmarlo en la 12.3 de Hostinger:
+
+| Patrón | En la app | Resultado |
+|---|---|---|
+| `UPDATE` suelto sobre una fila que otro cambió | `terminar`, `cerrarVencidos` | Funciona |
+| `BEGIN` y, como primera consulta, `SELECT … FOR UPDATE` | `bloquearTarea` (eliminar, completar), `iniciar` | Funciona |
+| Correo repetido al mismo tiempo | Registro | 1062 → 409 |
+| Dos pomodoros a la vez en dos tareas | `iniciar` (índice «uno en curso») | 1062 → 409 |
+| `INSERT … SELECT` o `UPDATE usuarios` mientras otro cambia esa fila | `iniciar` con «Todas mis tareas» | Funciona |
+| `BEGIN` y `SELECT NOW()`, sin leer tablas, y después `DELETE` | Limpieza de demos (paso 4) | Funciona |
+| **`SELECT` normal de una tabla y después bloquear o cambiar una fila que otro cambió** | Ninguna ruta | **1020** |
+
+**Regla de las transacciones:** dentro de una transacción, **primero se bloquea** (`FOR UPDATE`, `UPDATE`, `INSERT`) **y después se lee**. El único `SELECT` normal dentro de una transacción está en `terminarEnCursoDeTarea` (`buscarPorId` y `conCiclo`), y después solo se cambia la fila de la tarea, que la misma transacción ya había bloqueado. La hora de corte de la limpieza (paso 4) sale de `SELECT NOW()`, que no lee tablas.
+
+**Collation.** Todas las tablas declaran `utf8mb4_unicode_ci` y no dependen del valor por defecto de la base. MariaDB 11.5 y posteriores usan por defecto `utf8mb4_uca1400_ai_ci`: al crear la base en hPanel se revisa con `SELECT @@collation_database`.
+
 ## 5. Diseño de la API
 
 Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoint (cuerpo, límites, respuestas y errores) está en **`api.md`**, y hay una colección de pruebas en **`api.http`**.
@@ -750,6 +791,7 @@ REGISTRO_ABIERTO=true
 - `manejar-errores.js` traduce errores conocidos (JSON mal formado → 400, cuerpo mayor a 1 MB → 413, duplicado `ER_DUP_ENTRY` → 409) y el resto a 500, siempre con `responderError`. El detalle técnico va solo al log del servidor.
 - **Modo mantenimiento (etapa 9):** con `MANTENIMIENTO=true`, `mantenimiento.js` (después de helmet y compression, antes que todo lo demás) responde 503 a todo: la página `errores/503.html` a las personas y JSON "Estamos mejorando el sistema. Vuelve en unos minutos." a la API, con `Retry-After: 600` y `Cache-Control: no-store`. Solo deja pasar `/css`, `/img` y `/fonts`, que usa la propia página. Se activa en las variables de la Web App y reiniciando (§12.2).
 - **Base de datos no disponible (etapa 6):** si MySQL está apagado, rechaza la contraseña o la base no existe (`ECONNREFUSED`, `ETIMEDOUT`, `ER_ACCESS_DENIED_ERROR`, `ER_BAD_DB_ERROR`…), la API responde **503** "El servicio no está disponible en este momento…" y el detalle va al log; `GET /api/v1/salud` hace `SELECT 1` y también responde 503. Al arrancar, `server.js` revisa la base (`revisarBase()` en `config/db.js`) y escribe en la consola qué corregir; no se detiene, porque el pool se conecta solo cuando MySQL vuelve.
+- **Base de datos incompatible (1.26, §4.6):** si la base es MySQL, una MariaDB anterior a 10.11.8, no tiene `innodb_snapshot_isolation` o la conexión no quedó en `ON`, `revisarCompatibilidad()` lo explica en la consola al arrancar y el servidor **se detiene** (código 1): a diferencia de una base apagada, esperar no lo arregla.
 - **Implementado en la etapa 3:** `exigirJson` (415), `noEncontrado` (404 y 405 con la cabecera `Allow`) y `manejarErrores` (400 por JSON mal formado, 413, 415 por codificación y 500 genérico). El 500 guarda el detalle con `registrarError` en `storage/logs/errores-AAAA-MM-DD.log` (una línea JSON con fecha, método, ruta, mensaje y stack; **nunca el cuerpo de la petición**, que podría traer contraseñas) y lo muestra en la consola solo en desarrollo.
 - `server.js` maneja el error de `app.listen` (p. ej. `EADDRINUSE`, puerto ocupado). En Express 5, `app.listen(puerto, fn)` llama a `fn` **también cuando falla** y le pasa el error como primer argumento. Si no se revisa, se imprime un falso "Servidor funcionando" y el proceso termina en silencio (fue la causa del problema del 2026-12-01). **Implementado en la etapa 1:** muestra el motivo y termina con código 1.
 - En el frontend, `api.js` convierte cualquier respuesta de error en un mensaje para el toast. **Etapa 7:** un 401 lleva a `errores/401.html` ("Tu sesión expiró" + "Iniciar sesión"); un 403 pide `GET /auth/me` (que repone el token CSRF) y reintenta una vez; si vuelve a fallar, lleva a `errores/403.html`. El login y el registro no siguen esta regla: su 401 o 409 se muestra en el formulario.
@@ -806,7 +848,7 @@ GitHub y Hostinger son herramientas de desarrollo y despliegue, no integraciones
 
 ### 12.1 Local
 1. `npm install`
-2. Crear la BD en phpMyAdmin/MySQL y ejecutar `database/schema.sql` (desde la etapa 6).
+2. Instalar MariaDB 10.11.8 o superior (§4.6), crear la BD con `database/usuario-app.sql` y ejecutar `database/schema.sql` (desde la etapa 6).
 3. Copiar `.env.example` a `.env` y completarlo.
 4. `npm run dev` → `http://localhost:3000`.
 
@@ -823,7 +865,7 @@ El plan de Hostinger **admite Web Apps Node.js** (confirmado el 2026-12-05). Las
 | Errores | Con detalle | Sin stack (RNF-07) |
 
 Pasos previstos (se confirmarán en la etapa 9 contra el panel real):
-1. Crear la base de datos MySQL de producción en hPanel y ejecutar `schema.sql`.
+1. Crear la base de datos de producción en hPanel (MariaDB 12.3; revisar `@@collation_database`, §4.6) y ejecutar `schema.sql`.
 2. Crear la Web App Node.js, conectar el repo `Eduar1981/task-manager-web` y elegir la versión de Node 24 (confirmar disponibilidad: PA-05).
 3. Configurar el comando de inicio (`npm start`) y las variables de entorno de producción (`NODE_ENV=production`, datos de BD, `JWT_SECRET` y `CSRF_SECRET` nuevos, `MANTENIMIENTO=false`).
    - **Para una actualización con cambios en la base:** poner `MANTENIMIENTO=true` y reiniciar la app; aplicar los cambios; volver a `false` y reiniciar.
@@ -892,6 +934,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RF-50, RF-51, RN-13 (configuración) | POMO | tareas, usuarios, sesiones_pomodoro | GET `/api/v1/tareas/{uuid}/configuracion-pomodoro`, POST `/api/v1/tareas/{uuid}/pomodoros` (cuerpo opcional), `config/pomodoro.js`, `pomodoro.validator.js`, `js/componentes/tomar-tiempo.js` |
 | RF-53 | AUTH | — | GET `/api/v1/configuracion`; POST `/api/v1/auth/registro` (403); `exigir-registro-abierto.js`; `js/componentes/auth.js` |
 | RNF-23 (zona horaria) | POMO | sesiones_pomodoro | `config/db.js` (sesión y `mysql2` en −05:00), `helpers/fechas.js`, resumen y exportar |
+| RNF-25 (base exigida) | — | — | `config/db.js` (`innodb_snapshot_isolation = ON` en cada conexión, `revisarCompatibilidad()`), `server.js` (§4.6) |
 
 ## 15. Preguntas abiertas
 
