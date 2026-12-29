@@ -35,17 +35,71 @@ const opcionesCookie = () => ({
     path: "/",
 });
 
+// ---------- Duración: se renueva con el uso, con un tope (ADR-024) ----------
+//
+// La sesión vence tras JWT_EXPIRES_IN (2 h) SIN uso y, aunque se use sin parar, a más tardar
+// SESION_MAXIMA (12 h) después del inicio de sesión. Para saber cuándo fue ese inicio, el JWT
+// lleva `ini` (segundos desde 1970), firmado como todo el token: nadie puede correrlo.
+// No hace falta guardar nada en la base: cada token renovado copia el mismo `ini`.
+//
+// PHP: es como session.gc_maxlifetime (que cuenta desde el último uso) más una revisión propia
+// de la hora del login guardada en $_SESSION.
+
+/** Segundos desde 1970, como los usa el JWT (iat, exp). Lee Date.now(): las pruebas lo simulan. */
+const ahoraSegundos = () => Math.floor(Date.now() / 1000);
+
+/** Se renueva como mucho una vez por minuto: no se firma un token nuevo en cada petición. */
+export const RENOVAR_TRAS_SEGUNDOS = 60;
+
+/** Vencimiento: JWT_EXPIRES_IN desde ahora, sin pasar de SESION_MAXIMA desde el inicio. */
+export function calcularVencimiento(inicio, ahora = ahoraSegundos()) {
+    return Math.min(ahora + env.sesion.segundos, inicio + env.sesion.maximaSegundos);
+}
+
+/** Firma el token con un vencimiento exacto y lo guarda en la cookie, que vence con él. */
+function guardarToken(res, datos, vence, ahora) {
+    const token = jwt.sign({ ...datos, exp: vence }, env.sesion.secreto, { algorithm: ALGORITMO });
+    res.cookie(NOMBRE_COOKIE, token, { ...opcionesCookie(), maxAge: (vence - ahora) * 1000 });
+}
+
 /**
- * Firma el JWT del usuario y lo guarda en la cookie. Cookie y token vencen juntos (SDD §7).
- * La demo (iteración 9) pasa su propia duración, DEMO_DURACION, para que venzan con la cuenta.
+ * Inicia la sesión: firma el JWT y lo guarda en la cookie. Cookie y token vencen juntos (SDD §7).
+ * La demo (iteración 9) pasa su propia duración, DEMO_DURACION: vence con la cuenta y nunca
+ * se renueva, así que su token no lleva `ini`.
+ * @returns {number} cuándo vence (segundos desde 1970)
  */
-export function iniciarSesion(res, usuario, segundos = env.sesion.segundos) {
-    const token = jwt.sign({ sub: usuario.uuid }, env.sesion.secreto, {
-        algorithm: ALGORITMO,
-        expiresIn: segundos,
-    });
-    res.cookie(NOMBRE_COOKIE, token, { ...opcionesCookie(), maxAge: segundos * 1000 });
-    entregarCsrf(res, usuario, segundos);
+export function iniciarSesion(res, usuario, segundosDemo = null) {
+    const ahora = ahoraSegundos();
+    const vence = segundosDemo ? ahora + segundosDemo : calcularVencimiento(ahora, ahora);
+    guardarToken(res, segundosDemo ? { sub: usuario.uuid } : { sub: usuario.uuid, ini: ahora }, vence, ahora);
+    entregarCsrf(res, usuario, vence - ahora);
+    return vence;
+}
+
+/**
+ * Renueva la sesión de una petición que ya pasó por autenticar (ADR-024). No hace nada si:
+ * es una demo (vence con su cuenta), se renovó hace menos de un minuto, o ya llegó al tope.
+ * La cookie CSRF se vuelve a poner con el MISMO valor y la nueva duración: las otras pestañas
+ * lo siguen usando. Si falta o no es de este usuario, se entrega uno nuevo.
+ * @param {{ uuid: string, ini: number, iat: number, exp: number }} sesion  lo que dio leerSesion
+ * @returns {{ vence: number, csrfEntregado: boolean }}
+ */
+export function renovarSesion(req, res, usuario, sesion) {
+    const sinCambio = { vence: sesion.exp, csrfEntregado: false };
+    if (usuario.es_demo === 1) return sinCambio;
+    const ahora = ahoraSegundos();
+    if (ahora - sesion.iat < RENOVAR_TRAS_SEGUNDOS) return sinCambio;
+    const vence = calcularVencimiento(sesion.ini, ahora);
+    if (vence <= sesion.exp) return sinCambio; // ya está en el tope de SESION_MAXIMA
+
+    guardarToken(res, { sub: usuario.uuid, ini: sesion.ini }, vence, ahora);
+    const csrf = req.cookies?.[NOMBRE_COOKIE_CSRF];
+    if (csrfValido(csrf, usuario)) {
+        res.cookie(NOMBRE_COOKIE_CSRF, csrf, { ...opcionesCsrf(), maxAge: (vence - ahora) * 1000 });
+    } else {
+        entregarCsrf(res, usuario, vence - ahora);
+    }
+    return { vence, csrfEntregado: true };
 }
 
 /** Borra las cookies de sesión y CSRF (logout o sesión inválida). */
@@ -104,21 +158,26 @@ export function revisarCsrf(req, usuario) {
 
 /**
  * Revisa el token de la cookie.
- * @returns {{uuid:string}|{error:"sin_sesion"|"expirada"|"invalida"}}
+ * `ini`: hora del inicio de sesión (ADR-024). Un token de antes de ADR-024 no la trae: se usa
+ * `iat`, la hora en que se firmó, que para esos tokens es la del inicio de sesión.
+ * `tope` (solo con "expirada"): venció por SESION_MAXIMA, no por falta de uso.
+ * @returns {{uuid:string, ini:number, iat:number, exp:number}|{error:"sin_sesion"|"expirada"|"invalida", tope?:boolean}}
  */
 export function leerSesion(req) {
     const token = req.cookies?.[NOMBRE_COOKIE];
     if (!token) return { error: "sin_sesion" };
     try {
-        const { sub } = jwt.verify(token, env.sesion.secreto, { algorithms: [ALGORITMO] });
-        if (typeof sub !== "string") return { error: "invalida" };
-        return { uuid: sub };
+        const { sub, ini, iat, exp } = jwt.verify(token, env.sesion.secreto, { algorithms: [ALGORITMO] });
+        if (typeof sub !== "string" || !Number.isInteger(iat) || !Number.isInteger(exp)) return { error: "invalida" };
+        return { uuid: sub, ini: Number.isInteger(ini) ? ini : iat, iat, exp };
     } catch (error) {
         if (error.name === "TokenExpiredError") {
             // jsonwebtoken revisa la firma ANTES que la fecha: un token vencido tiene
             // la firma correcta, así que leer su uuid es seguro (para log_accesos).
-            const { sub } = jwt.decode(token) ?? {};
-            return { error: "expirada", uuid: typeof sub === "string" ? sub : null };
+            const { sub, ini, iat, exp } = jwt.decode(token) ?? {};
+            const inicio = Number.isInteger(ini) ? ini : iat;
+            const tope = Number.isInteger(ini) && Number.isInteger(exp) && exp >= inicio + env.sesion.maximaSegundos;
+            return { error: "expirada", uuid: typeof sub === "string" ? sub : null, tope };
         }
         return { error: "invalida" };
     }

@@ -5,6 +5,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Corregido — La sesión se renueva con el uso (2026-12-29)
+
+Error real que encontró Eduar: la sesión vencía a las 2 h fijas del inicio de sesión y un ciclo de pomodoros de fábrica dura 130 min; lo sacó de la app en pleno descanso largo. Decisión en ADR-024. Sin migración.
+
+#### Cambiado
+- **La sesión vence tras 2 h sin uso y como máximo 12 h después del inicio de sesión:**
+  - el JWT guarda la hora del inicio (`ini`), firmada; un token anterior usa su `iat`;
+  - cada petición con sesión la renueva (`renovarSesion()`, llamada por `autenticar`), como mucho una vez por minuto y nunca pasado el tope;
+  - la cookie `csrf_token` se renueva con el mismo valor (las otras pestañas lo siguen usando); si falta, se entrega una nueva, una sola vez;
+  - pasado el tope, el 401 dice «Tu sesión llegó a su tiempo máximo. Inicia sesión de nuevo.» y `log_accesos` lo anota.
+- **Mientras corre un pomodoro o un descanso, la página la renueva sola** (`utilidades/sesion-viva.js`): el reloj del pomodoro, que late también en segundo plano, pide `GET /auth/me` si lleva 10 minutos sin hablar con el servidor.
+- **La demo nunca se renueva:** vence con su cuenta.
+- **Si aun así vence, al volver a entrar se regresa a la misma pantalla** (`utilidades/volver.js`): la lista con su búsqueda, filtros, orden y página. Solo para el mismo usuario y solo rutas de la app; «Cerrar sesión» la olvida. El pomodoro y el descanso siguen en su tiempo.
+
+#### Agregado
+- Variable `SESION_MAXIMA` (por defecto `12h`; menor que `JWT_EXPIRES_IN` no arranca). `.env.example` y README.
+- Pruebas con reloj simulado:
+  - `sesion-renovada.test.js` (18): ciclo de 130 min, pomodoro de 120 min, 2 h sin uso, tope de 12 h, demo, CSRF, token sin `ini` y el pomodoro que sigue al volver a entrar;
+  - `frontend-volver.test.js` (6): la pantalla a la que se vuelve.
+
+  En total pasan 492.
+
+#### Revisado
+- En Chrome, con un servidor de pruebas y la sesión de 1 minuto: la sesión venció con una búsqueda en la lista y, al entrar de nuevo, volvió a la misma búsqueda. Sin errores de JavaScript en la consola.
+
+#### Documentación
+- **ADR-024.** ADR-004: nota.
+- `02-srs.md` 1.18: RNF-26. `03-sdd.md` 1.31: §2.4, §7 y §13. `api.md` 1.17.
+
 ### Iteración 9 — Demo, paso 5: interfaz de la demo (2026-12-29)
 
 Pedido por Eduar el 2026-12-29, después de aprobar el paso 4. **Sin commit hasta que Eduar la pruebe.** La demo sigue apagada en local (`task_manager` no tiene `DELETE`); se prueba con `npm run demo:local` contra `task_manager_test`.

@@ -27,7 +27,11 @@
 // localStorage («tareas:descanso:<uuid del usuario>»), y se recupera al recargar.
 
 import Alpine from "../../vendor/alpine-csp.esm.min.js";
-import { iniciarPomodoro, pomodoroActivo, terminarPomodoro } from "../api.js";
+import { iniciarPomodoro, mantenerSesion, pomodoroActivo, terminarPomodoro, ultimaActividad } from "../api.js";
+import { crearRenovador } from "../utilidades/sesion-viva.js";
+
+// ADR-024: mientras corre un pomodoro o un descanso, la sesión no debe vencer por falta de uso.
+const renovador = crearRenovador({ renovar: mantenerSesion, ultimaActividad });
 import {
     calcularDesfase, leerDescanso, leerPreferenciasSonido, restanteMs, textoBotonDescanso,
     textoCompletado, textoDescansoTerminado, textoDuracion, textoEstadoDescanso, textoReloj,
@@ -226,6 +230,8 @@ export const storePomodoro = {
 
     tic() {
         const ahora = Date.now();
+        // Cada tic (también en segundo plano, por el Web Worker) revisa si toca renovar la sesión.
+        renovador.revisar({ hayAlgo: this.activo !== null || this.descanso !== null, esDemo: Alpine.store("sesion").esDemo });
         if (this.activo) {
             const falta = restanteMs(this.finMs, this.desfaseMs, ahora);
             this.restante = Math.max(0, falta);

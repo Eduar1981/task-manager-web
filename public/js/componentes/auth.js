@@ -9,6 +9,7 @@
 import { configuracionPublica, crearDemo, iniciarSesion, registrarse } from "../api.js";
 import { combinar } from "../utilidades/combinar.js";
 import { ayudaDemo } from "../utilidades/demo.js";
+import { destinoTrasLogin } from "../utilidades/volver.js";
 
 export const LIMITES_CUENTA = { nombre: { min: 2, max: 100 }, correo: 150, password: { min: 8, max: 72 } };
 const PATRON_NOMBRE = /^\p{L}+( \p{L}+)*$/u; // letras (con tildes y ñ) separadas por un espacio
@@ -198,10 +199,12 @@ export function login() {
             campos: ["correo", "password"],
             validar: validarLogin,
             async enviar({ correo, password }) {
-                await iniciarSesion(correo, password);
+                const { datos } = await iniciarSesion(correo, password);
                 // El saludo se arma en la lista con el nombre de la sesión (/auth/me) y la hora.
                 sessionStorage.setItem(CLAVE_SALUDO, "1");
-                window.location.assign("/");
+                // ADR-024: si la sesión había vencido, vuelve a la misma pantalla (búsqueda,
+                // filtros y página). El pomodoro y el descanso siguen solos en su tiempo.
+                window.location.assign(destinoTrasLogin(sessionStorage, datos?.id));
             },
     }), estadoRegistro(), botonDemo(), {
         get textoBoton() { return this.enviando ? "Entrando…" : "Iniciar sesión"; },

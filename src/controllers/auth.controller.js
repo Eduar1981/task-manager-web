@@ -101,7 +101,11 @@ export async function salir(req, res) {
 // esta sesión (ej. se borró a mano), se entrega una nueva: así el usuario no queda
 // con una sesión válida pero sin poder guardar nada.
 export async function yo(req, res) {
-    if (!csrfValido(req.cookies?.[NOMBRE_COOKIE_CSRF], req.usuario)) entregarCsrf(res, req.usuario);
+    // El token nuevo dura lo mismo que la sesión (que autenticar acaba de renovar, ADR-024). Si
+    // la renovación ya entregó uno, no se manda otro.
+    if (!req.sesion.csrfEntregado && !csrfValido(req.cookies?.[NOMBRE_COOKIE_CSRF], req.usuario)) {
+        entregarCsrf(res, req.usuario, Math.max(1, req.sesion.vence - Math.floor(Date.now() / 1000)));
+    }
     return responderExito(res, { datos: aRespuestaConDemo(req.usuario) });
 }
 

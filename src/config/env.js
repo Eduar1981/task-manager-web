@@ -103,7 +103,13 @@ function leerEntero(nombre, porDefecto, minimo, maximo) {
     return numero;
 }
 
+// ADR-024: la sesión se renueva con el uso. JWT_EXPIRES_IN es cuánto dura SIN uso (2 h);
+// SESION_MAXIMA es el tope desde el inicio de sesión, aunque se use sin parar (12 h).
 const SESION_SEGUNDOS = leerDuracion("JWT_EXPIRES_IN", "2h", { minimo: 60, textoMinimo: "1 minuto" });
+const SESION_MAXIMA_SEGUNDOS = leerDuracion("SESION_MAXIMA", "12h", { minimo: 60, textoMinimo: "1 minuto", maximo: 7 * 86400, textoMaximo: "7 días" });
+if (SESION_MAXIMA_SEGUNDOS > 0 && SESION_SEGUNDOS > 0 && SESION_MAXIMA_SEGUNDOS < SESION_SEGUNDOS) {
+    errores.push(`SESION_MAXIMA (${process.env.SESION_MAXIMA}) no puede ser menor que JWT_EXPIRES_IN (${process.env.JWT_EXPIRES_IN ?? "2h"}).`);
+}
 
 // Modo mantenimiento (etapa 9, P-08): con MANTENIMIENTO=true la app responde 503 a todo
 // mientras se actualiza. En Hostinger se cambia en las variables de la Web App y se reinicia.
@@ -155,5 +161,5 @@ export const env = Object.freeze({
         porIp: DEMO_POR_IP,
     }),
     db: Object.freeze({ host: DB_HOST, port: DB_PORT, user: DB_USER, password: DB_PASSWORD, database: DB_NAME }),
-    sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS, secretoCsrf: CSRF_SECRET }),
+    sesion: Object.freeze({ secreto: JWT_SECRET, segundos: SESION_SEGUNDOS, maximaSegundos: SESION_MAXIMA_SEGUNDOS, secretoCsrf: CSRF_SECRET }),
 });

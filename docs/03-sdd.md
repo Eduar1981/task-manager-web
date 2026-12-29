@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.30 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.31 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -43,6 +43,7 @@
 - `GET /configuracion` agrega `demo_activa`; evento nuevo `demo_creada` (§4.2) | RF-55 a RF-57, RN-15 |
 | 1.29 | 2026-12-29 | **Iteración 9, demo, paso 4: borrado de las demos vencidas (ADR-022, decidido por Eduar el 2026-12-29):**
 | 1.30 | 2026-12-29 | **Iteración 9, demo, paso 5: interfaz de la demo** (RF-59, guía 1.19). `GET /configuracion` agrega `demo_duracion_segundos` (null con la demo apagada). Nuevos `js/componentes/demo.js` (banda y aviso «La demo terminó») y `js/utilidades/demo.js` (textos y fase, sin DOM); `auth.js` agrega «Probar la demo»; `sesion.js`, «Salir de la demo» con confirmación; `api.js`, el **modo demo** (un 401 abre el aviso en vez de la página 401) y el desfase con el reloj del servidor en `/auth/me` (§2.4). Nuevo `scripts/demo-local.js` (`npm run demo:local`, §10): puerto 3001, demo encendida, registro cerrado y **solo** `task_manager_test`, comprobado con `SELECT DATABASE()` antes de abrir el puerto. `sw.js` v7 | RF-59, RF-53, RF-55 |
+| 1.31 | 2026-12-29 | **Sesión renovada con el uso (ADR-024, RNF-26).** El JWT lleva `ini` (hora del inicio de sesión, sin migración); `autenticar` la renueva como mucho una vez por minuto: `exp = min(ahora + JWT_EXPIRES_IN, ini + SESION_MAXIMA)`, cookie con el `Max-Age` que queda y `csrf_token` con el mismo valor (§6, §7). La demo no se renueva. Nueva variable `SESION_MAXIMA` (12 h). Navegador: `utilidades/sesion-viva.js` (el reloj del pomodoro pide `GET /auth/me` cada 10 min mientras corre algo) y `utilidades/volver.js` (al entrar de nuevo, la misma pantalla) (§2.4) | RNF-26, RF-06, RF-35, RF-36 |
 - `models/demo.model.js` (`borrarVencidas()`), el único archivo de `src/` con `DELETE`: hora de corte de `SELECT NOW() - INTERVAL 5 MINUTE`, y en una transacción `sesiones_pomodoro`, `tareas` y `usuarios`, cada `DELETE` con las tres condiciones y `STRAIGHT_JOIN` desde `usuarios` (§4.4, §4.6);
 - `helpers/limpieza-demos.js`: solo con `DEMO_ACTIVA=true`, al arrancar y cada 15 minutos, sin cruzarse consigo misma y con `unref()`; un fallo se deshace, se registra y espera la siguiente vuelta (§8);
 - `server.js` la programa; `app.js` no (§3);
@@ -172,6 +173,8 @@ sequenceDiagram
 | `js/utilidades/reloj-fondo.js` | *(1.23)* **Web Worker** clásico (archivo propio por la CSP `script-src 'self'`): con `{ tipo: "latir", cada }` manda `"tic"` cada `cada` ms; con `{ tipo: "parar" }` se detiene. No sabe nada del pomodoro: solo despierta a la página. Si no se puede crear, el store usa `setInterval` |
 | `js/componentes/demo.js` | *(1.30, RF-59)* Componente `demo`: la **banda** fija arriba y el aviso **«La demo terminó»**. Arranca con el evento `demo-iniciada` que manda `sesion.js` cuando `/auth/me` dice `es_demo: true`; sin él no hace nada y la página queda igual. Cada segundo calcula la fase con `faseDemo(vence_en, Date.now() + desfase)` (el reloj del servidor, como el pomodoro) y la revisa al volver a la pestaña. Faltando 5 minutos cambia a advertencia y lo anuncia una vez (`role="status"`). Al vencer, o con el evento `demo-terminada` (un 401 en modo demo), abre el aviso: sin `data-cierre-fuera` y con `@cancel` que impide Esc; si el navegador lo cierra igual, lo vuelve a abrir. «Probar otra demo» cierra la sesión que quede (`POST /auth/logout` público) y crea otra; «Volver al inicio» la cierra y va a `/login.html`. Mide su alto en `--alto-banda` (`ResizeObserver`): los avisos bajan eso |
 | `js/utilidades/demo.js` | *(1.30)* Funciones puras de la demo, probadas sin navegador: duración en palabras, ayuda del botón, hora de vencimiento (12 horas, espacios que no se parten, «a la 1:34»), fase (`normal`, `aviso` en los últimos 5 min, `terminada`) y textos largo y corto de la banda |
+| `js/utilidades/sesion-viva.js` | *(1.31, ADR-024)* `crearRenovador()`: con un pomodoro o un descanso en marcha (y sin ser demo), si pasaron 10 minutos desde la última respuesta del servidor (`ultimaActividad()` de `api.js`), pide `GET /auth/me` (`mantenerSesion()`), una a la vez. Lo llama `tic()` del store del pomodoro, que late también en segundo plano por el Web Worker |
+| `js/utilidades/volver.js` | *(1.31, ADR-024)* Guarda en `sessionStorage` (`tareas:volver`) la ruta de la lista con su búsqueda y el uuid del usuario (`tareas.js` al cambiar la URL y `sesion.js` al saber quién es). Después del login, `destinoTrasLogin()` vuelve ahí solo si es el mismo usuario y la ruta es de la app (`/` o `/index.html` con su `?…`; nunca `//otro-sitio`). «Cerrar sesión» la olvida |
 | `js/main.js` | Registra los componentes y arranca Alpine |
 
 **Temporizador del pomodoro (RNF-22, ADR-019):**
@@ -831,6 +834,7 @@ DB_PASSWORD=
 DB_NAME=task_manager
 JWT_SECRET=cambiar_por_una_cadena_larga_y_aleatoria
 JWT_EXPIRES_IN=2h
+SESION_MAXIMA=12h
 CSRF_SECRET=otra_cadena_larga_y_aleatoria_distinta_al_jwt
 MANTENIMIENTO=false
 REGISTRO_ABIERTO=true
@@ -843,7 +847,8 @@ DEMO_POR_IP=5
 - `src/config/env.js` carga `.env` con `process.loadEnvFile()` (ADR-018; si no hay archivo, usa las variables del sistema), las valida y detiene la app con un mensaje claro si falta alguna obligatoria (`DB_USER`, `DB_NAME`). Valores por defecto: `DB_HOST=127.0.0.1`, `DB_PORT=3306`.
 - **Usuario de la base con permisos mínimos** (estándar de seguridad): la app nunca se conecta con `root` (`env.js` lo rechaza). En local, `database/usuario-app.sql` crea `task_manager@localhost` con `SELECT, INSERT, UPDATE` sobre `task_manager` (sin `DELETE`: la eliminación es lógica, ADR-010; sin `CREATE`/`ALTER`/`DROP`: la estructura la crea un administrador con `schema.sql`) y además `DELETE` sobre `task_manager_test` para vaciar tablas en las pruebas. La copia con la contraseña real se hace como `*.local.sql`, que Git ignora. En Hostinger la base y su usuario se crean en hPanel.
   - *(1.29, ADR-022)* La limpieza de demos necesita `DELETE` sobre `sesiones_pomodoro`, `tareas` y `usuarios`. **Los permisos no se cambiaron:** sin ese permiso, la limpieza falla, lo registra y no borra nada. Antes de encender la demo en Hostinger, Eduar decide cómo darlo; la recomendación es solo sobre esas tres tablas, nunca sobre `log_accesos` (ver ADR-022).
-- La cookie `token` debe durar lo mismo que el JWT (`maxAge` calculado a partir de `JWT_EXPIRES_IN`). Si la cookie durara más, el navegador enviaría un token ya vencido; si durara menos, la sesión se cerraría antes de tiempo.
+- *(1.31, ADR-024)* `JWT_EXPIRES_IN` es cuánto dura la sesión **sin uso** (2 h) y `SESION_MAXIMA` (nueva, por defecto `12h`, hasta 7 días; menor que `JWT_EXPIRES_IN` no arranca) el tope desde el inicio de sesión. El JWT lleva `{ sub, ini, iat, exp }`; cada petición con sesión lo renueva (`renovarSesion()` en `helpers/sesion.js`, llamada por `autenticar`) como mucho una vez por minuto, con el mismo `ini` y `exp = min(ahora + JWT_EXPIRES_IN, ini + SESION_MAXIMA)`. La cookie `csrf_token` se vuelve a poner con el mismo valor y la misma duración. La demo no se renueva (su token no lleva `ini`).
+- La cookie `token` debe durar lo mismo que el JWT (`maxAge` calculado a partir de `JWT_EXPIRES_IN`; desde 1.31, de lo que le queda al token renovado). Si la cookie durara más, el navegador enviaría un token ya vencido; si durara menos, la sesión se cerraría antes de tiempo.
 - **Registro cerrado (1.25, ADR-023):** `REGISTRO_ABIERTO=false` cierra `POST /auth/registro` (403). Si la variable falta, `env.js` la toma como `false` en producción y `true` en local y en las pruebas, para que olvidarla en Hostinger deje el registro cerrado. Cualquier valor distinto de `true` o `false` detiene el arranque.
 - **Demo (1.27, RF-54):**
   - `DEMO_ACTIVA` (`true`/`false`) está **apagada si falta, en todos los entornos**.
@@ -993,6 +998,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | [ADR-020](decisiones/ADR-020-exportacion-de-tiempos-como-archivo.md) | Exportación de tiempos como archivo descargable (excepción al formato `{ ok, datos }`), CSV con BOM, coma decimal y protegido contra fórmulas | Aceptada (2026-12-26) |
 | [ADR-022](decisiones/ADR-022-borrado-de-cuentas-demo-vencidas.md) | Borrado físico de las cuentas demo vencidas, con sus tareas y pomodoros: la única excepción a la eliminación lógica | Aceptada (2026-12-29) |
 | [ADR-023](decisiones/ADR-023-registro-cerrado-por-variable.md) | Registro de cuentas cerrado por una variable de entorno, cerrado por defecto en producción | Aceptada (2026-12-28) |
+| [ADR-024](decisiones/ADR-024-sesion-renovada-con-el-uso.md) | La sesión se renueva con el uso (2 h sin uso, tope de 12 h desde el inicio); la página la renueva mientras corre un pomodoro o un descanso; la demo no | RNF-26 |
 
 ## 14. Trazabilidad
 

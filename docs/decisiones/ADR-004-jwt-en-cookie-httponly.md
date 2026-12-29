@@ -15,7 +15,7 @@ Guardar el JWT en una cookie `httpOnly`, `sameSite: 'strict'` y `secure` en prod
 ## Consecuencias
 - JavaScript no puede leer el token; el navegador lo envía solo.
 - `sameSite: 'strict'` protege contra CSRF.
-- La duración de la cookie debe coincidir con `JWT_EXPIRES_IN` (`03-sdd.md` §7).
+- La duración de la cookie debe coincidir con la del token (`03-sdd.md` §7). *Desde ADR-024 (2026-12-29)* el token se renueva con el uso: la cookie dura lo que le queda al token renovado.
 - En producción hace falta `trust proxy` para que Express reconozca HTTPS detrás del proxy (`03-sdd.md` §6).
 
 ## Documentos actualizados

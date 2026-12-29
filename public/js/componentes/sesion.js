@@ -4,6 +4,7 @@
 import { activarModoDemo, cerrarSesion, usuarioActual } from "../api.js";
 import { CLAVE_AVISO, CLAVE_SALUDO } from "./auth.js";
 import { saludar } from "../utilidades/saludo.js";
+import { guardarPantalla, olvidarPantalla } from "../utilidades/volver.js";
 
 /**
  * Estado compartido: el usuario de la sesión (lo usa el borrador del formulario).
@@ -38,6 +39,7 @@ export function sesion() {
                 const { datos, desfaseMs } = await usuarioActual();
                 this.$store.sesion.id = datos.id;
                 this.$store.sesion.nombre = datos.nombre;
+                guardarPantalla(sessionStorage, datos.id, location); // ADR-024: si vence, se vuelve aquí
                 if (datos.es_demo) {
                     // Desde aquí un 401 abre «La demo terminó» en vez de la página 401.
                     activarModoDemo();
@@ -91,6 +93,7 @@ export function sesion() {
                 return;
             }
             borrarDatosLocales();
+            olvidarPantalla(sessionStorage); // salió a propósito: la próxima vez, desde el inicio
             window.location.assign("/login.html");
         },
     };

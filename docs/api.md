@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.16 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.17 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -20,6 +20,7 @@
 | 1.14 | 2026-12-28 | **Iteración 9, demo, paso 3 (RF-55 a RF-57):** nuevo `POST /auth/demo`; `GET /configuracion` agrega `demo_activa`; `POST /tareas` responde 409 cuando una demo ya tiene 30 tareas | RF-55 a RF-57 |
 | 1.15 | 2026-12-29 | **Iteración 9, demo, paso 4 (RF-58, ADR-022):** sin rutas nuevas. Las demos vencidas hace más de 5 minutos se borran (al arrancar y cada 15 minutos); desde entonces su cookie recibe 401 «Tu sesión no es válida. Inicia sesión de nuevo.» en vez de «La demo terminó…» | RF-58 |
 | 1.16 | 2026-12-29 | **Iteración 9, demo, paso 5 (RF-59):** `GET /configuracion` agrega `demo_duracion_segundos` (la duración de cada demo, o `null` con la demo apagada) para la ayuda de «Probar la demo» | RF-59 |
+| 1.17 | 2026-12-29 | **Sesión renovada con el uso (ADR-024, RNF-26):** sin rutas nuevas. Cualquier respuesta a una petición con sesión puede traer las cookies `token` y `csrf_token` renovadas (como mucho una vez por minuto); el JWT agrega `ini`. Nuevo 401 «Tu sesión llegó a su tiempo máximo. Inicia sesión de nuevo.» | RNF-26 |
 | 1.10 | 2026-12-26 | **Iteración 11, paso 4 (por revisar):** `GET /pomodoros` (resumen del rango, paginado, con `total_segundos`) y `GET /pomodoros/exportar` (archivo CSV o JSON, ADR-020 aceptada). CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado` con coma decimal; JSON con `duracion_segundos` exacto, `duracion_minutos` y `duracion_horas`. Un parámetro desconocido es 400 | RF-46, RF-47, RNF-21 |
 | 1.9 | 2026-12-24 | **Iteración 11, paso 3 (backend, por revisar):** configuración del pomodoro (ADR-021). `POST …/pomodoros` acepta un cuerpo opcional `{ configuracion, guardar_en }` o `{ restablecer: true }`; nuevo `GET /tareas/{uuid}/configuracion-pomodoro`; la sesión trae `pomodoros_por_ciclo` y, si quedó completada, `descanso_largo`; la duración y el descanso salen de la copia de cada sesión | RF-40, RF-43, RF-44, RF-50, RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.8 | 2026-12-22 | **Iteración 11, paso 2:** iniciar, consultar el activo y terminar un pomodoro; tiempo invertido en el detalle de la tarea; `meta.pomodoro_terminado` al eliminar o completar una tarea con el pomodoro en curso. Resumen y exportación llegan en el paso 4 | RF-13, RF-16, RF-40 a RF-45, RN-07 a RN-09, RN-11, RN-12 |
@@ -289,7 +290,8 @@ Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultad
 - Cuerpo: `correo` (texto, obligatorio) y `password` (texto, obligatorio)
 - Respuesta 200: `{ "ok": true, "mensaje": "Hola, Ana.", "datos": usuario }` + cookies `token` (`HttpOnly; SameSite=Strict`) y `csrf_token` (`SameSite=Strict`, legible por JavaScript), ambas `Secure` en producción
 - Errores: 400 (falta el correo o la contraseña), 401 "Correo o contraseña incorrectos. Revisa los datos e intenta de nuevo." (el mismo mensaje y el mismo tiempo de respuesta si el correo no existe, la contraseña está mal o la cuenta está inactiva), 429 "Demasiados intentos. Espera N minutos e intenta de nuevo." después de 5 intentos fallidos en 15 minutos para el mismo correo desde la misma IP (los correctos no cuentan)
-- La cookie `token` lleva un JWT HS256 con solo el uuid del usuario (`sub`) y vence con `JWT_EXPIRES_IN` (2 h): `Max-Age` igual a la duración del token
+- La cookie `token` lleva un JWT HS256 con el uuid del usuario (`sub`) y la hora del inicio de sesión (`ini`, *1.17*), y vence con `JWT_EXPIRES_IN` (2 h): `Max-Age` igual a la duración del token
+- *(1.17, ADR-024)* **Se renueva con el uso:** cualquier respuesta a una petición con sesión puede traer `token` y `csrf_token` otra vez (como mucho una vez por minuto), con 2 h más desde ese momento y sin pasar de 12 h desde el inicio (`SESION_MAXIMA`); `csrf_token` conserva su valor. Pasado el tope, 401 «Tu sesión llegó a su tiempo máximo. Inicia sesión de nuevo.». La demo no se renueva
 - Registra `login_exitoso` o `login_fallido` en `log_accesos` (RNF-19)
 - **Nunca entra a una cuenta demo** (RN-14): responde el mismo 401, aunque se conociera su contraseña
 

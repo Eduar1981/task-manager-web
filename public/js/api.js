@@ -19,6 +19,11 @@ function leerCookie(nombre) {
     return par ? decodeURIComponent(par.slice(nombre.length + 1)) : "";
 }
 
+// ADR-024: hora de la última respuesta del servidor a una petición con sesión. Cada una renueva
+// la sesión allá; el reloj del pomodoro la usa para no pedir de más (utilidades/sesion-viva.js).
+let ultimaRespuestaMs = Date.now();
+export function ultimaActividad() { return ultimaRespuestaMs; }
+
 /** Sale de la app hacia una página (401, 403): la API ya no deja seguir. */
 function irA(pagina) {
     window.location.assign(pagina);
@@ -101,6 +106,8 @@ async function pedir(ruta, opciones = {}, { publica = false, reintento = false, 
         return irA("/errores/403.html");
     }
 
+    if (!publica && respuesta.status < 500) ultimaRespuestaMs = Date.now(); // la sesión se renovó (ADR-024)
+
     if (!respuesta.ok || !cuerpo?.ok) {
         throw new ErrorApi(respuesta.status, cuerpo?.mensaje ?? "Algo salió mal. Intenta de nuevo en un momento.", cuerpo?.errores);
     }
@@ -170,6 +177,11 @@ export function cerrarSesion() {
  */
 export function usuarioActual() {
     return pedir("/auth/me", {}, { conDesfase: true });
+}
+
+/** Renueva la sesión mientras corre un pomodoro o un descanso (ADR-024): GET /auth/me. */
+export function mantenerSesion() {
+    return pedir("/auth/me");
 }
 
 // ---------- Tareas ----------

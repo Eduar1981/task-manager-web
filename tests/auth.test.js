@@ -163,12 +163,13 @@ describe("Inicio de sesión (RF-04 a RF-06)", () => {
         assert.ok(!r.text.includes(token), "el JWT no debe ir en el cuerpo");
     });
 
-    it("el JWT lleva solo el uuid (sub), firmado con HS256 y con vencimiento de 2 h", async () => {
+    it("el JWT lleva solo el uuid (sub) y la hora del inicio (ini, ADR-024), firmado con HS256 y con vencimiento de 2 h", async () => {
         const r = await http().post(`${API}/auth/login`).send({ correo: ana.correo, password: ana.password });
         const { header, payload } = jwt.decode(leerCookie(r, "token"), { complete: true });
         assert.equal(header.alg, "HS256");
-        assert.deepEqual(Object.keys(payload).sort(), ["exp", "iat", "sub"]);
+        assert.deepEqual(Object.keys(payload).sort(), ["exp", "iat", "ini", "sub"]);
         assert.equal(payload.sub, ana.uuid);
+        assert.equal(payload.ini, payload.iat);
         assert.equal(payload.exp - payload.iat, 7200);
     });
 

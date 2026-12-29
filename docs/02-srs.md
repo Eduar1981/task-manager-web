@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.17 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.18 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -28,6 +28,7 @@
 | 1.15 | 2026-12-28 | Demo, paso 3: **«Probar la demo» en el servidor** (`POST /api/v1/auth/demo`), sus datos de ejemplo y sus tres límites: por IP, total y de tareas por demo. `GET /api/v1/configuracion` agrega `demo_activa`. Nuevos RF-55 a RF-57 | RF-55 a RF-57 (nuevos), RF-53, RF-54 |
 | 1.16 | 2026-12-29 | Demo, paso 4: **borrado de las demos vencidas** (ADR-022, decidido por Eduar el 2026-12-29), la única excepción a la eliminación lógica. Nuevos RF-58 y RN-16 | RF-58 (nuevo), RN-16 (nueva), RN-14 |
 | 1.17 | 2026-12-29 | Demo, paso 5: **la interfaz de la demo** (botón «Probar la demo», banda, «Salir de la demo» y «La demo terminó», guía 1.19) y el comando `npm run demo:local`, que solo trabaja con `task_manager_test`. `GET /api/v1/configuracion` agrega `demo_duracion_segundos`. Nuevo RF-59 | RF-59 (nuevo), RF-53, RF-55 |
+| 1.18 | 2026-12-29 | Error real: la sesión vencía a las 2 h fijas y un ciclo de fábrica dura 130 min (sacó a Eduar en el descanso largo). **La sesión se renueva con el uso**: vence tras 2 h sin uso y como máximo 12 h después del inicio; mientras corre un pomodoro o un descanso, la página la renueva sola; la demo no se renueva; si vence, al volver a entrar se regresa a la misma pantalla (ADR-024). Nuevo RNF-26 | RNF-26 (nuevo), RF-06, RF-35, RF-36 |
 
 ---
 
@@ -210,6 +211,7 @@ Duraciones **configurables** desde la versión 1.8 (RF-50, RF-51, RN-13). Valore
 | RNF-23 | Exactitud | **Todo en hora de Colombia (UTC−5)**: inicio y fin de las sesiones, los días de `desde` y `hasta`, el ciclo del día (RN-12) y las horas del CSV y del JSON. El resultado no cambia si el servidor de la base de datos o el sistema operativo del servidor están en UTC u otra zona *(nuevo en v1.6)* | Prueba automática con el proceso de Node en `TZ=UTC` (y en otra zona lejana): la conexión a la base informa `time_zone = '-05:00'`, `NOW()` va 5 horas detrás de `UTC_TIMESTAMP()`, y una sesión de las 11:30 p. m. del 21 de diciembre sale en el CSV como `2026-12-21;23:30:00` y en el rango del 21, no en el del 22 |
 | RNF-24 | Exactitud | **La alarma suena a tiempo en segundo plano** *(nuevo en v1.10)*: aunque el navegador frene los temporizadores de una pestaña oculta (Chrome los lleva a uno por minuto después de 5 min), la alarma, el aviso del sistema y la cuenta del título siguen a tiempo | Con dos pestañas de Tareas ocultas más de 5 min, la alarma del fin del trabajo empieza a más tardar 2 s después de `fin_planeado` (el servidor confirma el cierre) y la del descanso a más tardar 1 s después de su fin; suena una sola pestaña y sale un solo aviso del sistema. Un `setInterval` de control en la misma página muestra que el navegador sí estaba frenando los temporizadores |
 | RNF-25 | Compatibilidad | **Base de datos MariaDB 10.11.8 o superior** *(nuevo en v1.13)*: la app no funciona con MySQL. Cada conexión trabaja con `innodb_snapshot_isolation = ON`, igual en local y en Hostinger | Con MySQL, con una MariaDB anterior a 10.11.8 o si la conexión no queda en ON, el servidor escribe al arrancar qué pasa y qué versión exige, y se detiene. Con la base de pruebas, cada conexión del pool responde `@@session.innodb_snapshot_isolation = 1` |
+| RNF-26 | Seguridad y usabilidad | **La sesión se renueva con el uso** *(nuevo en v1.18, ADR-024)*: vence tras `JWT_EXPIRES_IN` (2 h) sin uso y, aunque se use sin parar, `SESION_MAXIMA` (12 h) después del inicio de sesión. Mientras corre un pomodoro o un descanso, la página la renueva sola, también en segundo plano. La demo no se renueva: vence con su cuenta. Si aun así vence, al volver a entrar la persona regresa a la misma pantalla y el pomodoro o el descanso siguen en su tiempo | Con reloj simulado: un ciclo de fábrica de 130 min y un pomodoro de 120 min terminan con la sesión abierta; 2 h sin ninguna petición → 401 «Tu sesión terminó por inactividad…»; usándola cada 10 min, a las 12 h → 401 «Tu sesión llegó a su tiempo máximo…»; una demo usada cada 10 min vence a la hora de su cuenta; al entrar de nuevo, la lista vuelve con su búsqueda y su página, y el pomodoro tiene la misma hora de fin |
 
 Falta una categoría mínima del estándar, que queda como pregunta: **disponibilidad** con una meta medible (PA-08).
 
@@ -271,7 +273,7 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | RNF-02, RNF-03, RNF-12 (persistencia; RF-25 y RF-26 pasan a SQL) | 6 |
 | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 | 7 |
 | RNF-13 | 8 |
-| RNF-05, RF-53 a RF-59, RN-14 a RN-16, RNF-25, despliegue | 9 |
+| RNF-05, RF-53 a RF-59, RN-14 a RN-16, RNF-25, RNF-26, despliegue | 9 |
 | RNF-14 | 1 y 10 |
 | RF-13 (tiempo invertido), RF-16 (tiempos conservados), RF-37, RF-38, RF-40 a RF-52, RN-07 a RN-13, RNF-21 a RNF-24 | 11 |
 

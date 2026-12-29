@@ -22,6 +22,7 @@ import { barraPomodoro } from "./pomodoro.js";
 import { exportarTiempos } from "./exportar-tiempos.js";
 import { textoDuracion } from "../utilidades/pomodoro.js";
 import { combinar } from "../utilidades/combinar.js";
+import { guardarPantalla } from "../utilidades/volver.js";
 
 const PRIORIDADES = { alta: "Alta", media: "Media", baja: "Baja" };
 const POR_PAGINA_VALIDOS = [10, 20, 50];
@@ -309,6 +310,7 @@ function lista() {
             const texto = p.toString();
             // replaceState cambia la URL sin recargar la página ni llenar el historial.
             history.replaceState(null, "", texto ? `?${texto}` : location.pathname);
+            guardarPantalla(sessionStorage, this.$store.sesion.id, location); // ADR-024: volver aquí
         },
         sincronizarOrdenMovil() {
             const clave = Object.keys(OPCIONES_ORDEN_MOVIL).find(
