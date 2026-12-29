@@ -13,6 +13,7 @@
 // pero repetible.
 import { describe, it, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { app, pool, request, API, limpiarBase, usuarioConSesion } from "./ayudas/preparar.js";
 
 after(() => pool.end());
@@ -133,37 +134,51 @@ describe("Concurrencia forzada (SDD §4.6), con innodb_snapshot_isolation = ON",
         });
     }
 
-    for (const orden of ordenes("terminar", "completar")) {
-        it(`terminar el pomodoro y completar su tarea, primero ${orden[0]} → la sesión se cierra una sola vez`, async (t) => {
-            const sesion = (await iniciar()).body.datos;
-            const idSesion = await idDe("sesiones_pomodoro", sesion.id);
-            const acciones = {
-                terminar: { nombre: "terminar", hacer: () => ana.post(`/pomodoros/${sesion.id}/terminar`), detenida: "UPDATE sesiones_pomodoro SET" },
-                completar: { nombre: "completar", hacer: () => ana.patch(`/tareas/${tarea.id}`, { completada: true }),
-                    detenida: "resultado = 'en_curso' AND estado = 'activo' FOR UPDATE" },
-            };
-            const r = await cruzar({
-                sqlBloqueo: "SELECT id FROM sesiones_pomodoro WHERE id = ? FOR UPDATE", params: [idSesion], peticiones: orden.map((n) => acciones[n]),
+    // Terminar sigue el orden «primero la tarea, después la sesión», como completar y eliminar (SDD §4.6).
+    // El bloqueo de la prueba es la fila de la SESIÓN, el mismo que antes producía el interbloqueo:
+    // el primero en llegar se queda con la tarea y espera la sesión; el segundo espera la tarea.
+    const DETENIDA = {
+        terminar: { conTarea: "resultado = 'en_curso' FOR UPDATE", esperaTarea: "FROM tareas WHERE id =" },
+        tarea: { conTarea: "resultado = 'en_curso' AND estado = 'activo' FOR UPDATE", esperaTarea: "FROM tareas WHERE uuid =" },
+    };
+    const logDeHoy = () => new URL(`../storage/logs/errores-${new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10)}.log`, import.meta.url);
+    const leerLog = () => { try { return readFileSync(logDeHoy(), "utf8"); } catch { return ""; } };
+
+    for (const accion of ["completar", "eliminar"]) {
+        for (const orden of ordenes("terminar", accion)) {
+            it(`terminar el pomodoro y ${accion} su tarea, primero ${orden[0]} → se cierra una sola vez, sin interbloqueo`, async () => {
+                const sesion = (await iniciar()).body.datos;
+                const idSesion = await idDe("sesiones_pomodoro", sesion.id);
+                const logAntes = leerLog().length;
+                const terminarPrimero = orden[0] === "terminar";
+                const acciones = {
+                    terminar: { nombre: "terminar", hacer: () => ana.post(`/pomodoros/${sesion.id}/terminar`),
+                        detenida: terminarPrimero ? DETENIDA.terminar.conTarea : DETENIDA.terminar.esperaTarea },
+                    [accion]: { nombre: accion,
+                        hacer: accion === "completar" ? () => ana.patch(`/tareas/${tarea.id}`, { completada: true }) : () => ana.delete(`/tareas/${tarea.id}`),
+                        detenida: terminarPrimero ? DETENIDA.tarea.esperaTarea : DETENIDA.tarea.conTarea },
+                };
+                const r = await cruzar({
+                    sqlBloqueo: "SELECT id FROM sesiones_pomodoro WHERE id = ? FOR UPDATE", params: [idSesion], peticiones: orden.map((n) => acciones[n]),
+                });
+                assert.equal(r[accion].status, 200);
+                if (terminarPrimero) {
+                    // Terminar la cerró; completar o eliminar encuentran la sesión ya cerrada.
+                    assert.equal(r.terminar.status, 200);
+                    assert.equal(r.terminar.body.datos.resultado, "interrumpido");
+                    assert.equal(r[accion].body.meta?.pomodoro_terminado ?? null, null);
+                } else {
+                    // Completar o eliminar la cerró (RN-11); terminar responde lo mismo que siempre.
+                    assert.equal(r[accion].body.meta?.pomodoro_terminado?.id, sesion.id);
+                    assert.equal(r.terminar.status, 409);
+                    assert.equal(r.terminar.body.mensaje, "Este pomodoro ya terminó.");
+                }
+                const [[s]] = await pool.query("SELECT resultado, fin FROM sesiones_pomodoro WHERE id = ?", [idSesion]);
+                assert.equal(s.resultado, "interrumpido");
+                assert.ok(s.fin);
+                assert.doesNotMatch(leerLog().slice(logAntes), /Deadlock|Record has changed/, "hubo un 1213 o un 1020");
             });
-            assert.equal(r.completar.status, 200);
-            assert.equal(r.completar.body.datos.completada, true);
-            const cerroTerminar = r.terminar.status === 200;
-            const cerroCompletar = Boolean(r.completar.body.meta?.pomodoro_terminado);
-            t.diagnostic(`la cerró: ${cerroTerminar ? "terminar" : "completar"}; terminar respondió ${r.terminar.status} «${r.terminar.body.mensaje}»`);
-            assert.ok(cerroTerminar !== cerroCompletar, `la cerraron las dos o ninguna (terminar ${r.terminar.status})`);
-            if (!cerroTerminar) {
-                // Con terminar primero, los dos piden los mismos bloqueos en orden contrario (terminar: la fila
-                // de la sesión y luego su índice; completar: el índice (tarea_id, resultado) y luego la fila).
-                // MariaDB deshace terminar (1213) y responde 409 «Intenta de nuevo» (SDD §4.6). Si terminar
-                // llega tarde sin cruzarse, el 409 es «Este pomodoro ya terminó.». Nunca 500.
-                assert.equal(r.terminar.status, 409);
-                assert.ok(["Este pomodoro ya terminó.", "Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo."]
-                    .includes(r.terminar.body.mensaje), r.terminar.body.mensaje);
-            }
-            const [[s]] = await pool.query("SELECT resultado, fin FROM sesiones_pomodoro WHERE id = ?", [idSesion]);
-            assert.equal(s.resultado, "interrumpido");
-            assert.ok(s.fin);
-        });
+        }
     }
 
     for (const orden of ordenes("guardando", "simple")) {

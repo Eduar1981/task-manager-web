@@ -35,7 +35,12 @@ La base de Hostinger es MariaDB 12.3.4, que trae `innodb_snapshot_isolation` en 
   - registro con el mismo correo, con y sin una tercera inserción que se deshace.
 
   Corrido 5 veces seguidas: 11 de 11, con el mismo resultado en cada corrida. Ninguna respuesta es 500.
-- **Hallazgo: interbloqueo entre terminar y completar o eliminar la tarea.** Piden los bloqueos de la sesión (la fila y su índice) en orden contrario. Si `terminar` llega primero, MariaDB lo deshace (1213) y responde 409 «Intenta de nuevo»; la sesión se cierra una sola vez. Corregirlo está por aprobar (SDD §4.6).
+- **Hallazgo: interbloqueo entre terminar y completar o eliminar la tarea.** Pedían los bloqueos de la sesión (la fila y su índice) en orden contrario: si `terminar` llegaba primero, MariaDB lo deshacía (1213). **Corregido** (aprobado por Eduar el 2026-12-28):
+  - `terminar` lee el `tarea_id` antes de abrir la transacción;
+  - dentro, bloquea primero la tarea y después la sesión, y vuelve a comprobar que siga en curso;
+  - las respuestas no cambian.
+- **4 pruebas** reemplazan las 2 de terminar y completar: terminar con completar y con eliminar, en los dos órdenes, con resultados exactos. Revisan el log: ningún 1213 ni 1020. 5 corridas seguidas: 13 de 13. En total pasan 379 pruebas.
+- **Hallazgo pendiente: `cerrarVencidos` todavía toma los bloqueos en orden contrario.** Con un pomodoro vencido y su tarea completada o eliminada al mismo tiempo, `GET /pomodoros/activo` o iniciar otra tarea reciben 409 «Intenta de nuevo» (1213). Se comprobó con un experimento temporal. Corregirlo está por aprobar (SDD §4.6).
 - **Hallazgo: tres inserciones del mismo correo**, si la primera se deshace, terminan en interbloqueo (1213). La que pierde recibe 409 «Intenta de nuevo» en vez del mensaje del correo; nunca 500.
 - **`compatibilidad-base.test.js`**, 11 pruebas:
   - versiones que sirven (10.11.8, 11.4, 12.3) y que no (10.11.7, 10.6, MySQL);

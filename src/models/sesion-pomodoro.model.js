@@ -321,16 +321,51 @@ export async function iniciar(usuarioId, tareaUuid, cambio = { tipo: "ninguno" }
  * completado desde ella (nunca más que la planeada de su copia). NO llama antes a cerrarVencidos: SET_TERMINAR ya
  * cierra un vencido igual que RN-09, y así terminar justo al llegar a 0 no responde
  * «ya terminado» por haberlo cerrado un instante antes.
+ *
+ * Orden de bloqueo (SDD §4.6): primero la TAREA y después la SESIÓN, el mismo de eliminar,
+ * completar e iniciar. Antes, terminar tomaba la sesión directo y completar o eliminar su tarea
+ * tomaban el índice de la sesión y luego la fila: pedían lo mismo en orden contrario, y MariaDB
+ * deshacía uno (1213). Ahora el que llega segundo espera en la tarea.
+ *
+ * El tarea_id se lee ANTES de abrir la transacción. Dentro, la primera consulta ya bloquea: un
+ * SELECT normal dentro, seguido de un FOR UPDATE, es el patrón que da 1020. Ya con los dos
+ * bloqueos se vuelve a mirar si la sesión sigue en curso: si otra petición la cerró mientras
+ * tanto (terminar en otra pestaña, completar o eliminar la tarea), responde lo mismo que antes,
+ * «ya terminado». La tarea se bloquea por id, esté completada o eliminada: su estado no cambia
+ * la respuesta.
  * @returns {Promise<{sesion: Sesion} | {error: string}>}
  */
 export async function terminar(usuarioId, uuid) {
     const [filas] = await pool.execute(
-        "SELECT id, resultado FROM sesiones_pomodoro WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'",
+        "SELECT id, tarea_id, resultado FROM sesiones_pomodoro WHERE uuid = ? AND usuario_id = ? AND estado = 'activo'",
         [uuid, usuarioId],
     );
     if (filas.length === 0) return { error: ERROR.NO_EXISTE };
-    const cerrada = await cerrarSiSigueEnCurso(filas[0].id, "", pool);
-    return cerrada ? { sesion: cerrada } : { error: ERROR.YA_TERMINADA };
+    const { id, tarea_id: tareaId } = filas[0];
+    if (filas[0].resultado !== "en_curso") return { error: ERROR.YA_TERMINADA };
+
+    const conexion = await pool.getConnection();
+    let cerrada;
+    try {
+        await conexion.beginTransaction();
+        await conexion.execute("SELECT id FROM tareas WHERE id = ? AND usuario_id = ? FOR UPDATE", [tareaId, usuarioId]);
+        const [sigue] = await conexion.execute(
+            "SELECT id FROM sesiones_pomodoro WHERE id = ? AND resultado = 'en_curso' FOR UPDATE", [id]);
+        if (sigue.length === 0) {
+            await conexion.rollback();
+            return { error: ERROR.YA_TERMINADA };
+        }
+        const [resultado] = await conexion.execute(`UPDATE sesiones_pomodoro SET ${SET_TERMINAR} WHERE id = ?`, [id]);
+        cerrada = resultado.affectedRows === 1;
+        await conexion.commit();
+    } catch (error) {
+        await conexion.rollback();
+        throw error;
+    } finally {
+        conexion.release();
+    }
+    // Se lee después del COMMIT, ya sin bloqueos ni transacción.
+    return cerrada ? { sesion: await conCiclo(await buscarPorId(id)) } : { error: ERROR.YA_TERMINADA };
 }
 
 /**

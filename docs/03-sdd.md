@@ -668,12 +668,17 @@ En los cuatro casos el servidor **se detiene** (código 1), igual que con una va
 
 **Regla de las transacciones:** dentro de una transacción, **primero se bloquea** (`FOR UPDATE`, `UPDATE`, `INSERT`) **y después se lee**. El único `SELECT` normal dentro de una transacción está en `terminarEnCursoDeTarea` (`buscarPorId` y `conCiclo`), y después solo se cambia la fila de la tarea, que la misma transacción ya había bloqueado. La hora de corte de la limpieza (paso 4) sale de `SELECT NOW()`, que no lee tablas.
 
-**Interbloqueo conocido (encontrado con `concurrencia.test.js`):**
-- `terminar` (un `UPDATE` suelto) toma primero la fila de la sesión por su `id` y después su índice `(tarea_id, resultado)`.
-- Completar o eliminar la tarea, en `terminarEnCursoDeTarea`, toma el índice y después la fila.
-- Si `terminar` llega primero y el otro justo detrás, MariaDB deshace `terminar` (1213) y responde 409 «Intenta de nuevo».
+**Orden de los bloqueos: primero la tarea, después la sesión.** Lo siguen iniciar, completar, eliminar y, desde 1.26, terminar.
 
-La sesión se cierra una sola vez y no se pierde nada. No depende de `innodb_snapshot_isolation`. Corregirlo exige que `terminar` siga el orden «primero la tarea, después la sesión»: está por aprobar.
+**Interbloqueo corregido en `terminar`** (lo encontró `concurrencia.test.js`; corrección aprobada por Eduar el 2026-12-28):
+- **Antes:** `terminar` hacía un `UPDATE` suelto, que toma la fila de la sesión y después su índice `(tarea_id, resultado)`. Completar o eliminar la tarea, en `terminarEnCursoDeTarea`, toman el índice y después la fila. Si `terminar` llegaba primero, MariaDB lo deshacía (1213).
+- **Ahora:** `terminar` lee la sesión y su `tarea_id` **antes** de abrir la transacción. Dentro, primero bloquea la tarea (`FOR UPDATE`, por id y usuario, esté completada o eliminada) y después la sesión, y vuelve a comprobar que sigue en curso. Si otra petición la cerró, responde «Este pomodoro ya terminó.», igual que antes. Dentro de la transacción no hay ningún `SELECT` normal antes de los bloqueos.
+- **Prueba:** terminar con completar y con eliminar, en los dos órdenes, 5 corridas seguidas y ningún 1213.
+
+**Pendiente: `cerrarVencidos` todavía toma los bloqueos en orden contrario.** Es un `UPDATE` suelto de la sesión vencida, igual que el `terminar` anterior.
+- Lo llaman `GET /pomodoros/activo`, iniciar (antes de su transacción), el detalle de la tarea (`tiempoInvertido`), el resumen y la exportación.
+- Con un pomodoro vencido y completar o eliminar su tarea al mismo tiempo, la petición que cierra el vencido recibe 1213, o sea un 409 «Intenta de nuevo». Se comprobó con un experimento temporal en las cuatro combinaciones (activo o iniciar, con completar o eliminar).
+- La sesión se cierra una sola vez. Corregirlo, con el mismo orden que `terminar`, está por aprobar.
 
 **Si aun así llega un 1020 o un 1213**, la API responde **409** «Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.» (§8). No hay reintento automático: se decide si los logs muestran que hace falta.
 
