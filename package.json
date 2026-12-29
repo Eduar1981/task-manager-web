@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "node --watch-path=src src/server.js",
     "start": "node src/server.js",
+    "demo:local": "node scripts/demo-local.js",
     "test": "node --test --test-concurrency=1",
     "sonidos": "node scripts/generar-sonidos.js"
   },

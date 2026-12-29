@@ -43,7 +43,7 @@ describe("Con REGISTRO_ABIERTO=false", () => {
     it("GET /configuracion → registro_abierto: false, sin sesión y sin datos internos", async () => {
         const r = await http().get(`${API}/configuracion`);
         assert.equal(r.status, 200);
-        assert.deepEqual(r.body.datos, { registro_abierto: false, demo_activa: false });
+        assert.deepEqual(r.body.datos, { registro_abierto: false, demo_activa: false, demo_duracion_segundos: null });
     });
 
     it("POST /configuracion → 405 (solo GET)", async () => {

@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.16 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.17 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -27,6 +27,7 @@
 | 1.14 | 2026-12-28 | Demo con **cuenta temporal por visitante** (propuesta aprobada por Eduar el 2026-12-28), paso 2: la cuenta demo, su vencimiento y lo que no puede hacer. Nuevos RF-54 y RN-14; `GET /auth/me` informa si la cuenta es demo y cuándo vence | RF-54 (nuevo), RN-14 (nuevo), RF-01, RF-04, RF-08 |
 | 1.15 | 2026-12-28 | Demo, paso 3: **«Probar la demo» en el servidor** (`POST /api/v1/auth/demo`), sus datos de ejemplo y sus tres límites: por IP, total y de tareas por demo. `GET /api/v1/configuracion` agrega `demo_activa`. Nuevos RF-55 a RF-57 | RF-55 a RF-57 (nuevos), RF-53, RF-54 |
 | 1.16 | 2026-12-29 | Demo, paso 4: **borrado de las demos vencidas** (ADR-022, decidido por Eduar el 2026-12-29), la única excepción a la eliminación lógica. Nuevos RF-58 y RN-16 | RF-58 (nuevo), RN-16 (nueva), RN-14 |
+| 1.17 | 2026-12-29 | Demo, paso 5: **la interfaz de la demo** (botón «Probar la demo», banda, «Salir de la demo» y «La demo terminó», guía 1.19) y el comando `npm run demo:local`, que solo trabaja con `task_manager_test`. `GET /api/v1/configuracion` agrega `demo_duracion_segundos`. Nuevo RF-59 | RF-59 (nuevo), RF-53, RF-55 |
 
 ---
 
@@ -157,6 +158,7 @@ Duraciones **configurables** desde la versión 1.8 (RF-50, RF-51, RN-13). Valore
 | RF-56 | **Datos de ejemplo de la demo** *(nuevo en v1.15)*: 8 tareas ficticias (alta, media y baja; una vencida, «Revisar el presupuesto del mes»; una sin fecha fin; dos completadas) y 5 pomodoros completados de 25 min en días anteriores, para que la lista, los filtros y «Exportar tiempos» tengan algo que mostrar desde el principio | Visitante | Media | Una demo recién creada tiene exactamente esas 8 tareas y 5 pomodoros, con las fechas relativas a hoy en Colombia |
 | RF-57 | **Límites de la demo** *(nuevo en v1.15, RN-15)*: `DEMO_POR_IP` demos creadas por hora desde una IP (5); `DEMO_MAXIMO_ACTIVAS` demos vigentes en total (50); 30 tareas por demo, contando las eliminadas | Visitante | Alta | La sexta demo en una hora desde la misma IP recibe 429 «Ya creaste varias demos. Espera N minutos.» con `Retry-After`, también después de reiniciar el servidor; con 50 demos vigentes, 503 «La demo está llena en este momento. Intenta en unos minutos.»; la tarea 31 de una demo recibe 409 «La demo permite hasta 30 tareas, contando las eliminadas.»; una cuenta real no tiene ese límite |
 | RF-58 | **Borrado de las demos vencidas** *(nuevo en v1.16, ADR-022)*: con `DEMO_ACTIVA=true`, el servidor borra las cuentas demo que vencieron hace más de 5 minutos, con sus tareas y sus pomodoros, al arrancar y cada 15 minutos. Todo en una operación: si algo falla, no se borra nada, queda en el registro de errores y se intenta de nuevo en la siguiente vuelta, sin detener el servidor. Los registros de acceso de la demo se conservan | Sistema | Alta | Dadas una cuenta real con tareas y pomodoros, una cuenta inactiva, una demo vigente, una demo vencida hace 4 min y una vencida hace 6 min, cuando corre la limpieza, entonces solo desaparece la última, con todas sus tareas (también las eliminadas) y sus pomodoros (también el que estaba en curso); sus filas de `log_accesos` siguen ahí. Si la base no deja borrar (sin permiso, interbloqueo o apagada), las cinco cuentas quedan como estaban y el error queda en `storage/logs/`. Con `DEMO_ACTIVA=false` no corre. Una demo que hace peticiones mientras se borra recibe 401, nunca 500 |
+| RF-59 | **Interfaz de la demo** *(nuevo en v1.17, guía 1.19)*: con la demo encendida, el inicio de sesión (y el registro, si está cerrado) muestra «Probar la demo» con la duración de la demo. Dentro de una demo, una banda fija arriba recuerda que no se escriban datos reales y a qué hora se borra todo; faltando 5 minutos lo avisa. «Salir de la demo» reemplaza a «Cerrar sesión» y pide confirmar. Al vencer, el aviso «La demo terminó» ofrece «Probar otra demo» y «Volver al inicio». Con la demo apagada las pantallas quedan como antes | Visitante | Alta | Dada la demo encendida con `DEMO_DURACION=2h`, cuando el visitante abre el inicio de sesión, entonces ve «Probar la demo» y «… que se borra en 2 horas.»; al pulsarlo el botón se deshabilita y dice «Creando tu demo…», y un 409, 429 o 503 se muestra ahí mismo. Dentro de la demo que vence a las 3:45 p. m., la banda dice «Estás en la demo. No escribas datos reales. Todo se borra a las 3:45 p. m.» (más corta en el celular) sin tapar la barra del pomodoro ni los avisos; a las 3:40 p. m. dice «Quedan 5 minutos de demo…»; a las 3:45 p. m. (por el reloj del servidor) o con un 401 aparece «La demo terminó», que no se cierra con Esc ni con clic por fuera. «Salir de la demo» pregunta «Si sales, no podrás volver a esta demo.». Con `DEMO_ACTIVA=false` las pantallas se ven igual que antes, píxel a píxel |
 
 ## 4. Reglas del negocio
 
@@ -233,7 +235,7 @@ Rutas según el estándar de APIs (ADR-011): prefijo `/api/v1` y tareas identifi
 
 | Método | Ruta | Descripción | Auth | RF |
 |---|---|---|---|---|
-| GET | `/api/v1/configuracion` | Qué permite esta instalación (`registro_abierto`; desde 1.15, `demo_activa`) | No | RF-53, RF-55 |
+| GET | `/api/v1/configuracion` | Qué permite esta instalación (`registro_abierto`; desde 1.15, `demo_activa`; desde 1.17, `demo_duracion_segundos`) | No | RF-53, RF-55, RF-59 |
 | POST | `/api/v1/auth/demo` | Crear una demo y entrar a ella (403 con la demo apagada) | No | RF-55 a RF-57 |
 | POST | `/api/v1/auth/registro` | Registrar usuario (403 con el registro cerrado) | No | RF-01 a RF-03, RF-53 |
 | POST | `/api/v1/auth/login` | Iniciar sesión | No | RF-04 a RF-06 |
@@ -269,7 +271,7 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | RNF-02, RNF-03, RNF-12 (persistencia; RF-25 y RF-26 pasan a SQL) | 6 |
 | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 | 7 |
 | RNF-13 | 8 |
-| RNF-05, RF-53 a RF-58, RN-14 a RN-16, RNF-25, despliegue | 9 |
+| RNF-05, RF-53 a RF-59, RN-14 a RN-16, RNF-25, despliegue | 9 |
 | RNF-14 | 1 y 10 |
 | RF-13 (tiempo invertido), RF-16 (tiempos conservados), RF-37, RF-38, RF-40 a RF-52, RN-07 a RN-13, RNF-21 a RNF-24 | 11 |
 

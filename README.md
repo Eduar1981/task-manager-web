@@ -72,6 +72,7 @@ Abrir <http://localhost:3000>: sin sesión te lleva al login, donde puedes crear
 |---|---|
 | `npm run dev` | Arranca con `node --watch-path=src`: se reinicia solo al guardar cambios en `src/` |
 | `npm start` | Arranca en modo normal (el que usa producción) |
+| `npm run demo:local` | Prueba la demo en `http://localhost:3001/login.html`: demo encendida, registro cerrado y **solo** la base `task_manager_test` (si queda conectado a otra, no arranca). No cambia el `.env`. Con `npm run demo:local -- 6m` cada demo dura 6 minutos |
 | `npm test` | Ejecuta las pruebas automáticas de `tests/` (unas 150, ~20 s) contra la base `task_manager_test`, que vacían al empezar; nunca tocan `task_manager`. Necesitan el `.env` local y las tablas creadas en la base de pruebas |
 
 ## Variables de entorno

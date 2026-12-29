@@ -27,6 +27,18 @@ function irA(pagina) {
     return new Promise(() => {});
 }
 
+// Demo (iteración 9, paso 5): en una cuenta demo, un 401 no lleva a la página «Tu sesión expiró»
+// sino al aviso «La demo terminó» de la propia app (componentes/demo.js), que ofrece otra demo.
+// sesion.js lo enciende cuando /auth/me dice es_demo: true.
+let modoDemo = false;
+export function activarModoDemo() { modoDemo = true; }
+
+/** En la demo, el 401 avisa a la página con un evento y no sigue (como irA). */
+function demoTerminada() {
+    window.dispatchEvent(new CustomEvent("demo-terminada"));
+    return new Promise(() => {});
+}
+
 /** Texto del 401 cuando la pantalla lo muestra en vez de ir a la página 401. */
 export const SESION_VENCIDA = "Tu sesión venció. Inicia sesión de nuevo para descargar tus tiempos.";
 
@@ -52,7 +64,7 @@ export class ErrorApi extends Error {
  *   - 403 (token CSRF) → se pide un token nuevo con /auth/me y se reintenta UNA vez;
  *     si vuelve a fallar, página 403.
  */
-async function pedir(ruta, opciones = {}, { publica = false, reintento = false, avisarSesion = false } = {}) {
+async function pedir(ruta, opciones = {}, { publica = false, reintento = false, avisarSesion = false, conDesfase = false } = {}) {
     const metodo = (opciones.method ?? "GET").toUpperCase();
     const headers = { Accept: "application/json", ...opciones.headers };
     if (METODOS_QUE_CAMBIAN.has(metodo)) {
@@ -61,6 +73,7 @@ async function pedir(ruta, opciones = {}, { publica = false, reintento = false, 
     }
 
     let respuesta;
+    const salida = Date.now();
     try {
         respuesta = await fetch(BASE + ruta, { ...opciones, headers });
     } catch {
@@ -76,6 +89,7 @@ async function pedir(ruta, opciones = {}, { publica = false, reintento = false, 
     }
 
     if (!publica && respuesta.status === 401) {
+        if (modoDemo) return demoTerminada();
         if (avisarSesion) throw new ErrorApi(401, SESION_VENCIDA);
         return irA("/errores/401.html");
     }
@@ -89,6 +103,14 @@ async function pedir(ruta, opciones = {}, { publica = false, reintento = false, 
 
     if (!respuesta.ok || !cuerpo?.ok) {
         throw new ErrorApi(respuesta.status, cuerpo?.mensaje ?? "Algo salió mal. Intenta de nuevo en un momento.", cuerpo?.errores);
+    }
+    if (conDesfase) {
+        // Cuánto va adelantado (o atrasado) el reloj del servidor respecto al de este navegador,
+        // con la cabecera Date de la respuesta (segundos enteros: se suma medio segundo) y la
+        // mitad del viaje de la petición, como el pomodoro (SDD §2.4). Sin cabecera, 0.
+        const servidor = Date.parse(respuesta.headers.get("Date") ?? "");
+        const desfaseMs = Number.isNaN(servidor) ? 0 : servidor + 500 - (salida + Date.now()) / 2;
+        return { ...cuerpo, desfaseMs };
     }
     return cuerpo;
 }
@@ -104,7 +126,7 @@ function enviarJson(metodo, ruta, datos, ajustes) {
 
 // ---------- Configuración pública (RF-53, ADR-023) ----------
 
-/** GET /configuracion: { registro_abierto }. Público, sin sesión. */
+/** GET /configuracion: { registro_abierto, demo_activa, demo_duracion_segundos }. Público, sin sesión. */
 export function configuracionPublica() {
     return pedir("/configuracion", {}, { publica: true });
 }
@@ -121,14 +143,33 @@ export function iniciarSesion(correo, password) {
     return enviarJson("POST", "/auth/login", { correo, password }, { publica: true });
 }
 
+/**
+ * POST /auth/demo (RF-55): crea la demo y deja la sesión iniciada. Público: un 409, 429 o 503
+ * se muestran junto al botón. Sin cuerpo, pero con Content-Type JSON (el servidor lo exige).
+ */
+export function crearDemo() {
+    return enviarJson("POST", "/auth/demo", {}, { publica: true });
+}
+
+/**
+ * «Volver al inicio» desde «La demo terminó»: cierra la sesión que quede (si el reloj del
+ * navegador se adelantó, la cookie todavía sirve) sin que un 401 abra otra vez el aviso.
+ */
+export function salirDeDemoTerminada() {
+    return pedir("/auth/logout", { method: "POST" }, { publica: true }).catch(() => {});
+}
+
 /** POST /auth/logout (lleva el token CSRF, como todo lo que cambia algo). */
 export function cerrarSesion() {
     return pedir("/auth/logout", { method: "POST" });
 }
 
-/** GET /auth/me: quién inició sesión (y repone el token CSRF si falta). */
+/**
+ * GET /auth/me: quién inició sesión (y repone el token CSRF si falta). Desde el paso 5 de la
+ * demo trae también desfaseMs: la banda cuenta el tiempo con el reloj del servidor.
+ */
 export function usuarioActual() {
-    return pedir("/auth/me");
+    return pedir("/auth/me", {}, { conDesfase: true });
 }
 
 // ---------- Tareas ----------
@@ -224,7 +265,10 @@ export async function descargarTiempos({ formato, desde, hasta }) {
     } catch {
         throw new ErrorApi(0, "No pudimos conectarnos. Revisa tu conexión e intenta de nuevo.");
     }
-    if (respuesta.status === 401) throw new ErrorApi(401, SESION_VENCIDA);
+    if (respuesta.status === 401) {
+        if (modoDemo) return demoTerminada();
+        throw new ErrorApi(401, SESION_VENCIDA);
+    }
     if (!respuesta.ok) {
         const cuerpo = await respuesta.json().catch(() => null);
         throw new ErrorApi(respuesta.status, cuerpo?.mensaje ?? "No pudimos preparar el archivo. Intenta de nuevo en un momento.", cuerpo?.errores);

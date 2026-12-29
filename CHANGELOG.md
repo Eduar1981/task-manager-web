@@ -5,6 +5,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Iteración 9 — Demo, paso 5: interfaz de la demo (2026-12-29)
+
+Pedido por Eduar el 2026-12-29, después de aprobar el paso 4. **Sin commit hasta que Eduar la pruebe.** La demo sigue apagada en local (`task_manager` no tiene `DELETE`); se prueba con `npm run demo:local` contra `task_manager_test`.
+
+#### Agregado
+- **«Probar la demo»** (secundario) en el inicio de sesión y en el registro cerrado, solo con la demo encendida:
+  - ayuda «Sin correo ni contraseña. Una cuenta solo para ti, que se borra en 2 horas.», con la duración de la configuración;
+  - al pulsarlo se deshabilita y dice «Creando tu demo…»; los errores 409, 429 y 503 salen ahí mismo;
+  - con el registro cerrado, el panel de escritorio dice «Prueba Tareas sin crear una cuenta.».
+- **Banda de la demo** (`componentes/demo.js`), fija arriba: «Estás en la demo. No escribas datos reales. Todo se borra a las 3:45 p. m.», más corta en el celular. Faltando 5 minutos cambia a advertencia, con otro icono, y lo anuncia una vez al lector de pantalla. Cuenta con el reloj del servidor. Los avisos bajan lo que mide la banda y la barra del pomodoro sigue abajo.
+- **«Salir de la demo»** reemplaza a «Cerrar sesión» y pide confirmar: «Si sales, no podrás volver a esta demo.».
+- **«La demo terminó»**: al llegar la hora o con un 401, con «Probar otra demo» y «Volver al inicio». No se cierra con Esc ni con clic por fuera.
+- **`npm run demo:local`** (`scripts/demo-local.js`): puerto 3001, demo encendida, registro cerrado y solo `task_manager_test` (comprobado con `SELECT DATABASE()`; si es otra base, no arranca). No toca el `.env`.
+- `GET /configuracion` agrega `demo_duracion_segundos` (`null` con la demo apagada).
+- Pruebas: `frontend-demo.test.js` (20) y `demo-local.test.js` (4). En total pasan 468.
+
+#### Cambiado
+- `api.js`: en una cuenta demo, un 401 abre «La demo terminó» en vez de la página 401; `/auth/me` devuelve también el desfase con el reloj del servidor.
+- `registro.html`: `x-data` pasa a `<body>` para que el panel también cambie.
+- El logo de la cabecera ya no se parte cuando el botón de la derecha es más largo.
+- `sw.js` v7 (cambió `estilos.css`).
+
+#### Revisado
+- Chrome a 360, 768 y 1280 px, con teclado y sin errores de JavaScript en la consola. Con la demo apagada, login, registro y la lista son **iguales píxel a píxel** al último commit.
+
+#### Documentación
+- `04-guia-diseno.md` 1.19: «Probar la demo», banda, «Salir de la demo», «La demo terminó», orden del foco y P-13.
+- `02-srs.md` 1.17: RF-59. `03-sdd.md` 1.30: §2.4, §3, §5, §10 y §14. `api.md` 1.16. README: `npm run demo:local`.
+
 ### Iteración 9 — Demo, paso 4: borrado de las demos vencidas (2026-12-29)
 
 Decidido por Eduar el 2026-12-29 (ADR-022), que aprobó también los pasos 2 y 3. Solo servidor: sin interfaz todavía. **No se cambiaron permisos**: el usuario de la app sigue sin `DELETE` en `task_manager`.

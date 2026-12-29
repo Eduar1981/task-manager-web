@@ -10,6 +10,7 @@ import { tareas } from "./componentes/tareas.js";
 import { conexion } from "./componentes/conexion.js";
 import { sesion, storeSesion } from "./componentes/sesion.js";
 import { storePomodoro } from "./componentes/pomodoro.js";
+import { demo } from "./componentes/demo.js";
 import { instalarModales } from "./utilidades/modales.js";
 
 Alpine.store("avisos", storeAvisos); // estado compartido: this.$store.avisos
@@ -19,6 +20,7 @@ Alpine.data("avisos", avisos);
 Alpine.data("tareas", tareas);
 Alpine.data("conexion", conexion);
 Alpine.data("sesion", sesion);
+Alpine.data("demo", demo); // banda y aviso de la cuenta demo (iteración 9, paso 5)
 Alpine.start();
 
 // Cierre con clic por fuera y alto visible de la pantalla, para TODOS los modales (RF-38).

@@ -13,6 +13,7 @@
   <link rel="modulepreload" href="/js/componentes/auth.js">
   <link rel="modulepreload" href="/js/utilidades/combinar.js">
   <link rel="modulepreload" href="/js/api.js">
+  <link rel="modulepreload" href="/js/utilidades/demo.js">
 </head>
 <body class="cuenta">
   <!-- P-01. En escritorio (≥ 1024 px) la marca va en un panel a la izquierda. -->
@@ -94,6 +95,22 @@
           <span x-text="textoBoton">Iniciar sesión</span>
         </button>
       </form>
+
+      <!-- RF-55 (paso 5): «Probar la demo», solo con la demo encendida (DEMO_ACTIVA=true).
+           Con la demo apagada este bloque no aparece y la pantalla queda como antes. -->
+      <div class="cuenta__demo" x-show="demoActiva" x-cloak>
+        <p class="cuenta__separador" aria-hidden="true"><span>o</span></p>
+        <div class="alerta-error" role="alert" x-show="hayMensajeDemo" x-cloak>
+          <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span x-text="mensajeDemo"></span>
+        </div>
+        <button type="button" class="boton boton--secundario boton--ancho" aria-describedby="ayuda-demo"
+                :disabled="creandoDemo" @click="probarDemo">
+          <span class="cargador" aria-hidden="true" x-show="creandoDemo" x-cloak></span>
+          <span x-text="textoBotonDemo">Probar la demo</span>
+        </button>
+        <p id="ayuda-demo" class="campo__ayuda cuenta__ayuda-demo" x-text="ayudaBotonDemo"></p>
+      </div>
 
       <!-- RF-53: con el registro cerrado (REGISTRO_ABIERTO=false) el enlace no aparece. -->
       <p class="cuenta__cambio" x-show="registroAbierto" x-cloak>¿No tienes cuenta? <a class="cuenta__enlace" href="/registro.html">Regístrate</a></p>

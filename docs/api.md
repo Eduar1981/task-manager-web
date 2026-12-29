@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.15 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.16 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -19,6 +19,7 @@
 | 1.13 | 2026-12-28 | **Iteración 9, demo, paso 2 (RF-54, RN-14):** `GET /auth/me` agrega `es_demo` y `vence_en`. El registro rechaza `@demo.invalid` (400). Una demo vencida recibe 401 «La demo terminó…» en cualquier ruta con sesión. El login nunca entra a una demo |
 | 1.14 | 2026-12-28 | **Iteración 9, demo, paso 3 (RF-55 a RF-57):** nuevo `POST /auth/demo`; `GET /configuracion` agrega `demo_activa`; `POST /tareas` responde 409 cuando una demo ya tiene 30 tareas | RF-55 a RF-57 |
 | 1.15 | 2026-12-29 | **Iteración 9, demo, paso 4 (RF-58, ADR-022):** sin rutas nuevas. Las demos vencidas hace más de 5 minutos se borran (al arrancar y cada 15 minutos); desde entonces su cookie recibe 401 «Tu sesión no es válida. Inicia sesión de nuevo.» en vez de «La demo terminó…» | RF-58 |
+| 1.16 | 2026-12-29 | **Iteración 9, demo, paso 5 (RF-59):** `GET /configuracion` agrega `demo_duracion_segundos` (la duración de cada demo, o `null` con la demo apagada) para la ayuda de «Probar la demo» | RF-59 |
 | 1.10 | 2026-12-26 | **Iteración 11, paso 4 (por revisar):** `GET /pomodoros` (resumen del rango, paginado, con `total_segundos`) y `GET /pomodoros/exportar` (archivo CSV o JSON, ADR-020 aceptada). CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado` con coma decimal; JSON con `duracion_segundos` exacto, `duracion_minutos` y `duracion_horas`. Un parámetro desconocido es 400 | RF-46, RF-47, RNF-21 |
 | 1.9 | 2026-12-24 | **Iteración 11, paso 3 (backend, por revisar):** configuración del pomodoro (ADR-021). `POST …/pomodoros` acepta un cuerpo opcional `{ configuracion, guardar_en }` o `{ restablecer: true }`; nuevo `GET /tareas/{uuid}/configuracion-pomodoro`; la sesión trae `pomodoros_por_ciclo` y, si quedó completada, `descanso_largo`; la duración y el descanso salen de la copia de cada sesión | RF-40, RF-43, RF-44, RF-50, RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.8 | 2026-12-22 | **Iteración 11, paso 2:** iniciar, consultar el activo y terminar un pomodoro; tiempo invertido en el detalle de la tarea; `meta.pomodoro_terminado` al eliminar o completar una tarea con el pomodoro en curso. Resumen y exportación llegan en el paso 4 | RF-13, RF-16, RF-40 a RF-45, RN-07 a RN-09, RN-11, RN-12 |
@@ -337,7 +338,7 @@ En la interfaz, una respuesta 401 de la API lleva a `/errores/401.html`; un 403 
 
 ### GET /api/v1/configuracion — Qué permite esta instalación (RF-53, ADR-023)
 - Rol: cualquiera, sin sesión
-- Respuesta 200: `{ "ok": true, "datos": { "registro_abierto": false, "demo_activa": true } }`. `demo_activa` *(1.14)* dirá si se muestra «Probar la demo». Solo opciones públicas; nunca secretos, la base ni el entorno. La usan `login.html` (para mostrar u ocultar «Regístrate») y `registro.html` (formulario o «Registro cerrado»)
+- Respuesta 200: `{ "ok": true, "datos": { "registro_abierto": false, "demo_activa": true, "demo_duracion_segundos": 7200 } }`. `demo_activa` *(1.14)* dice si se muestra «Probar la demo»; `demo_duracion_segundos` *(1.16)* cuánto dura cada demo (`DEMO_DURACION`), para su ayuda «… que se borra en 2 horas.», y es `null` con la demo apagada. Solo opciones públicas; nunca secretos, la base ni el entorno. La usan `login.html` (para mostrar u ocultar «Regístrate») y `registro.html` (formulario o «Registro cerrado»)
 - Errores: 405 (otro método)
 
 ---

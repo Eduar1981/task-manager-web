@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.29 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.30 | 2026-12-29 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -42,6 +42,7 @@
 - `tareas.controller.crear` aplica las 30 tareas por demo (409);
 - `GET /configuracion` agrega `demo_activa`; evento nuevo `demo_creada` (§4.2) | RF-55 a RF-57, RN-15 |
 | 1.29 | 2026-12-29 | **Iteración 9, demo, paso 4: borrado de las demos vencidas (ADR-022, decidido por Eduar el 2026-12-29):**
+| 1.30 | 2026-12-29 | **Iteración 9, demo, paso 5: interfaz de la demo** (RF-59, guía 1.19). `GET /configuracion` agrega `demo_duracion_segundos` (null con la demo apagada). Nuevos `js/componentes/demo.js` (banda y aviso «La demo terminó») y `js/utilidades/demo.js` (textos y fase, sin DOM); `auth.js` agrega «Probar la demo»; `sesion.js`, «Salir de la demo» con confirmación; `api.js`, el **modo demo** (un 401 abre el aviso en vez de la página 401) y el desfase con el reloj del servidor en `/auth/me` (§2.4). Nuevo `scripts/demo-local.js` (`npm run demo:local`, §10): puerto 3001, demo encendida, registro cerrado y **solo** `task_manager_test`, comprobado con `SELECT DATABASE()` antes de abrir el puerto. `sw.js` v7 | RF-59, RF-53, RF-55 |
 - `models/demo.model.js` (`borrarVencidas()`), el único archivo de `src/` con `DELETE`: hora de corte de `SELECT NOW() - INTERVAL 5 MINUTE`, y en una transacción `sesiones_pomodoro`, `tareas` y `usuarios`, cada `DELETE` con las tres condiciones y `STRAIGHT_JOIN` desde `usuarios` (§4.4, §4.6);
 - `helpers/limpieza-demos.js`: solo con `DEMO_ACTIVA=true`, al arrancar y cada 15 minutos, sin cruzarse consigo misma y con `unref()`; un fallo se deshace, se registra y espera la siguiente vuelta (§8);
 - `server.js` la programa; `app.js` no (§3);
@@ -155,10 +156,10 @@ sequenceDiagram
 
 | Archivo | Responsabilidad |
 |---|---|
-| `js/api.js` | Funciones `fetch` reutilizables (`listarTareas`, `crearTarea`…). Manejo común de errores y de 401 (lleva a la página 401, RF-35). *(1.24)* `resumenTiempos()` y `descargarTiempos()`: el modal «Exportar tiempos» recibe el 401 como error (`avisarSesion`) y lo muestra adentro; `descargarTiempos()` devuelve el `Blob` y `Content-Disposition` en vez de leer JSON |
+| `js/api.js` | Funciones `fetch` reutilizables (`listarTareas`, `crearTarea`…). Manejo común de errores y de 401 (lleva a la página 401, RF-35). *(1.24)* `resumenTiempos()` y `descargarTiempos()`: el modal «Exportar tiempos» recibe el 401 como error (`avisarSesion`) y lo muestra adentro; `descargarTiempos()` devuelve el `Blob` y `Content-Disposition` en vez de leer JSON. *(1.30)* **Modo demo:** `sesion.js` lo enciende (`activarModoDemo()`) cuando `/auth/me` dice `es_demo`; desde ahí un 401 manda el evento `demo-terminada` (abre «La demo terminó») en vez de ir a la página 401. `usuarioActual()` devuelve también `desfaseMs` (cabecera `Date` + 500 ms − mitad del viaje). `crearDemo()` y `salirDeDemoTerminada()` (logout público, que no vuelve a abrir el aviso) |
 | `js/componentes/tareas.js` | Componente Alpine `Alpine.data('tareas', ...)`: lista (buscar, filtrar, ordenar, paginar), menú ⋮, detalle, completar y eliminar. Se une con `formulario-tarea.js` en un solo componente |
 | `js/componentes/formulario-tarea.js` | Formulario de crear y editar (P-05): validación en tiempo real con los límites del validador, errores del servidor por campo y borrador en `localStorage` |
-| `js/componentes/auth.js` | Componentes de login y registro |
+| `js/componentes/auth.js` | Componentes de login y registro. *(1.30)* «Probar la demo» (`botonDemo()`): visible si `GET /configuracion` dice `demo_activa`; ayuda con `demo_duracion_segundos`; `POST /auth/demo` y a `/`, o el mensaje del 409, 429 o 503 bajo el botón. En el registro, solo con el registro cerrado; con `x-data` en `<body>` para cambiar también el panel |
 | `js/componentes/avisos.js` | Avisos (toasts) de éxito, error e información *(1.22)*: `Alpine.store('avisos')`, que cualquier componente usa, y el componente que los dibuja |
 | `js/utilidades/fechas.js` | Fecha de hoy en Colombia y fechas en formato es-CO |
 | `js/componentes/pomodoro.js` | *(Iteración 11)* `Alpine.store('pomodoro')`: el pomodoro activo, el **descanso** (1.23), la cuenta regresiva, el aviso al terminar, las preferencias de sonido y el permiso de avisos, que cualquier componente consulta (la lista lo usa para deshabilitar «Tomar tiempo»). `barraPomodoro()` *(1.22)*: la **barra del pomodoro** (también en descanso, con «Saltar descanso»), el **aviso al terminar** («Iniciar descanso» / «Iniciar otro pomodoro» / «Ahora no»), la confirmación de «Terminar» y el modal **«Sonido y avisos»** (1.23), como una parte más del componente `tareas` (comparten el pie fijo y el foco). El título de la pestaña lo escribe un `Alpine.effect` (1.23). Al eliminar o completar la tarea del pomodoro en curso, `meta.pomodoro_terminado` limpia el store (RN-11). Ver «Temporizador» abajo |
@@ -169,6 +170,8 @@ sequenceDiagram
 | `js/utilidades/modales.js` | *(1.22, RF-38)* Comportamiento común de todos los `<dialog>`: **clic por fuera** con un solo escuchador en `document` (delegación de eventos). Guarda dónde empezó el clic (`pointerdown`) y solo cierra si el `click` también termina fuera del rectángulo del modal; el fondo (`::backdrop`) llega con `target` = el `<dialog>`. Cada modal declara `data-cierre-fuera="cerrar"` (detalle, confirmaciones, avisos: `close()`, que equivale a «Cancelar») o `"formulario"` (cierra solo si `data-con-cambios` no es `"true"`). El foco vuelve con el evento `close` de cada modal. También escribe `--alto-visible` y `--hueco-teclado` desde `visualViewport` y lleva a la vista el campo enfocado de un cuerpo que se desplaza |
 | `js/utilidades/alertas.js` | *(Iteración 11, 1.23)* **Sonido** con la Web Audio API y los archivos propios de `public/sonidos/`: el `AudioContext` se crea dentro del primer gesto (clic o tecla) y, mientras no exista o esté suspendido, el estado es «bloqueado»; las repeticiones se programan de una vez con `start(cuando)` y `callar()` las detiene. **Aviso del sistema** con la Notification API (por el Service Worker si existe). **Turno entre pestañas** con `navigator.locks.request(…, { ifAvailable: true })` + el evento anotado en `localStorage`. Todo opcional: si algo falla devuelve `false` y el aviso dentro de la página ya salió (RF-49) |
 | `js/utilidades/reloj-fondo.js` | *(1.23)* **Web Worker** clásico (archivo propio por la CSP `script-src 'self'`): con `{ tipo: "latir", cada }` manda `"tic"` cada `cada` ms; con `{ tipo: "parar" }` se detiene. No sabe nada del pomodoro: solo despierta a la página. Si no se puede crear, el store usa `setInterval` |
+| `js/componentes/demo.js` | *(1.30, RF-59)* Componente `demo`: la **banda** fija arriba y el aviso **«La demo terminó»**. Arranca con el evento `demo-iniciada` que manda `sesion.js` cuando `/auth/me` dice `es_demo: true`; sin él no hace nada y la página queda igual. Cada segundo calcula la fase con `faseDemo(vence_en, Date.now() + desfase)` (el reloj del servidor, como el pomodoro) y la revisa al volver a la pestaña. Faltando 5 minutos cambia a advertencia y lo anuncia una vez (`role="status"`). Al vencer, o con el evento `demo-terminada` (un 401 en modo demo), abre el aviso: sin `data-cierre-fuera` y con `@cancel` que impide Esc; si el navegador lo cierra igual, lo vuelve a abrir. «Probar otra demo» cierra la sesión que quede (`POST /auth/logout` público) y crea otra; «Volver al inicio» la cierra y va a `/login.html`. Mide su alto en `--alto-banda` (`ResizeObserver`): los avisos bajan eso |
+| `js/utilidades/demo.js` | *(1.30)* Funciones puras de la demo, probadas sin navegador: duración en palabras, ayuda del botón, hora de vencimiento (12 horas, espacios que no se parten, «a la 1:34»), fase (`normal`, `aviso` en los últimos 5 min, `terminada`) y textos largo y corto de la banda |
 | `js/main.js` | Registra los componentes y arranca Alpine |
 
 **Temporizador del pomodoro (RNF-22, ADR-019):**
@@ -221,7 +224,8 @@ task-manager-web/
 │       │   ├── avisos.js    # ✅ 5B — Toasts de éxito y error (P-07)
 │       │   ├── conexion.js  # ✅ 5B — Aviso "Sin conexión" (P-08); al volver se recarga la lista
 │       │   ├── auth.js      # ✅ 7 — Formularios de login y registro con validación en tiempo real
-│       │   ├── sesion.js    # ✅ 7 — Nombre del usuario y «Cerrar sesión» en la cabecera
+│       │   ├── sesion.js    # ✅ 7 — Nombre del usuario y «Cerrar sesión» en la cabecera («Salir de la demo», 1.30)
+│       │   ├── demo.js      # ✅ 9 (1.30) — Banda de la demo y aviso «La demo terminó»
 │       │   ├── pomodoro.js  # ✅ 11 — Store, barra, «Terminar», aviso, descanso, «Sonido y avisos» y título (partes A y B)
 │       │   ├── tomar-tiempo.js # ✅ 11 — Modal «Tomar tiempo» y el botón en la lista, el ⋮ y el detalle
 │       │   └── exportar-tiempos.js # ✅ 11 (1.24) — Modal «Exportar tiempos» (CSV/JSON), resumen y descarga
@@ -232,7 +236,8 @@ task-manager-web/
 │           ├── modales.js   # ✅ 11 (1.22) — Clic por fuera de todos los modales y alto visible (RF-38)
 │           ├── alertas.js   # ✅ 11 (1.23) — Alarma (Web Audio), aviso del sistema y turno entre pestañas, opcionales
 │           ├── reloj-fondo.js # ✅ 11 (1.23) — Web Worker que da el «tic» aunque la pestaña esté oculta
-│           └── exportar.js  # ✅ 11 (1.24) — Rango, errores y textos del modal «Exportar tiempos», sin DOM
+│           ├── exportar.js  # ✅ 11 (1.24) — Rango, errores y textos del modal «Exportar tiempos», sin DOM
+│           └── demo.js      # ✅ 9 (1.30) — Textos, hora y fase de la demo, sin DOM
 ├── src/
 │   ├── app.js               # ✅ Crea y configura la app Express (sin listen)
 │   ├── server.js            # ✅ Arranca el servidor (listen) — punto de entrada
@@ -293,7 +298,8 @@ task-manager-web/
 │   ├── usuario-app.sql      # ✅ 6 — Usuario de la app con permisos mínimos
 │   └── pasar-tareas-de-prueba.sql # ✅ 7 — Tareas del usuario de prueba a la cuenta real
 ├── scripts/
-│   └── generar-sonidos.js   # ✅ 11 (1.23) — Crea los WAV de la alarma con ondas seno (npm run sonidos)
+│   ├── generar-sonidos.js   # ✅ 11 (1.23) — Crea los WAV de la alarma con ondas seno (npm run sonidos)
+│   └── demo-local.js        # ✅ 9 (1.30) — npm run demo:local: la demo en local, solo con task_manager_test
 ├── storage/logs/            # ✅ 3 — errores técnicos, uno por día (en .gitignore)
 ├── tests/                   # ✅ 8 — npm test (node:test + supertest, base task_manager_test)
 │   ├── ayudas/preparar.js   # Base de pruebas, app sin puerto, usuarios y sesión con CSRF
@@ -741,7 +747,7 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 
 | Método | Ruta | Body | Éxito | Errores |
 |---|---|---|---|---|
-| GET | `/api/v1/configuracion` | — | 200 `{ registro_abierto, demo_activa }` *(1.25; `demo_activa` desde 1.28; público)* | 405 |
+| GET | `/api/v1/configuracion` | — | 200 `{ registro_abierto, demo_activa, demo_duracion_segundos }` *(1.25; `demo_activa` desde 1.28; `demo_duracion_segundos` desde 1.30, null con la demo apagada; público)* | 405 |
 | POST | `/api/v1/auth/demo` | — (exige `Content-Type: application/json`) | 201 demo nueva + cookies; 200 si ya estaba en su demo *(1.28)* | 403, 405, 409, 415, 429, 503 |
 | POST | `/api/v1/auth/registro` | `{nombre, correo, password}` | 201 usuario | 400, 403 *(registro cerrado, 1.25)*, 409, 429 |
 | POST | `/api/v1/auth/login` | `{correo, password}` | 200 usuario + cookie `token` | 400, 401, 429 |
@@ -910,10 +916,14 @@ DEMO_POR_IP=5
   "scripts": {
     "dev": "node --watch-path=src src/server.js",
     "start": "node src/server.js",
-    "test": "node --test --test-concurrency=1"
+    "demo:local": "node scripts/demo-local.js",
+    "test": "node --test --test-concurrency=1",
+    "sonidos": "node scripts/generar-sonidos.js"
   }
 }
 ```
+
+**`npm run demo:local`** *(1.30)*: prueba la demo en local sin tocar el `.env`. Escribe en `process.env` `PORT=3001`, `NODE_ENV=development`, `DEMO_ACTIVA=true`, `REGISTRO_ABIERTO=false`, `MANTENIMIENTO=false` y `DB_NAME=task_manager_test` **antes** de cargar la app (`process.loadEnvFile()` no pisa variables que ya existen: el `.env` pone el usuario, la contraseña y los secretos, pero no la base). Luego pregunta a MariaDB `SELECT DATABASE()` y, si la configurada o la conectada no es `task_manager_test`, termina con código 1 sin abrir el puerto. Con `npm run demo:local -- 6m` cada demo dura 6 minutos (el aviso de los 5 minutos sale enseguida). Solo la base de pruebas: la demo borra cuentas (ADR-022) y el usuario de `task_manager` no tiene `DELETE`.
 
 ## 11. Integraciones externas
 
@@ -1015,6 +1025,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RF-53 | AUTH | — | GET `/api/v1/configuracion`; POST `/api/v1/auth/registro` (403); `exigir-registro-abierto.js`; `js/componentes/auth.js` |
 | RF-55 a RF-57 | AUTH | — | POST `/api/v1/auth/demo`; `exigir-demo-activa.js`; `limitar-intentos.js` (`limitarDemo`); `auth.controller.demo`; `config/demo.js`; `tareas.controller.crear` (30 tareas) |
 | RF-58, RN-16 | AUTH | usuarios, tareas, sesiones_pomodoro (no `log_accesos`) | Sin ruta: `helpers/limpieza-demos.js` (programada por `server.js`), `models/demo.model.js` (ADR-022) |
+| RF-59 | UI | — | `login.html`, `registro.html`, `index.html`; `js/componentes/auth.js` (`botonDemo`), `sesion.js`, `demo.js`; `js/utilidades/demo.js`; `api.js` (modo demo); `scripts/demo-local.js` |
 | RNF-23 (zona horaria) | POMO | sesiones_pomodoro | `config/db.js` (sesión y `mysql2` en −05:00), `helpers/fechas.js`, resumen y exportar |
 | RNF-25 (base exigida) | — | — | `config/db.js` (`innodb_snapshot_isolation = ON` en cada conexión, `revisarCompatibilidad()`), `server.js` (§4.6) |
 

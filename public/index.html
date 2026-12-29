@@ -29,8 +29,50 @@
   <link rel="modulepreload" href="js/utilidades/pomodoro.js">
   <link rel="modulepreload" href="js/utilidades/modales.js">
   <link rel="modulepreload" href="js/utilidades/alertas.js">
+  <link rel="modulepreload" href="js/componentes/demo.js">
+  <link rel="modulepreload" href="js/utilidades/demo.js">
 </head>
 <body>
+  <!-- ===== Demo (iteración 9, paso 5, RF-59): banda fija arriba y aviso «La demo terminó» =====
+       Solo en una cuenta demo (sesion.js avisa con "demo-iniciada"). Con la demo apagada o con
+       una cuenta real la banda no aparece (x-cloak) y la página se ve como antes. -->
+  <div class="demo" x-data="demo" @demo-iniciada.window="arrancar" @demo-terminada.window="terminar">
+    <div class="banda-demo" :class="claseBanda" x-ref="banda" x-show="esDemo" x-cloak>
+      <div class="banda-demo__contenido">
+        <!-- Icono de información; en los últimos 5 minutos, un reloj (el aviso no es solo color). -->
+        <svg class="icono banda-demo__icono" aria-hidden="true" x-show="enNormal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <svg class="icono banda-demo__icono" aria-hidden="true" x-show="enAviso" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        <p class="banda-demo__texto">
+          <span class="banda-demo__largo" x-text="textoLargo"></span>
+          <span class="banda-demo__corto" x-text="textoCorto"></span>
+        </p>
+      </div>
+    </div>
+    <!-- Lo oye el lector de pantalla UNA vez, al entrar en los últimos 5 minutos. -->
+    <p class="solo-lector" role="status" x-text="anuncio"></p>
+
+    <!-- Sin data-cierre-fuera ni Esc: la demo ya no sirve y hay que elegir una salida. -->
+    <dialog class="dialogo dialogo--estrecho" x-ref="dialogoTerminada" role="alertdialog"
+            aria-labelledby="titulo-demo-terminada" aria-describedby="texto-demo-terminada"
+            @cancel="impedirCierre" @close="alCerrar">
+      <h2 id="titulo-demo-terminada" class="dialogo__titulo">La demo terminó</h2>
+      <p id="texto-demo-terminada" class="dialogo__texto">Se acabó el tiempo de esta demo y sus datos se borrarán. Puedes empezar otra, con datos de ejemplo nuevos.</p>
+      <div class="alerta-error" role="alert" x-show="hayMensaje" x-cloak>
+        <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <span x-text="mensaje"></span>
+      </div>
+      <div class="dialogo__acciones">
+        <button type="button" class="boton boton--secundario" :disabled="ocupado" @click="volverAlInicio">
+          <span x-text="textoVolver">Volver al inicio</span>
+        </button>
+        <button type="button" class="boton boton--primario" autofocus :disabled="ocupado" @click="probarOtra">
+          <span class="cargador" aria-hidden="true" x-show="cargandoOtra" x-cloak></span>
+          <span x-text="textoOtra">Probar otra demo</span>
+        </button>
+      </div>
+    </dialog>
+  </div>
+
   <header class="cabecera">
     <div class="cabecera__contenido">
       <a class="marca" href="/" aria-label="Tareas, ir al inicio">
@@ -45,10 +87,22 @@
         <button type="button" class="boton boton--icono" aria-label="Sonido y avisos" aria-haspopup="dialog" @click="abrirSonido">
           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
         </button>
-        <button type="button" class="boton boton--secundario" :disabled="saliendo" @click="salir">
+        <!-- En la demo dice «Salir de la demo» y antes pregunta (paso 5). -->
+        <button type="button" class="boton boton--secundario" :disabled="saliendo" :class="claseSalir" :aria-haspopup="popupSalir" @click="salir">
           <svg class="icono" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
           <span x-text="textoSalir">Cerrar sesión</span>
         </button>
+
+        <!-- ===== Modal: ¿Salir de la demo? (paso 5) — confirmación: el clic por fuera cancela ===== -->
+        <dialog class="dialogo dialogo--estrecho" x-ref="dialogoSalirDemo" aria-labelledby="titulo-salir-demo" aria-describedby="texto-salir-demo"
+                data-cierre-fuera="cerrar" @close="devolverFocoSalir">
+          <h2 id="titulo-salir-demo" class="dialogo__titulo">¿Salir de la demo?</h2>
+          <p id="texto-salir-demo" class="dialogo__texto">Si sales, no podrás volver a esta demo.</p>
+          <div class="dialogo__acciones">
+            <button type="button" class="boton boton--secundario" autofocus @click="cancelarSalirDemo">Seguir en la demo</button>
+            <button type="button" class="boton boton--primario" @click="confirmarSalirDemo">Sí, salir</button>
+          </div>
+        </dialog>
       </div>
     </div>
   </header>

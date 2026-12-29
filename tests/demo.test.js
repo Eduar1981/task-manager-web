@@ -181,9 +181,9 @@ describe("POST /auth/demo solo acepta JSON (sin token CSRF, ningún otro sitio p
         assert.equal(r.status, 405);
     });
 
-    it("GET /configuracion → demo_activa: true", async () => {
+    it("GET /configuracion → demo_activa: true y la duración de la demo (para la ayuda del botón)", async () => {
         const r = await request(app).get(`${API}/configuracion`);
-        assert.deepEqual(r.body.datos, { registro_abierto: true, demo_activa: true });
+        assert.deepEqual(r.body.datos, { registro_abierto: true, demo_activa: true, demo_duracion_segundos: env.demo.segundos });
     });
 });
 

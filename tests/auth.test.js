@@ -61,7 +61,7 @@ describe("Registro (RF-01 a RF-03)", () => {
     it("en local y en pruebas el registro está abierto: GET /configuracion → registro_abierto: true (RF-53)", async () => {
         const r = await http().get(`${API}/configuracion`);
         assert.equal(r.status, 200);
-        assert.deepEqual(r.body.datos, { registro_abierto: true, demo_activa: false });
+        assert.deepEqual(r.body.datos, { registro_abierto: true, demo_activa: false, demo_duracion_segundos: null });
     });
 
     it("la demo viene apagada: POST /auth/demo → 403 y no crea ninguna cuenta (iteración 9)", async () => {

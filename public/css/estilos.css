@@ -43,6 +43,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 html:has(dialog[open]) { overflow: hidden; }
 /* Lo que recibe el foco con Tab nunca queda debajo del pie fijo (WCAG 2.4.11, RF-48) */
 html { scroll-padding-bottom: calc(var(--alto-pie, 80px) + var(--espacio-4)); }
+/* … ni debajo de la banda de la demo, que va fija arriba (paso 5). Sin demo, --alto-banda es 0. */
+html { scroll-padding-top: calc(var(--alto-banda, 0px) + var(--espacio-2)); }
 
 /* ---------- Cabecera y pie ---------- */
 .cabecera {
@@ -55,8 +57,25 @@ html { scroll-padding-bottom: calc(var(--alto-pie, 80px) + var(--espacio-4)); }
   margin: 0 auto;
   padding: 0 var(--espacio-4);
 }
+/* Banda de la demo (iteración 9, paso 5, guía §5): fija arriba mientras se desplaza la página,
+   por encima de la cabecera y del pie fijo (z 10), por debajo de los avisos (z 20). Informativa
+   (azul); en los últimos 5 minutos, advertencia (ámbar) con otro icono y otro texto. En el celular
+   lleva el texto corto. La mide demo.js en --alto-banda: los avisos bajan eso para no quedar debajo. */
+.demo { position: sticky; top: 0; z-index: 15; }
+.banda-demo {
+  background: var(--color-info-suave); color: var(--color-info);
+  border-bottom: 1px solid currentColor;
+  font-size: var(--texto-sm); font-weight: 500;
+}
+.banda-demo--aviso { background: var(--color-advertencia-suave); color: var(--color-advertencia); font-weight: 600; }
+.banda-demo__contenido {
+  width: 100%; max-width: var(--ancho-max); margin: 0 auto;
+  padding: var(--espacio-2) var(--espacio-4);
+  display: flex; align-items: center; gap: var(--espacio-2);
+}
+.banda-demo__largo { display: none; }
 .cabecera__contenido { min-height: 60px; display: flex; align-items: center; justify-content: space-between; gap: var(--espacio-3); }
-.marca { min-height: var(--tactil); display: flex; align-items: center; gap: var(--espacio-2); font-size: var(--texto-lg); font-weight: 700; color: var(--color-texto); text-decoration: none; }
+.marca { min-height: var(--tactil); flex-shrink: 0; white-space: nowrap; display: flex; align-items: center; gap: var(--espacio-2); font-size: var(--texto-lg); font-weight: 700; color: var(--color-texto); text-decoration: none; }
 .marca__logo { width: 28px; height: 28px; }
 .principal { flex: 1; padding-top: var(--espacio-4); padding-bottom: var(--espacio-8); display: flex; flex-direction: column; gap: var(--espacio-3); }
 .titulo-pagina { font-size: var(--texto-xl); line-height: 2rem; font-weight: 700; }
@@ -391,10 +410,10 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
    padding deja ver la sombra. El más nuevo va arriba (column-reverse): si se corta, es el más viejo. */
 .avisos {
   position: fixed; z-index: 20;
-  top: var(--alto-cabecera, 61px);
+  top: calc(var(--alto-cabecera, 61px) + var(--alto-banda, 0px));
   right: var(--espacio-2);
   width: calc(100% - 2 * var(--espacio-2)); /* celular: a lo ancho, 16 px a cada lado */
-  max-height: calc(var(--alto-visible, 100dvh) - var(--alto-cabecera, 61px) - var(--alto-pie, 80px) - var(--espacio-2));
+  max-height: calc(var(--alto-visible, 100dvh) - var(--alto-cabecera, 61px) - var(--alto-banda, 0px) - var(--alto-pie, 80px) - var(--espacio-2));
   padding: var(--espacio-2);
   overflow: hidden;
   display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--espacio-2);
@@ -416,6 +435,8 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 
 /* ---------- Usuario de la sesión en la cabecera (etapa 7) ---------- */
 .usuario { display: flex; align-items: center; gap: var(--espacio-3); min-width: 0; }
+/* «Salir de la demo» es más largo que «Cerrar sesión»: en el celular va sin icono para caber a 360 px. */
+.usuario__salir--demo .icono { display: none; }
 .usuario__nombre {
   display: none; /* en móvil solo el botón, para que quepa a 320 px */
   max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -447,6 +468,15 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
   border-radius: var(--radio-md);
   box-shadow: var(--sombra-sm);
 }
+/* «Probar la demo» (paso 5): debajo del formulario, separado por una línea con «o». */
+.cuenta__demo { display: flex; flex-direction: column; gap: var(--espacio-2); }
+.cuenta__separador {
+  display: flex; align-items: center; gap: var(--espacio-3);
+  margin-bottom: var(--espacio-2);
+  font-size: var(--texto-sm); color: var(--color-texto-secundario);
+}
+.cuenta__separador::before, .cuenta__separador::after { content: ""; flex: 1; border-top: 1px solid var(--color-borde); }
+.cuenta__ayuda-demo { text-align: center; }
 .cuenta__cambio { text-align: center; font-size: var(--texto-sm); color: var(--color-texto-secundario); }
 .cuenta__enlace { display: inline-flex; align-items: center; min-height: var(--tactil); color: var(--color-primario); font-weight: 600; }
 .solo-pantalla-ancha { display: none; }
@@ -570,6 +600,9 @@ button.casilla:hover:not(:disabled) .casilla__cuadro { border-color: var(--color
 
 /* ---------- Tableta (≥ 640 px) ---------- */
 @media (min-width: 640px) {
+  .banda-demo__largo { display: inline; }
+  .usuario__salir--demo .icono { display: block; }
+  .banda-demo__corto { display: none; }
   .usuario__nombre { display: block; }
   .herramientas { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
   .buscador { width: var(--ancho-buscador); }

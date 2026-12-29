@@ -6,8 +6,9 @@
 //   - Un error nunca borra lo escrito. Las contraseñas nunca se guardan en un borrador.
 // La validación del navegador ayuda; la que protege es la del servidor.
 
-import { configuracionPublica, iniciarSesion, registrarse } from "../api.js";
+import { configuracionPublica, crearDemo, iniciarSesion, registrarse } from "../api.js";
 import { combinar } from "../utilidades/combinar.js";
+import { ayudaDemo } from "../utilidades/demo.js";
 
 export const LIMITES_CUENTA = { nombre: { min: 2, max: 100 }, correo: 150, password: { min: 8, max: 72 } };
 const PATRON_NOMBRE = /^\p{L}+( \p{L}+)*$/u; // letras (con tildes y ñ) separadas por un espacio
@@ -131,14 +132,21 @@ function formularioCuenta({ campos, validar, enviar }) {
  * «Regístrate» ni el formulario de registro aparecen hasta saberlo, para que no se vean
  * un instante y luego desaparezcan. Si la consulta falla (sin red), se muestra como
  * abierto: el servidor responde 403 de todas formas y el formulario muestra su mensaje.
+ *
+ * Demo (iteración 9, paso 5): la misma consulta dice si se muestra «Probar la demo» y cuánto
+ * dura. Si falla, el botón no aparece: es una opción extra, no la acción principal.
  */
 function estadoRegistro({ campoInicial = null } = {}) {
     return {
         registro: "cargando", // "cargando" | "abierto" | "cerrado"
+        demoActiva: false,
+        demoSegundos: null,
         async init() {
             try {
                 const { datos } = await configuracionPublica();
                 this.registro = datos.registro_abierto ? "abierto" : "cerrado";
+                this.demoActiva = datos.demo_activa === true;
+                this.demoSegundos = datos.demo_duracion_segundos ?? null;
             } catch {
                 this.registro = "abierto";
             }
@@ -154,6 +162,36 @@ function estadoRegistro({ campoInicial = null } = {}) {
     };
 }
 
+/**
+ * «Probar la demo» (RF-55, guía §5): botón secundario, solo con la demo encendida. Al pulsarlo
+ * se deshabilita y dice «Creando tu demo…»; si el servidor responde 409, 429 o 503 (o no hay
+ * red), el mensaje sale ahí mismo, debajo del botón, y el botón vuelve a estar disponible.
+ */
+function botonDemo() {
+    return {
+        creandoDemo: false,
+        mensajeDemo: "",
+        get textoBotonDemo() { return this.creandoDemo ? "Creando tu demo…" : "Probar la demo"; },
+        get ayudaBotonDemo() { return ayudaDemo(this.demoSegundos); },
+        get hayMensajeDemo() { return this.mensajeDemo !== ""; },
+        async probarDemo() {
+            if (this.creandoDemo) return;
+            this.creandoDemo = true;
+            this.mensajeDemo = "";
+            try {
+                await crearDemo();
+                // 201 (demo nueva) o 200 (ya estaba en su demo): a la lista, con el saludo
+                // «Hola, Visitante…». «creandoDemo» sigue en true: evita un segundo clic.
+                sessionStorage.setItem(CLAVE_SALUDO, "1");
+                window.location.assign("/");
+            } catch (error) {
+                this.creandoDemo = false;
+                this.mensajeDemo = error.message;
+            }
+        },
+    };
+}
+
 /** P-01 — Inicio de sesión (RF-04, RF-05). */
 export function login() {
     return combinar(formularioCuenta({
@@ -165,7 +203,7 @@ export function login() {
                 sessionStorage.setItem(CLAVE_SALUDO, "1");
                 window.location.assign("/");
             },
-    }), estadoRegistro(), {
+    }), estadoRegistro(), botonDemo(), {
         get textoBoton() { return this.enviando ? "Entrando…" : "Iniciar sesión"; },
     });
 }
@@ -187,8 +225,12 @@ export function registro() {
                 sessionStorage.setItem(CLAVE_AVISO, `Cuenta creada. Bienvenido, ${creada.datos.nombre}.`);
                 window.location.assign("/");
             },
-    }), estadoRegistro({ campoInicial: "nombre" }), {
+    }), estadoRegistro({ campoInicial: "nombre" }), botonDemo(), {
         get textoBoton() { return this.enviando ? "Creando cuenta…" : "Crear cuenta"; },
+        // Registro cerrado con la demo encendida (paso 5): «Probar la demo» en lugar del formulario,
+        // y el panel de escritorio deja de decir «Crea tu cuenta y empieza hoy».
+        get demoEnRegistro() { return this.registroCerrado && this.demoActiva; },
+        get panelNormal() { return !this.demoEnRegistro; },
         // Deshabilitado solo con un error a la vista: con el formulario vacío el botón se puede
         // pulsar y entonces se marcan los campos que faltan (un botón gris sin motivo confunde).
         get botonDeshabilitado() { return this.enviando || ["nombre", "correo", "password"].some((c) => this.tieneError(c)); },
