@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.14 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.15 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Referencia:** estructura basada en IEEE 830 / ISO/IEC/IEEE 29148, simplificada, y en el estándar de documentación de Shonna Tech.
 
@@ -25,6 +25,7 @@
 | 1.12 | 2026-12-28 | Decisión de Eduar para publicar en Hostinger (iteración 9): **registro cerrado por una variable** en producción (`REGISTRO_ABIERTO`), y la consulta pública `GET /api/v1/configuracion` para que las pantallas lo sepan (ADR-023). Nuevo RF-53 | RF-53 (nuevo); RF-01 |
 | 1.13 | 2026-12-28 | Decisión de Eduar al revisar la base de Hostinger (MariaDB 12.3): la app **exige MariaDB 10.11.8 o superior y no funciona con MySQL**. Si la base no sirve, el servidor lo explica al arrancar y se detiene. Nuevo RNF-25 | RNF-25 (nuevo) |
 | 1.14 | 2026-12-28 | Demo con **cuenta temporal por visitante** (propuesta aprobada por Eduar el 2026-12-28), paso 2: la cuenta demo, su vencimiento y lo que no puede hacer. Nuevos RF-54 y RN-14; `GET /auth/me` informa si la cuenta es demo y cuándo vence | RF-54 (nuevo), RN-14 (nuevo), RF-01, RF-04, RF-08 |
+| 1.15 | 2026-12-28 | Demo, paso 3: **«Probar la demo» en el servidor** (`POST /api/v1/auth/demo`), sus datos de ejemplo y sus tres límites: por IP, total y de tareas por demo. `GET /api/v1/configuracion` agrega `demo_activa`. Nuevos RF-55 a RF-57 | RF-55 a RF-57 (nuevos), RF-53, RF-54 |
 
 ---
 
@@ -151,6 +152,9 @@ Duraciones **configurables** desde la versión 1.8 (RF-50, RF-51, RN-13). Valore
 | RF-52 | **Sonido y avisos** *(nuevo en v1.10)*: un modal, que se abre desde el botón de altavoz de la cabecera o de la barra del pomodoro, con el **volumen** de las alarmas (de 0 a 100 %, de 5 en 5), **«Silenciar las alarmas»**, **«Probar sonido»** (fin del trabajo y fin del descanso) y el estado de los **avisos del sistema** con «Activar avisos» mientras el permiso esté sin decidir. Lo elegido se aplica al instante y se guarda **en este navegador** (no en la cuenta). Los sonidos son **propios del proyecto**: se generan con un script del repositorio, sin CDN ni archivos con derechos de terceros | Usuario registrado | Media | Dado el modal abierto, cuando el usuario baja el volumen a 40 %, entonces la siguiente alarma suena más bajo y al recargar la página sigue en 40 %; en otra pestaña abierta cambia también. Con «Silenciar» marcado, las alarmas no suenan y el modal dice «Las alarmas están silenciadas. El aviso en pantalla sale igual.»; el botón de la barra se lee «Sonido y avisos (alarmas silenciadas)». «Probar sonido» suena una vez con el volumen elegido. Con permiso denegado, dice cómo permitirlo desde el candado de la barra de direcciones. Todo se maneja con teclado (el volumen con las flechas) y el clic por fuera lo cierra (RF-38) |
 | RF-53 | **Registro cerrado por configuración** *(nuevo en v1.12, ADR-023)*: con `REGISTRO_ABIERTO=false` nadie puede crear cuentas. Si la variable falta, el registro queda **cerrado en producción** y abierto en local y en las pruebas. La pantalla de inicio de sesión oculta «¿No tienes cuenta? Regístrate» y la de registro muestra «Registro cerrado» sin formulario; las dos lo saben por `GET /api/v1/configuracion`, que es público y solo devuelve `registro_abierto`. Las cuentas que ya existen siguen entrando | Visitante | Alta | Dado `REGISTRO_ABIERTO=false`, cuando se envía `POST /api/v1/auth/registro` (aun con datos inválidos), entonces recibe 403 «El registro de cuentas está cerrado en esta versión.», no se crea la cuenta y no se gasta el límite de registros; `GET /api/v1/configuracion` responde `registro_abierto: false`; y una cuenta existente inicia sesión con 200. Dado `NODE_ENV=production` sin `REGISTRO_ABIERTO`, entonces el registro queda cerrado; con un valor distinto de `true` o `false`, el servidor no arranca y dice qué corregir |
 | RF-54 | **Cuenta demo temporal** *(nuevo en v1.14)*: una cuenta de prueba por visitante, sin correo ni contraseña. Se llama «Visitante», su correo es inventado (`demo-<16 caracteres>@demo.invalid`) y nadie puede entrar a ella con contraseña. Trae datos de ejemplo y **vence** a las `DEMO_DURACION` (2 h) de creada. Con `DEMO_ACTIVA=false` (lo que pasa si la variable falta) no se crean demos | Visitante | Alta | Una demo recién creada tiene `es_demo = 1`, `vence_en` 2 h después y sus tareas y pomodoros de ejemplo, o no se crea nada (una sola transacción). `GET /auth/me` responde `es_demo: true` y `vence_en`. Una cuenta real responde `es_demo: false` y `vence_en: null` |
+| RF-55 | **Probar la demo** *(nuevo en v1.15)*: `POST /api/v1/auth/demo` crea una demo y deja al visitante dentro, sin pedirle nada. Si ya está en una demo vigente, sigue en la suya. Si tiene la sesión de una cuenta real, no se cambia de cuenta. Solo acepta `Content-Type: application/json`, para que otro sitio no pueda crear una demo en el navegador del visitante. `GET /api/v1/configuracion` responde `demo_activa` | Visitante | Alta | Dado `DEMO_ACTIVA=true`, cuando se envía sin sesión, entonces responde 201 «Demo lista.» con `es_demo: true` y `vence_en`, y cookies que vencen con la demo; con una demo vigente, 200 «Sigues en tu demo.» con la misma cuenta; con una cuenta real, 409 «Ya tienes una sesión iniciada con tu cuenta. Cierra sesión para probar la demo.»; sin JSON, 415. Dado `DEMO_ACTIVA=false`, 403 «La demo no está disponible en esta versión.» y no se crea nada. Cada demo creada queda en `log_accesos` como `demo_creada` |
+| RF-56 | **Datos de ejemplo de la demo** *(nuevo en v1.15)*: 8 tareas ficticias (alta, media y baja; una vencida, «Revisar el presupuesto del mes»; una sin fecha fin; dos completadas) y 5 pomodoros completados de 25 min en días anteriores, para que la lista, los filtros y «Exportar tiempos» tengan algo que mostrar desde el principio | Visitante | Media | Una demo recién creada tiene exactamente esas 8 tareas y 5 pomodoros, con las fechas relativas a hoy en Colombia |
+| RF-57 | **Límites de la demo** *(nuevo en v1.15, RN-15)*: `DEMO_POR_IP` demos creadas por hora desde una IP (5); `DEMO_MAXIMO_ACTIVAS` demos vigentes en total (50); 30 tareas por demo, contando las eliminadas | Visitante | Alta | La sexta demo en una hora desde la misma IP recibe 429 «Ya creaste varias demos. Espera N minutos.» con `Retry-After`, también después de reiniciar el servidor; con 50 demos vigentes, 503 «La demo está llena en este momento. Intenta en unos minutos.»; la tarea 31 de una demo recibe 409 «La demo permite hasta 30 tareas, contando las eliminadas.»; una cuenta real no tiene ese límite |
 
 ## 4. Reglas del negocio
 
@@ -170,6 +174,7 @@ Duraciones **configurables** desde la versión 1.8 (RF-50, RF-51, RN-13). Valore
 | RN-12 | **Ciclo del descanso largo** *(nueva en v1.6; modificada en v1.8 con la opción A de PA-15, ADR-021)*. El servidor calcula la posición con un **contador del usuario y del día** (de Colombia), sin guardar nada extra: recorre en orden de inicio los pomodoros **completados** del día; cada uno suma 1 y, si el contador llega al ciclo **de esa sesión** (o lo pasa), ese pomodoro da **descanso largo** (el de esa sesión) y el contador vuelve a 0; si no, da descanso corto. El pomodoro en curso es el número `mín(contador + 1, su ciclo)` de `su ciclo`. Con los valores de fábrica es lo mismo que antes: con 3 completados hoy, el que corre es el 4 de 4; al completarlo toca descanso largo y el siguiente es el 1 de 4. El conteo **vuelve a 1 después del descanso largo** y **se reinicia al cambiar el día** (medianoche de Colombia). Los interrumpidos no suman ni reinician. Un pomodoro que empieza a las 11:50 p. m. cuenta para el día en que empezó. **Dos tareas con ciclos distintos** (ciclo 4 y ciclo 2): 2 completados en la de ciclo 4 llevan el contador a 2; el siguiente, en la de ciclo 2, se ve como «2 de 2» y al completarse da descanso largo y deja el contador en 0 |
 | RN-13 | **Prioridad y copia de la configuración** *(nueva en v1.8, ADR-021)*. Al iniciar, el servidor usa la configuración de la **tarea**; si la tarea no tiene, la **general del usuario**; si tampoco, la **de fábrica** (25, 5, 15 y 4). Las cuatro cifras van siempre juntas: nunca se mezclan valores de dos niveles. La sesión guarda una **copia** de las cuatro, y el cierre (RN-09), el terminar (RF-44), el ciclo (RN-12) y el descanso usan esa copia. Por eso cambiar la configuración **no afecta el pomodoro en curso ni las sesiones guardadas** |
 | RN-14 | **Lo que una cuenta demo no puede hacer** *(nueva en v1.14)*. Una demo vencida no entra, aunque su sesión siga vigente y todavía no se haya borrado: recibe 401 «La demo terminó. Puedes empezar otra desde la página de inicio.». El inicio de sesión con contraseña nunca entra a una demo. El registro rechaza el dominio `@demo.invalid` («Ese correo está reservado para la demo. Usa tu propio correo.»), así ninguna cuenta real lo usa. Solo la creación de la demo marca una cuenta como demo |
+| RN-15 | **Límites de la demo** *(nueva en v1.15)*. No son exactos con peticiones simultáneas: dos demos creadas en el mismo instante pueden dejar 51 vigentes, o una demo con 31 tareas (decidido por Eduar el 2026-12-28: no hace daño y evita bloquear filas) |
 
 ## 5. Requisitos no funcionales
 
@@ -225,7 +230,8 @@ Rutas según el estándar de APIs (ADR-011): prefijo `/api/v1` y tareas identifi
 
 | Método | Ruta | Descripción | Auth | RF |
 |---|---|---|---|---|
-| GET | `/api/v1/configuracion` | Qué permite esta instalación (`registro_abierto`) | No | RF-53 |
+| GET | `/api/v1/configuracion` | Qué permite esta instalación (`registro_abierto`; desde 1.15, `demo_activa`) | No | RF-53, RF-55 |
+| POST | `/api/v1/auth/demo` | Crear una demo y entrar a ella (403 con la demo apagada) | No | RF-55 a RF-57 |
 | POST | `/api/v1/auth/registro` | Registrar usuario (403 con el registro cerrado) | No | RF-01 a RF-03, RF-53 |
 | POST | `/api/v1/auth/login` | Iniciar sesión | No | RF-04 a RF-06 |
 | POST | `/api/v1/auth/logout` | Cerrar sesión | Sí | RF-07 |
@@ -260,7 +266,7 @@ Las pantallas, colores, tipografía y componentes están definidos en `04-guia-d
 | RNF-02, RNF-03, RNF-12 (persistencia; RF-25 y RF-26 pasan a SQL) | 6 |
 | RF-01 a RF-08, RF-35, RNF-01, RNF-04, RNF-06, RNF-19, RNF-20 | 7 |
 | RNF-13 | 8 |
-| RNF-05, RF-53, RF-54, RN-14, RNF-25, despliegue | 9 |
+| RNF-05, RF-53 a RF-57, RN-14, RN-15, RNF-25, despliegue | 9 |
 | RNF-14 | 1 y 10 |
 | RF-13 (tiempo invertido), RF-16 (tiempos conservados), RF-37, RF-38, RF-40 a RF-52, RN-07 a RN-13, RNF-21 a RNF-24 | 11 |
 

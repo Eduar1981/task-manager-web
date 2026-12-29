@@ -35,14 +35,17 @@ const opcionesCookie = () => ({
     path: "/",
 });
 
-/** Firma el JWT del usuario y lo guarda en la cookie. Cookie y token vencen juntos (SDD §7). */
-export function iniciarSesion(res, usuario) {
+/**
+ * Firma el JWT del usuario y lo guarda en la cookie. Cookie y token vencen juntos (SDD §7).
+ * La demo (iteración 9) pasa su propia duración, DEMO_DURACION, para que venzan con la cuenta.
+ */
+export function iniciarSesion(res, usuario, segundos = env.sesion.segundos) {
     const token = jwt.sign({ sub: usuario.uuid }, env.sesion.secreto, {
         algorithm: ALGORITMO,
-        expiresIn: env.sesion.segundos,
+        expiresIn: segundos,
     });
-    res.cookie(NOMBRE_COOKIE, token, { ...opcionesCookie(), maxAge: env.sesion.segundos * 1000 });
-    entregarCsrf(res, usuario);
+    res.cookie(NOMBRE_COOKIE, token, { ...opcionesCookie(), maxAge: segundos * 1000 });
+    entregarCsrf(res, usuario, segundos);
 }
 
 /** Borra las cookies de sesión y CSRF (logout o sesión inválida). */
@@ -64,10 +67,10 @@ const opcionesCsrf = () => ({ ...opcionesCookie(), httpOnly: false });
 const firmar = (uuid, aleatorio) => createHmac("sha256", env.sesion.secretoCsrf).update(`${uuid}.${aleatorio}`).digest("base64url");
 
 /** Crea un token CSRF nuevo para el usuario y lo pone en la cookie csrf_token. */
-export function entregarCsrf(res, usuario) {
+export function entregarCsrf(res, usuario, segundos = env.sesion.segundos) {
     const aleatorio = randomBytes(32).toString("base64url");
     const token = `${aleatorio}.${firmar(usuario.uuid, aleatorio)}`;
-    res.cookie(NOMBRE_COOKIE_CSRF, token, { ...opcionesCsrf(), maxAge: env.sesion.segundos * 1000 });
+    res.cookie(NOMBRE_COOKIE_CSRF, token, { ...opcionesCsrf(), maxAge: segundos * 1000 });
 }
 
 /** Compara dos textos en tiempo constante: el tiempo no revela cuántos caracteres coinciden. */

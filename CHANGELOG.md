@@ -5,6 +5,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Versionado
 
 ## [Sin publicar]
 
+### Iteración 9 — Demo, paso 3: «Probar la demo» en el servidor (2026-12-28)
+
+Sigue la propuesta aprobada por Eduar el 2026-12-28. Solo servidor: sin limpieza ni interfaz todavía.
+
+#### Agregado
+- **`POST /api/v1/auth/demo`**: crea la demo «Visitante» con sus datos de ejemplo en una transacción y deja la sesión iniciada (201).
+  - La cookie y el JWT vencen a la misma hora que la cuenta (`DEMO_DURACION`): `iniciarSesion()` acepta la duración.
+  - Con una demo vigente en la sesión responde 200 con la misma cuenta; con una cuenta real, 409.
+  - La contraseña es un secreto al azar (bcrypt, costo 12) que se descarta.
+  - Registra el evento nuevo `demo_creada` en `log_accesos` (la columna es VARCHAR, no hace falta migración).
+- **Apagada por defecto:** con `DEMO_ACTIVA=false` responde 403 antes de todo (`exigir-demo-activa.js`).
+- **Solo JSON aunque no haya cuerpo** (`exigirTipoJson`, 415), para que otro sitio no pueda crear una demo en el navegador del visitante.
+- **Límites:**
+  - 5 demos creadas por hora por IP (`DEMO_POR_IP`): contador en memoria y conteo de `demo_creada` en la base, que sobrevive a un reinicio. 429 «Ya creaste varias demos. Espera N minutos.» con `Retry-After`.
+  - 50 demos vigentes (`DEMO_MAXIMO_ACTIVAS`): 503 «La demo está llena en este momento. Intenta en unos minutos.».
+  - 30 tareas por demo, contando las eliminadas: 409 en `POST /tareas`.
+  - Sin `FOR UPDATE`: con peticiones simultáneas pueden pasarse por 1 o 2.
+- **Datos de ejemplo** (`config/demo.js`): 8 tareas, entre ellas «Revisar el presupuesto del mes» (vencida), y 5 pomodoros de 25 min en días anteriores.
+- **`GET /configuracion` agrega `demo_activa`**.
+- **`demo.test.js`** (19 pruebas) y **`demo-limites.test.js`** (3); `auth.test.js` prueba que viene apagada. En total pasan 424 pruebas.
+
+#### Documentación
+- `02-srs.md` 1.15: RF-55 a RF-57 y RN-15.
+- `03-sdd.md` 1.28: §3, §5, §6, §7 y trazabilidad.
+- `api.md` 1.14: `POST /auth/demo`, `/configuracion` y el 409 de `POST /tareas`.
+
 ### Iteración 9 — Demo, paso 2: la cuenta demo (2026-12-28)
 
 Eduar migró `task_manager` el 2026-12-28 y probó la app; desde ahí el código ya lee `es_demo` y `vence_en`. Sigue la propuesta de la demo aprobada ese día. Sin limpieza ni interfaz todavía.

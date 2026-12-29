@@ -7,12 +7,16 @@
 // calcula, el servidor sigue atendiendo a otros usuarios (en PHP cada petición
 // tiene su propio proceso, así que no se nota).
 
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcrypt";
 import * as Usuario from "../models/usuario.model.js";
 import * as LogAcceso from "../models/log-acceso.model.js";
 import { responderError, responderExito } from "../helpers/respuestas.js";
-import { cerrarSesion, csrfValido, entregarCsrf, iniciarSesion, NOMBRE_COOKIE_CSRF } from "../helpers/sesion.js";
+import { cerrarSesion, csrfValido, entregarCsrf, iniciarSesion, leerSesion, NOMBRE_COOKIE_CSRF } from "../helpers/sesion.js";
 import { fechaHoraColombia } from "../helpers/fechas.js";
+import { env } from "../config/env.js";
+import { correoDemo, NOMBRE_DEMO, TAREAS_DE_EJEMPLO } from "../config/demo.js";
+import { demasiadasDemos } from "../middlewares/limitar-intentos.js";
 
 // RNF-01, SDD §6: costo 12 = 2^12 rondas. Cada intento cuesta ~200 ms: nada para
 // una persona, muchísimo para quien prueba millones de contraseñas robadas.
@@ -99,4 +103,52 @@ export async function salir(req, res) {
 export async function yo(req, res) {
     if (!csrfValido(req.cookies?.[NOMBRE_COOKIE_CSRF], req.usuario)) entregarCsrf(res, req.usuario);
     return responderExito(res, { datos: aRespuestaConDemo(req.usuario) });
+}
+
+// POST /api/v1/auth/demo — RF-55 a RF-57 (iteración 9). Antes pasa por exigirDemoActiva,
+// exigirTipoJson y limitarDemo (auth.routes.js).
+//
+// PHP: sería demo.php haciendo, dentro de $pdo->beginTransaction(), el INSERT del usuario y de
+// sus tareas de ejemplo, y luego $_SESSION['usuario_id'] = $id. Aquí la transacción está en
+// Usuario.crearDemo() y la "sesión" es el JWT en la cookie, que vence a la misma hora que la cuenta.
+const VENTANA_DEMO = 60 * 60; // 1 hora, la misma de limitarDemo
+const DEMO_LLENA = "La demo está llena en este momento. Intenta en unos minutos.";
+const YA_CON_CUENTA = "Ya tienes una sesión iniciada con tu cuenta. Cierra sesión para probar la demo.";
+
+export async function demo(req, res) {
+    // 1. ¿Ya hay sesión? Un segundo clic en «Probar la demo» no crea otra cuenta: sigue en la suya.
+    //    Con una cuenta real no se cambia de sesión en silencio. Una demo vencida o una cookie
+    //    inválida no cuentan: se crea una demo nueva y su cookie reemplaza a la anterior.
+    const sesion = leerSesion(req);
+    const actual = sesion.error ? null : await Usuario.buscarPorUuid(sesion.uuid);
+    if (actual && actual.es_demo !== 1) return responderError(res, 409, YA_CON_CUENTA);
+    if (actual && !actual.demo_vencida) {
+        const { demo_vencida: _, ...datos } = actual;
+        return responderExito(res, { mensaje: "Sigues en tu demo.", datos: aRespuestaConDemo(datos) });
+    }
+
+    // 2. Límite por IP contado en la base: sobrevive a un reinicio, a diferencia de limitarDemo.
+    const { total, segundosRestantes } = await LogAcceso.contarRecientes(req, LogAcceso.EVENTOS.demoCreada, VENTANA_DEMO);
+    if (total >= env.demo.porIp) {
+        res.set("Retry-After", String(Math.max(1, segundosRestantes)));
+        return responderError(res, 429, demasiadasDemos(Math.max(1, Math.ceil(segundosRestantes / 60))));
+    }
+
+    // 3. Límite total de demos vigentes. Sin FOR UPDATE (decidido el 2026-12-28): dos peticiones
+    //    al mismo tiempo pueden pasar de 50 a 51 o 52, y eso no hace daño.
+    if ((await Usuario.contarDemosVigentes()) >= env.demo.maximoActivas) {
+        return responderError(res, 503, DEMO_LLENA);
+    }
+
+    // 4. La contraseña es un secreto al azar que nadie conoce y se descarta: se entra a la demo
+    //    solo con esta cookie. Igual buscarParaLogin() excluye las demos (es_demo = 0).
+    const passwordHash = await bcrypt.hash(randomBytes(32).toString("base64url"), COSTO_BCRYPT);
+    const usuario = await Usuario.crearDemo({
+        nombre: NOMBRE_DEMO, correo: correoDemo(), passwordHash, segundos: env.demo.segundos, tareas: TAREAS_DE_EJEMPLO,
+    });
+
+    iniciarSesion(res, usuario, env.demo.segundos);
+    await LogAcceso.registrar(req, { evento: LogAcceso.EVENTOS.demoCreada, usuarioId: usuario.id });
+    const { demo_vencida: _, ...datos } = usuario;
+    return responderExito(res, { status: 201, mensaje: "Demo lista.", datos: aRespuestaConDemo(datos) });
 }

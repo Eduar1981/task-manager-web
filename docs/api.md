@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.13 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.14 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -17,6 +17,7 @@
 | 1.11 | 2026-12-28 | **Iteración 9, preparación (ADR-023):** registro cerrado con `REGISTRO_ABIERTO=false` (403 en `POST /auth/registro`, antes del límite y del validador) y nueva ruta pública `GET /api/v1/configuracion` | RF-53 |
 | 1.12 | 2026-12-28 | **Iteración 9, preparación (SDD 1.26 §4.6):** cuando dos operaciones cambian los mismos datos al mismo tiempo y la base deshace una (errores 1020 y 1213 de MariaDB), cualquier ruta responde **409** «Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.», en vez de 500. No se guardó nada a medias |
 | 1.13 | 2026-12-28 | **Iteración 9, demo, paso 2 (RF-54, RN-14):** `GET /auth/me` agrega `es_demo` y `vence_en`. El registro rechaza `@demo.invalid` (400). Una demo vencida recibe 401 «La demo terminó…» en cualquier ruta con sesión. El login nunca entra a una demo |
+| 1.14 | 2026-12-28 | **Iteración 9, demo, paso 3 (RF-55 a RF-57):** nuevo `POST /auth/demo`; `GET /configuracion` agrega `demo_activa`; `POST /tareas` responde 409 cuando una demo ya tiene 30 tareas | RF-55 a RF-57 |
 | 1.10 | 2026-12-26 | **Iteración 11, paso 4 (por revisar):** `GET /pomodoros` (resumen del rango, paginado, con `total_segundos`) y `GET /pomodoros/exportar` (archivo CSV o JSON, ADR-020 aceptada). CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado` con coma decimal; JSON con `duracion_segundos` exacto, `duracion_minutos` y `duracion_horas`. Un parámetro desconocido es 400 | RF-46, RF-47, RNF-21 |
 | 1.9 | 2026-12-24 | **Iteración 11, paso 3 (backend, por revisar):** configuración del pomodoro (ADR-021). `POST …/pomodoros` acepta un cuerpo opcional `{ configuracion, guardar_en }` o `{ restablecer: true }`; nuevo `GET /tareas/{uuid}/configuracion-pomodoro`; la sesión trae `pomodoros_por_ciclo` y, si quedó completada, `descanso_largo`; la duración y el descanso salen de la copia de cada sesión | RF-40, RF-43, RF-44, RF-50, RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.8 | 2026-12-22 | **Iteración 11, paso 2:** iniciar, consultar el activo y terminar un pomodoro; tiempo invertido en el detalle de la tarea; `meta.pomodoro_terminado` al eliminar o completar una tarea con el pomodoro en curso. Resumen y exportación llegan en el paso 4 | RF-13, RF-16, RF-40 a RF-45, RN-07 a RN-09, RN-11, RN-12 |
@@ -144,7 +145,7 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 
 - La tarea nace pendiente (`completada: false`, `completada_en: null`) y activa (RN-03).
 - Respuesta 201: `{ "ok": true, "mensaje": "Tarea creada.", "datos": tarea }`
-- Errores: 400, 401, 403, 413, 415
+- Errores: 400, 401, 403, 409 *(1.14)* «La demo permite hasta 30 tareas, contando las eliminadas.» (solo cuentas demo, RF-57), 413, 415
 
 ### PATCH /api/v1/tareas/{uuid} — Editar, completar o reabrir (RF-14, RF-15, RF-17)
 - Rol: Usuario registrado
@@ -290,6 +291,18 @@ Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultad
 - Registra `login_exitoso` o `login_fallido` en `log_accesos` (RNF-19)
 - **Nunca entra a una cuenta demo** (RN-14): responde el mismo 401, aunque se conociera su contraseña
 
+### POST /api/v1/auth/demo — Probar la demo (RF-55 a RF-57) *(1.14)*
+- Rol: Visitante. Sin cuerpo, pero con `Content-Type: application/json` (la interfaz envía `{}`); no lleva token CSRF
+- Respuesta 201: `{ "ok": true, "mensaje": "Demo lista.", "datos": { "id": "<uuid>", "nombre": "Visitante", "correo": "demo-…@demo.invalid", "es_demo": true, "vence_en": "2026-12-28T17:45:00-05:00" } }` + cookies `token` y `csrf_token` como en el login, con `Max-Age` igual a `DEMO_DURACION` (2 h). La demo trae 8 tareas y 5 pomodoros de ejemplo (RF-56)
+- Respuesta 200 «Sigues en tu demo.»: ya había una demo vigente en esta sesión; misma cuenta, sin cookies nuevas
+- Errores:
+  - 403 «La demo no está disponible en esta versión.» con `DEMO_ACTIVA=false` (lo que pasa si la variable falta)
+  - 409 «Ya tienes una sesión iniciada con tu cuenta. Cierra sesión para probar la demo.»
+  - 415 sin `Content-Type: application/json`, aunque no haya cuerpo
+  - 429 «Ya creaste varias demos. Espera N minutos.» con `Retry-After`, después de `DEMO_POR_IP` (5) demos creadas en una hora desde la misma IP
+  - 503 «La demo está llena en este momento. Intenta en unos minutos.» con `DEMO_MAXIMO_ACTIVAS` (50) demos vigentes
+- Registra `demo_creada` en `log_accesos`. Una demo vencida o una cookie inválida no impiden crear otra: la cookie nueva reemplaza a la vieja
+
 ### POST /api/v1/auth/logout — Cerrar sesión (RF-07)
 - Rol: Usuario registrado
 - Respuesta 200: `{ "ok": true, "mensaje": "Sesión cerrada." }` (borra las cookies y registra `logout`)
@@ -322,7 +335,7 @@ En la interfaz, una respuesta 401 de la API lleva a `/errores/401.html`; un 403 
 
 ### GET /api/v1/configuracion — Qué permite esta instalación (RF-53, ADR-023)
 - Rol: cualquiera, sin sesión
-- Respuesta 200: `{ "ok": true, "datos": { "registro_abierto": false } }`. Solo opciones públicas; nunca secretos, la base ni el entorno. La usan `login.html` (para mostrar u ocultar «Regístrate») y `registro.html` (formulario o «Registro cerrado»)
+- Respuesta 200: `{ "ok": true, "datos": { "registro_abierto": false, "demo_activa": true } }`. `demo_activa` *(1.14)* dirá si se muestra «Probar la demo». Solo opciones públicas; nunca secretos, la base ni el entorno. La usan `login.html` (para mostrar u ocultar «Regístrate») y `registro.html` (formulario o «Registro cerrado»)
 - Errores: 405 (otro método)
 
 ---

@@ -61,7 +61,16 @@ describe("Registro (RF-01 a RF-03)", () => {
     it("en local y en pruebas el registro está abierto: GET /configuracion → registro_abierto: true (RF-53)", async () => {
         const r = await http().get(`${API}/configuracion`);
         assert.equal(r.status, 200);
-        assert.deepEqual(r.body.datos, { registro_abierto: true });
+        assert.deepEqual(r.body.datos, { registro_abierto: true, demo_activa: false });
+    });
+
+    it("la demo viene apagada: POST /auth/demo → 403 y no crea ninguna cuenta (iteración 9)", async () => {
+        const r = await http().post(`${API}/auth/demo`).set("Content-Type", "application/json").send({});
+        assert.equal(r.status, 403);
+        assert.equal(r.body.mensaje, "La demo no está disponible en esta versión.");
+        assert.equal(r.headers["set-cookie"], undefined);
+        const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM usuarios WHERE es_demo = 1");
+        assert.equal(n, 0);
     });
 
     it("registro válido → 201 con {id, nombre, correo}, sin contraseña ni hash (RF-01)", async () => {

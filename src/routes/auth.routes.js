@@ -6,8 +6,10 @@ import { Router } from "express";
 import { validar } from "../middlewares/validar.js";
 import { autenticar } from "../middlewares/autenticar.js";
 import { verificarCsrf } from "../middlewares/verificar-csrf.js";
-import { limitarLogin, limitarRegistro } from "../middlewares/limitar-intentos.js";
+import { limitarDemo, limitarLogin, limitarRegistro } from "../middlewares/limitar-intentos.js";
 import { exigirRegistroAbierto } from "../middlewares/exigir-registro-abierto.js";
+import { exigirDemoActiva } from "../middlewares/exigir-demo-activa.js";
+import { exigirTipoJson } from "../middlewares/exigir-json.js";
 import { metodoNoPermitido } from "../middlewares/no-encontrado.js";
 import { validarLogin, validarRegistro } from "../validators/auth.validator.js";
 import * as auth from "../controllers/auth.controller.js";
@@ -23,6 +25,12 @@ router.route("/registro")
 
 router.route("/login")
     .post(limitarLogin, validar(validarLogin), auth.iniciar)
+    .all(metodoNoPermitido(["POST"]));
+
+// Demo (iteración 9): apagada → 403 antes de todo; sin Content-Type JSON → 415 (protege de que
+// otro sitio cree una demo en el navegador del visitante); después el límite de demos por IP.
+router.route("/demo")
+    .post(exigirDemoActiva, exigirTipoJson, limitarDemo, auth.demo)
     .all(metodoNoPermitido(["POST"]));
 
 router.route("/logout")

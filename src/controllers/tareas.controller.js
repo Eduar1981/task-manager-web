@@ -20,6 +20,7 @@ import { aRespuestaSesion } from "./pomodoros.controller.js";
 import { responderExito, responderError } from "../helpers/respuestas.js";
 import { fechaHoraColombia, hoyColombia } from "../helpers/fechas.js";
 import { revisarRangoFechas } from "../validators/tarea.validator.js";
+import { MAXIMO_TAREAS_DEMO } from "../config/demo.js";
 
 const NO_ENCONTRADA = "No encontramos esa tarea.";
 
@@ -74,6 +75,11 @@ export async function verDetalle(req, res) {
 
 // POST /api/v1/tareas — Crear (RF-10, RF-20 a RF-24)
 export async function crear(req, res) {
+    // Iteración 9: una demo tiene hasta 30 tareas, contando las eliminadas (siguen en la base hasta
+    // la limpieza). Sin bloqueo, como el límite de 50 demos: dos peticiones a la vez pueden dejar 31.
+    if (req.usuario.es_demo === 1 && (await Tarea.contarTodas(req.usuario.id)) >= MAXIMO_TAREAS_DEMO) {
+        return responderError(res, 409, `La demo permite hasta ${MAXIMO_TAREAS_DEMO} tareas, contando las eliminadas.`);
+    }
     // Solo campos validados: el cliente nunca envía id, usuario_id, estado ni completada.
     const tarea = await Tarea.crear(req.usuario.id, req.datosValidados);
     return responderExito(res, { status: 201, mensaje: "Tarea creada.", datos: aRespuesta(tarea) });

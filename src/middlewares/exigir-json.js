@@ -15,3 +15,17 @@ export function exigirJson(req, res, next) {
     }
     next();
 }
+
+/**
+ * Exige Content-Type: application/json AUNQUE la petición no traiga cuerpo (POST /auth/demo).
+ *
+ * POST /auth/demo no lleva token CSRF: quien llega todavía no tiene sesión. Sin esta regla, un
+ * formulario escondido en otro sitio podría enviarlo y dejar al visitante dentro de una demo
+ * sin que lo pidiera (la cookie se guarda aunque la petición venga de otro sitio). Un formulario
+ * HTML no puede enviar application/json, y un fetch de otro sitio con ese tipo necesita el
+ * permiso CORS previo, que esta API no da. Así solo la propia página puede crear una demo.
+ */
+export function exigirTipoJson(req, res, next) {
+    if (req.is("application/json")) return next();
+    return responderError(res, 415, "Envía los datos en formato JSON (Content-Type: application/json).");
+}

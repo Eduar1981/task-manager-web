@@ -18,6 +18,7 @@ export const EVENTOS = Object.freeze({
     sesionExpirada: "sesion_expirada",
     cuentaBloqueada: "cuenta_bloqueada",
     accesoDenegado: "acceso_denegado",
+    demoCreada: "demo_creada", // iteración 9: también sirve para contar las demos por IP
 });
 const VALIDOS = new Set(Object.values(EVENTOS));
 
@@ -49,4 +50,21 @@ export async function registrar(req, { evento, usuarioId = null, usuarioIntentad
     } catch (error) {
         registrarError(error, req);
     }
+}
+
+/**
+ * Cuántas veces ocurrió un evento desde la IP de esta petición en los últimos `segundos`, y cuántos
+ * segundos faltan para que salga de la ventana el más viejo (POST /auth/demo, iteración 9).
+ * La hora es la de la base (NOW()), la misma con la que se guardó fecha_hora.
+ * @returns {Promise<{total:number, segundosRestantes:number}>}
+ */
+export async function contarRecientes(req, evento, segundos) {
+    const [[fila]] = await pool.execute(
+        `SELECT COUNT(*) AS total,
+                GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), MIN(fecha_hora) + INTERVAL ? SECOND)) AS restantes
+         FROM log_accesos
+         WHERE evento = ? AND ip = ? AND fecha_hora > NOW() - INTERVAL ? SECOND`,
+        [segundos, evento, recortar(req.ip, 45), segundos],
+    );
+    return { total: Number(fila.total), segundosRestantes: Number(fila.restantes ?? 0) };
 }

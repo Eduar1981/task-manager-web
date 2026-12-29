@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.27 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.28 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 **Relacionado con:** `02-srs.md` (qué hace el sistema) y `04-guia-diseno.md` (cómo se ve). Este documento define **cómo** se construye.
 
@@ -34,6 +34,13 @@
 - `autenticar.js` rechaza una demo vencida con su propio 401;
 - el login excluye las demos y el registro rechaza `@demo.invalid`;
 - `GET /auth/me` agrega `es_demo` y `vence_en` (§4.2, §5) | RF-54, RN-14 |
+| 1.28 | 2026-12-28 | **Iteración 9, demo, paso 3 (solo servidor):**
+- `POST /api/v1/auth/demo` con `exigir-demo-activa.js` (403), `exigirTipoJson` (415 aun sin cuerpo) y `limitarDemo` (§5, §6);
+- el controlador sigue en la demo vigente (200), rechaza la sesión de una cuenta real (409), cuenta los `demo_creada` de la IP en `log_accesos` (429) y las demos vigentes (503), y crea la demo con `crearDemo()`;
+- `iniciarSesion()` acepta la duración: la cookie y el JWT de la demo vencen con `DEMO_DURACION`;
+- los datos de ejemplo están en `config/demo.js` (`TAREAS_DE_EJEMPLO`);
+- `tareas.controller.crear` aplica las 30 tareas por demo (409);
+- `GET /configuracion` agrega `demo_activa`; evento nuevo `demo_creada` (§4.2) | RF-55 a RF-57, RN-15 |
 | 1.23 | 2026-12-26 | **Iteración 11, paso 3, parte B de la interfaz (por revisar):** descansos, alarma, avisos del sistema y cuenta regresiva en el título (§2.4). **Reloj en un Web Worker** (`js/utilidades/reloj-fondo.js`): solo manda un «tic» cada 250 ms (1 s con la pestaña oculta) y la página hace el cálculo de siempre; Chrome frena los temporizadores de la página oculta hasta uno por minuto, no los del worker. **Alarma con la Web Audio API y archivos propios** (`public/sonidos/*.wav`, generados por `scripts/generar-sonidos.js`; cambia lo previsto en 1.17, que era sonido sintetizado sin archivo): las 10 repeticiones (cada 3 s, máx. 30 s) se programan de una vez en el reloj del audio. **Una sola pestaña suena:** candado `navigator.locks` + el evento anotado en `localStorage`; responder en cualquiera calla todas por `BroadcastChannel`. El `AudioContext` se crea dentro del primer gesto, y su cambio de estado se publica **al soltar** (si la fila «Sonido bloqueado» desapareciera al presionar, el clic se perdería). Aviso del sistema por el Service Worker (`showNotification`, `requireInteraction`, `notificationclick` trae la pestaña). El aviso se abre con `queueMicrotask` y no con `$nextTick` (que usa `setTimeout`, frenado en segundo plano); «Ahora no» y «Entendido» responden en el store antes de cerrar el diálogo, porque con la pestaña oculta Chrome demora el evento `close`; con la pestaña visible lo envía en el mismo instante del cierre, así que el foco se devuelve justo después. Volumen y «Silenciar» en `localStorage` (`tareas:sonido`). `sw.js` v4 | RF-49, RF-52, RN-10, RNF-24 |
 | 1.22 | 2026-12-26 | **Iteración 11, paso 3, parte A de la interfaz (por revisar):** nuevo `js/utilidades/modales.js`, un solo escuchador para el **cierre de todos los modales con clic por fuera** (RF-38): cada `<dialog>` declara `data-cierre-fuera` («cerrar» o «formulario») y los formularios marcan `data-con-cambios`. Las funciones puras del pomodoro (reloj, desfase, textos, validación y cuerpo del modal) van en `js/utilidades/pomodoro.js` en lugar del `tiempo.js` previsto, y se prueban sin navegador (`frontend-pomodoro.test.js`). **Al llegar a 0 se pide `GET /pomodoros/activo` en vez de `POST /terminar`**: si el reloj del navegador va un poco adelantado, «terminar» guardaría un interrumpido de 1499 s; «activo» solo cierra lo que de verdad venció según el servidor (RN-09). El desfase toma la mitad del viaje de la petición y suma 500 ms porque `ahora` llega en segundos enteros. La hoja inferior sube lo que tape el teclado (`--hueco-teclado`). La barra, la confirmación de «Terminar» y el aviso son una parte más del componente `tareas` (`barraPomodoro()`), igual que `tomarTiempo()`, porque comparten el pie fijo y el manejo del foco | RF-37, RF-38, RF-42, RF-43, RF-48 a RF-51, RN-11 |
 | 1.21 | 2026-12-24 | **Iteración 11, paso 3, backend de la configuración (por revisar):** `GET /tareas/{uuid}/configuracion-pomodoro` agrega **`generales`** (los valores generales del usuario, o `null`): el modal los necesita para el texto «Vuelve a tus valores generales: 30, 5, 15 y 4.» de «Restablecer valores» (ADR-021 §7), y la forma de 1.20 no los traía. El ciclo se calcula en `posicionEnCiclo()`, una función pura del modelo. Pruebas en `configuracion-pomodoro.test.js` (§9) | RF-50, RF-51, RN-12, RN-13 |
@@ -226,7 +233,7 @@ task-manager-web/
 │   ├── config/
 │   │   ├── env.js           # ✅ 4 — Lee y valida PORT y NODE_ENV (BD en la etapa 6)
 │   │   ├── db.js            # ✅ 6 — Pool de conexiones mysql2
-│   │   ├── demo.js          # ✅ 9 (1.27) — Nombre, dominio @demo.invalid, correo inventado y 30 tareas de la demo
+│   │   ├── demo.js          # ✅ 9 (1.27) — Nombre, dominio @demo.invalid, correo inventado y 30 tareas de la demo; datos de ejemplo (1.28)
 │   │   └── pomodoro.js      # ✅ 11 — Valores de fábrica (25, 5, 15, 4) y límites del pomodoro (ADR-021)
 │   ├── helpers/             # ✅ 2–3
 │   │   ├── respuestas.js    # responderExito / responderError (formato único)
@@ -253,10 +260,11 @@ task-manager-web/
 │   ├── middlewares/
 │   │   ├── autenticar.js    # ✅ 7 — 401 sin sesión; deja req.usuario
 │   │   ├── verificar-csrf.js # ✅ 7 (ADR-014) — 403 sin token CSRF válido
-│   │   ├── limitar-intentos.js # ✅ 7 — 429 en login y registro
+│   │   ├── limitar-intentos.js # ✅ 7 — 429 en login y registro; en la demo desde 1.28
 │   │   ├── paginas-privadas.js # ✅ 7 — / exige sesión; login y registro llevan a / si ya la hay
 │   │   ├── mantenimiento.js # ✅ 9 — Con MANTENIMIENTO=true todo responde 503
 │   │   ├── exigir-registro-abierto.js # ✅ 9 (ADR-023) — 403 en el registro con REGISTRO_ABIERTO=false
+│   │   ├── exigir-demo-activa.js # ✅ 9 (1.28) — 403 en POST /auth/demo con DEMO_ACTIVA=false
 │   │   ├── validar.js       # ✅ 3 — ejecuta un validador; 400 con errores por campo
 │   │   ├── exigir-json.js    # ✅ 3 — 415 si el cuerpo no es JSON
 │   │   ├── no-encontrado.js  # ✅ 3 — 404 y 405 en JSON (ruta inexistente pedida por el navegador: página 404, ADR-016)
@@ -297,6 +305,8 @@ task-manager-web/
 │   ├── registro-cerrado.test.js # ✅ 9 — RF-53: 403, configuración pública y valor por defecto según NODE_ENV
 │   ├── compatibilidad-base.test.js # ✅ 9 — RNF-25: versión mínima, MySQL, variable que falta, ON en cada conexión
 │   ├── cuenta-demo.test.js # ✅ 9 (1.27) — RF-54, RN-14: variables DEMO_*, crearDemo en una transacción, demo vencida, login y registro
+│   ├── demo.test.js        # ✅ 9 (1.28) — RF-55 a RF-57: POST /auth/demo, datos de ejemplo, sesión abierta, 415, límites en la base, 503 y 30 tareas
+│   ├── demo-limites.test.js # ✅ 9 (1.28) — RF-57: el límite en memoria de 5 demos por hora por IP
 │   └── concurrencia.test.js # ✅ 9 — §4.6: peticiones que se cruzan de verdad sobre los mismos datos, en los dos órdenes
 ├── docs/                    # ✅ Ámbito, SRS, SDD, guía, api.md, api.http, decisiones/, despliegues.md, plan
 ├── .env                     # NO se sube (en .gitignore)
@@ -721,14 +731,15 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 
 | Método | Ruta | Body | Éxito | Errores |
 |---|---|---|---|---|
-| GET | `/api/v1/configuracion` | — | 200 `{ registro_abierto }` *(1.25, público)* | 405 |
+| GET | `/api/v1/configuracion` | — | 200 `{ registro_abierto, demo_activa }` *(1.25; `demo_activa` desde 1.28; público)* | 405 |
+| POST | `/api/v1/auth/demo` | — (exige `Content-Type: application/json`) | 201 demo nueva + cookies; 200 si ya estaba en su demo *(1.28)* | 403, 405, 409, 415, 429, 503 |
 | POST | `/api/v1/auth/registro` | `{nombre, correo, password}` | 201 usuario | 400, 403 *(registro cerrado, 1.25)*, 409, 429 |
 | POST | `/api/v1/auth/login` | `{correo, password}` | 200 usuario + cookie `token` | 400, 401, 429 |
 | POST | `/api/v1/auth/logout` | — | 200 | 401 |
 | GET | `/api/v1/auth/me` | — | 200 usuario, con `es_demo` y `vence_en` *(1.27)* | 401 (también «La demo terminó…», 1.27) |
 | GET | `/api/v1/tareas?completada=&buscar=&orden=&dir=&pagina=&por_pagina=` | — | 200 lista + `meta` | 400, 401 |
 | GET | `/api/v1/tareas/{uuid}` | — | 200 tarea | 401, 404 |
-| POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_inicio?, fecha_fin_estimada?}` | 201 tarea | 400, 401, 403, 413, 415 |
+| POST | `/api/v1/tareas` | `{titulo, descripcion?, prioridad?, fecha_inicio?, fecha_fin_estimada?}` | 201 tarea | 400, 401, 403, 409 *(demo con 30 tareas, 1.28)*, 413, 415 |
 | PATCH | `/api/v1/tareas/{uuid}` | Cualquiera de `{titulo, descripcion, prioridad, fecha_inicio, fecha_fin_estimada, completada}` | 200 tarea | 400, 401, 403, 404, 415 |
 | DELETE | `/api/v1/tareas/{uuid}` | — | 200 (inactiva la tarea) | 401, 403, 404 |
 | GET | `/api/v1/tareas/{uuid}/configuracion-pomodoro` | — | 200 `{ valores, origen, generales, fabrica, limites }` *(1.20; `generales` desde 1.21)* | 401, 404 |
@@ -765,7 +776,8 @@ Sigue el estándar de APIs REST de Shonna Tech (ADR-011). El detalle por endpoin
 | Inyección SQL | Solo `pool.execute(sql, [params])`; nunca concatenar strings |
 | XSS / robo del token | JWT en cookie `httpOnly`; el texto del usuario se muestra con `x-text` (no `x-html`) |
 | CSRF | Cookie `sameSite: 'strict'` + API solo JSON (415 a otros formatos) + **token CSRF** firmado en la cabecera `X-CSRF-Token` en `POST`/`PATCH`/`DELETE` (ADR-014, etapa 7). El token cubre el caso de subdominios hermanos, que `SameSite` no protege. Sin token válido → 403 y `acceso_denegado` en `log_accesos`. **Implementado:** formato `<aleatorio>.<HMAC-SHA256(uuid + aleatorio, CSRF_SECRET)>`, así el token de otra cuenta no sirve; comparación en tiempo constante (`timingSafeEqual`); se entrega al iniciar sesión, `GET /auth/me` lo repone si falta y el logout lo borra |
-| Fuerza bruta | `express-rate-limit` (`middlewares/limitar-intentos.js`, decidido por Eduar el 2026-12-19): **login, 5 intentos fallidos cada 15 minutos por IP + correo** (los exitosos no cuentan); **registro, 5 cuentas creadas por hora por IP** (los errores de validación no cuentan). Al superarlo: 429 "Demasiados intentos. Espera N minutos…" con `Retry-After` y cabeceras `RateLimit` estándar. El primer bloqueo de cada ventana se registra en `log_accesos` como `cuenta_bloqueada`. Los contadores están en memoria: la app corre en un solo proceso |
+| Fuerza bruta | `express-rate-limit` (`middlewares/limitar-intentos.js`, decidido por Eduar el 2026-12-19): **login, 5 intentos fallidos cada 15 minutos por IP + correo** (los exitosos no cuentan); **registro, 5 cuentas creadas por hora por IP** (los errores de validación no cuentan). Al superarlo: 429 "Demasiados intentos. Espera N minutos…" con `Retry-After` y cabeceras `RateLimit` estándar. El primer bloqueo de cada ventana se registra en `log_accesos` como `cuenta_bloqueada`. Los contadores están en memoria: la app corre en un solo proceso. **Demo (1.28):** `DEMO_POR_IP` demos creadas por hora por IP (5), con dos barreras: el contador en memoria (solo cuenta el 201) y, en el controlador, el conteo de `demo_creada` de esa IP en `log_accesos` en la última hora, que sobrevive a un reinicio. `DEMO_MAXIMO_ACTIVAS` demos vigentes (503) y 30 tareas por demo (409). Ninguno usa `FOR UPDATE`: con peticiones simultáneas pueden pasarse por 1 o 2 (RN-15) |
+| CSRF en `POST /auth/demo` (1.28) | No lleva token CSRF: quien llega no tiene sesión. Exige `Content-Type: application/json` aunque no haya cuerpo (`exigirTipoJson`, 415): un formulario de otro sitio no puede enviarlo, y un `fetch` de otro sitio con ese tipo necesita el permiso CORS previo, que la API no da. Sin esto, otro sitio podría dejar al visitante dentro de una demo. La sesión de una cuenta real nunca se reemplaza (409) |
 | Cuerpos enormes | `express.json({ limit: "1mb" })`: más grande responde 413 (aplicado en la etapa 2, con mensaje JSON desde la etapa 3) |
 | Huella del servidor | `app.disable("x-powered-by")` (etapa 3); el resto de cabeceras con `helmet` (etapa 5B) |
 | Datos inválidos | Validación en el servidor con lista blanca de campos y rechazo, no "limpieza" (estándar de backend §1, etapa 3) |
@@ -822,6 +834,7 @@ DEMO_POR_IP=5
   - `DEMO_MAXIMO_ACTIVAS`: entero de 1 a 1000; por defecto 50.
   - `DEMO_POR_IP`: entero de 1 a 100; por defecto 5 por hora.
   - Un valor inválido detiene el arranque y dice qué corregir. Las duraciones usan la misma función que `JWT_EXPIRES_IN` (`leerDuracion`).
+  - *(1.28)* La cookie y el JWT de una demo duran `DEMO_DURACION`, no `JWT_EXPIRES_IN`: vencen a la misma hora que la cuenta (`iniciarSesion(res, usuario, segundos)`).
 
 ## 8. Manejo de errores
 
@@ -979,6 +992,7 @@ Cada decisión tiene su ADR en `decisiones/`. Los antiguos códigos D-01 a D-09 
 | RN-12 (ciclo) | POMO | sesiones_pomodoro | Activo, iniciar y terminar (`numero_en_ciclo`, `pomodoros_por_ciclo`, `descanso_minutos`) |
 | RF-50, RF-51, RN-13 (configuración) | POMO | tareas, usuarios, sesiones_pomodoro | GET `/api/v1/tareas/{uuid}/configuracion-pomodoro`, POST `/api/v1/tareas/{uuid}/pomodoros` (cuerpo opcional), `config/pomodoro.js`, `pomodoro.validator.js`, `js/componentes/tomar-tiempo.js` |
 | RF-53 | AUTH | — | GET `/api/v1/configuracion`; POST `/api/v1/auth/registro` (403); `exigir-registro-abierto.js`; `js/componentes/auth.js` |
+| RF-55 a RF-57 | AUTH | — | POST `/api/v1/auth/demo`; `exigir-demo-activa.js`; `limitar-intentos.js` (`limitarDemo`); `auth.controller.demo`; `config/demo.js`; `tareas.controller.crear` (30 tareas) |
 | RNF-23 (zona horaria) | POMO | sesiones_pomodoro | `config/db.js` (sesión y `mysql2` en −05:00), `helpers/fechas.js`, resumen y exportar |
 | RNF-25 (base exigida) | — | — | `config/db.js` (`innodb_snapshot_isolation = ON` en cada conexión, `revisarCompatibilidad()`), `server.js` (§4.6) |
 
