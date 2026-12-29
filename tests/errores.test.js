@@ -146,6 +146,79 @@ describe("Error del servidor (500) sin detalles técnicos (RNF-07)", () => {
     });
 });
 
+describe("Dos operaciones sobre los mismos datos a la vez → 409 (SDD §4.6)", () => {
+    // Errores REALES de la base de pruebas, no inventados: así se comprueba también el errno que
+    // trae mysql2. Después pasan por el mismo manejarErrores en una mini app.
+    const conError = (error) => {
+        const mini = express();
+        mini.get("/api/operacion", () => { throw error; });
+        mini.get("/operacion", () => { throw error; });
+        mini.use(manejarErrores);
+        return mini;
+    };
+    const dosTareas = async () => {
+        const [x, y] = await Promise.all([ana.post("/tareas", { titulo: "Equis" }), ana.post("/tareas", { titulo: "Ye" })]);
+        const [filas] = await pool.query("SELECT id FROM tareas WHERE uuid IN (?, ?) ORDER BY id", [x.body.datos.id, y.body.datos.id]);
+        return filas.map((f) => f.id);
+    };
+    /** Presta dos conexiones del pool (cada una con innodb_snapshot_isolation = ON) y las devuelve siempre. */
+    const conDosConexiones = async (trabajo) => {
+        const [a, b] = await Promise.all([pool.getConnection(), pool.getConnection()]);
+        try { return await trabajo(a, b); } finally {
+            await Promise.all([a.rollback().catch(() => {}), b.rollback().catch(() => {})]);
+            a.release(); b.release();
+        }
+    };
+
+    it("1020: leer, que otro cambie la fila y después bloquearla → 409, sin detalles técnicos", async () => {
+        const [id] = await dosTareas();
+        const error = await conDosConexiones(async (a, b) => {
+            await b.beginTransaction();
+            await b.query("SELECT titulo FROM tareas WHERE id = ?", [id]); // SELECT normal: abre la «foto»
+            await a.query("UPDATE tareas SET titulo = 'Cambiada por otra' WHERE id = ?", [id]);
+            return b.query("SELECT id FROM tareas WHERE id = ? FOR UPDATE", [id]).then(() => null, (e) => e);
+        });
+        assert.equal(error?.errno, 1020, "la base debía responder ER_CHECKREAD");
+        const r = await request(conError(error)).get("/api/operacion");
+        assert.equal(r.status, 409);
+        assert.equal(r.body.ok, false);
+        assert.equal(r.body.mensaje, "Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.");
+        assert.doesNotMatch(r.text, /ER_CHECKREAD|1020|Record has changed|at .*\.js/);
+    });
+
+    it("1213: dos transacciones que se esperan una a la otra → 409, sin detalles técnicos", async () => {
+        const [x, y] = await dosTareas();
+        const error = await conDosConexiones(async (a, b) => {
+            await a.beginTransaction(); await b.beginTransaction();
+            await a.query("UPDATE tareas SET titulo = 'A' WHERE id = ?", [x]);
+            await b.query("UPDATE tareas SET titulo = 'B' WHERE id = ?", [y]);
+            const esperaA = a.query("UPDATE tareas SET titulo = 'A' WHERE id = ?", [y]).then(() => null, (e) => e);
+            await new Promise((listo) => setTimeout(listo, 200)); // que A ya esté esperando a B
+            const errorB = await b.query("UPDATE tareas SET titulo = 'B' WHERE id = ?", [x]).then(() => null, (e) => e);
+            if (!errorB) await b.rollback(); // si la base eligió deshacer A, B la libera
+            return errorB ?? await esperaA;
+        });
+        assert.equal(error?.errno, 1213, "la base debía responder ER_LOCK_DEADLOCK");
+        const r = await request(conError(error)).get("/api/operacion");
+        assert.equal(r.status, 409);
+        assert.equal(r.body.mensaje, "Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.");
+        assert.doesNotMatch(r.text, /ER_LOCK_DEADLOCK|1213|Deadlock|at .*\.js/);
+    });
+
+    it("en una página (no en la API) también es 409, en texto simple", async () => {
+        const error = Object.assign(new Error("Record has changed since last read"), { errno: 1020, code: "ER_CHECKREAD" });
+        const r = await request(conError(error)).get("/operacion");
+        assert.equal(r.status, 409);
+        assert.match(r.text, /Intenta de nuevo/);
+        assert.doesNotMatch(r.text, /Record has changed/);
+    });
+
+    it("otros errores de la base siguen en 500", async () => {
+        const error = Object.assign(new Error("Lock wait timeout exceeded"), { errno: 1205, code: "ER_LOCK_WAIT_TIMEOUT" });
+        assert.equal((await request(conError(error)).get("/api/operacion")).status, 500);
+    });
+});
+
 describe("Archivos del frontend", () => {
     it("el Service Worker y la página sin conexión se sirven", async () => {
         const sw = await http().get("/sw.js");

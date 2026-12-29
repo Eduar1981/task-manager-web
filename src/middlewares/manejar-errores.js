@@ -27,6 +27,16 @@ const BASE_NO_DISPONIBLE = new Set([
 ]);
 const MENSAJE_NO_DISPONIBLE = "El servicio no está disponible en este momento. Intenta de nuevo en unos minutos.";
 
+// Dos operaciones cambiaron los mismos datos al mismo tiempo (SDD §4.6). La base deshizo la
+// transacción que perdió; la app hace ROLLBACK y no guardó nada a medias. No es un fallo del
+// servidor ni culpa del usuario: repetir la operación funciona. Se compara por errno (como el
+// CHECK, 4025): es el número de MariaDB, el mismo en todas sus versiones.
+//   1020 ER_CHECKREAD: con innodb_snapshot_isolation = ON, la fila cambió después de leerla.
+//   1213 ER_LOCK_DEADLOCK: dos transacciones se esperaban una a la otra.
+// Se registran igual en el log: si se repiten, hará falta reintentar en el servidor.
+const CONFLICTO_SIMULTANEO = new Set([1020, 1213]);
+const MENSAJE_CONFLICTO = "Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.";
+
 // eslint-disable-next-line no-unused-vars
 export function manejarErrores(error, req, res, next) {
     // Si ya se empezó a enviar la respuesta, se deja que Express cierre la conexión.
@@ -43,6 +53,10 @@ export function manejarErrores(error, req, res, next) {
         // validador debería detectarlo antes con un mensaje propio del campo.
         status = 409;
         mensaje = "Ya existe un registro con esos datos.";
+    } else if (CONFLICTO_SIMULTANEO.has(error?.errno)) {
+        registrarError(error, req);
+        status = 409;
+        mensaje = MENSAJE_CONFLICTO;
     } else if (BASE_NO_DISPONIBLE.has(error?.code)) {
         registrarError(error, req);
         status = 503;

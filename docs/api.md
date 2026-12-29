@@ -2,7 +2,7 @@
 
 | Versión | Fecha | Estado | Autor |
 |---|---|---|---|
-| 1.11 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
+| 1.12 | 2026-12-28 | En revisión | Eduar Corrales — Shonna Tech |
 
 ## Control de versiones
 
@@ -15,6 +15,7 @@
 | 1.4 | 2026-12-17 | Ruta inexistente abierta desde el navegador: página 404 en vez de JSON (ADR-016); los programas siguen recibiendo JSON | RNF-20 |
 | 1.5 | 2026-12-19 | **Etapa 7, paso 1:** registro, login, logout y `/me` implementados; las rutas de tareas exigen sesión (401). Nombre de 2 a 100 caracteres, solo letras y espacios (estándar UI/UX §3.3; antes decía 1). Registro no inicia sesión. Datos en MySQL desde la etapa 6 | RF-01 a RF-08 |
 | 1.11 | 2026-12-28 | **Iteración 9, preparación (ADR-023):** registro cerrado con `REGISTRO_ABIERTO=false` (403 en `POST /auth/registro`, antes del límite y del validador) y nueva ruta pública `GET /api/v1/configuracion` | RF-53 |
+| 1.12 | 2026-12-28 | **Iteración 9, preparación (SDD 1.26 §4.6):** cuando dos operaciones cambian los mismos datos al mismo tiempo y la base deshace una (errores 1020 y 1213 de MariaDB), cualquier ruta responde **409** «Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.», en vez de 500. No se guardó nada a medias |
 | 1.10 | 2026-12-26 | **Iteración 11, paso 4 (por revisar):** `GET /pomodoros` (resumen del rango, paginado, con `total_segundos`) y `GET /pomodoros/exportar` (archivo CSV o JSON, ADR-020 aceptada). CSV `Fecha;Hora de inicio;Hora de fin;Minutos;Horas;Tarea;Estado de la tarea;Resultado` con coma decimal; JSON con `duracion_segundos` exacto, `duracion_minutos` y `duracion_horas`. Un parámetro desconocido es 400 | RF-46, RF-47, RNF-21 |
 | 1.9 | 2026-12-24 | **Iteración 11, paso 3 (backend, por revisar):** configuración del pomodoro (ADR-021). `POST …/pomodoros` acepta un cuerpo opcional `{ configuracion, guardar_en }` o `{ restablecer: true }`; nuevo `GET /tareas/{uuid}/configuracion-pomodoro`; la sesión trae `pomodoros_por_ciclo` y, si quedó completada, `descanso_largo`; la duración y el descanso salen de la copia de cada sesión | RF-40, RF-43, RF-44, RF-50, RF-51, RN-07, RN-09, RN-12, RN-13 |
 | 1.8 | 2026-12-22 | **Iteración 11, paso 2:** iniciar, consultar el activo y terminar un pomodoro; tiempo invertido en el detalle de la tarea; `meta.pomodoro_terminado` al eliminar o completar una tarea con el pomodoro en curso. Resumen y exportación llegan en el paso 4 | RF-13, RF-16, RF-40 a RF-45, RN-07 a RN-09, RN-11, RN-12 |
@@ -71,6 +72,7 @@ Para probarlos: [`api.http`](api.http) (extensión REST Client de VS Code) o cur
 | 404 | La ruta no existe, o el registro no existe, está inactivo o es de otro usuario. Si la ruta no existe y quien pide es el navegador (`Accept: text/html`), se responde la página 404 de Tareas en lugar del JSON (ADR-016) | Etapa 3 |
 | 405 | La ruta existe pero no acepta ese método (incluye la cabecera `Allow`) | Etapa 3 |
 | 409 | Correo ya registrado | Etapa 7 |
+| 409 | «Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.»: dos operaciones sobre los mismos datos a la vez; la que perdió se deshizo entera y se puede repetir | Iteración 9 (1.12) |
 | 413 | Cuerpo mayor a 1 MB | Etapa 3 |
 | 415 | El cuerpo no es JSON (formulario, texto) o no está en UTF-8 | Etapa 3 |
 | 429 | Demasiados intentos (con la cabecera `Retry-After`) | Etapa 7 |

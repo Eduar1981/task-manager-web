@@ -14,6 +14,13 @@ La base de Hostinger es MariaDB 12.3.4, que trae `innodb_snapshot_isolation` en 
 - **La app exige MariaDB 10.11.8 o superior y no funciona con MySQL** (RNF-25). Al arrancar, `revisarCompatibilidad()` revisa la versión y la variable. Si no sirven, escribe qué pasa y qué versión exige, y el servidor se detiene.
 
 #### Agregado
+- **409 para operaciones simultáneas.** Los errores 1020 (`ER_CHECKREAD`) y 1213 (`ER_LOCK_DEADLOCK`) responden 409 «Otra operación cambió estos datos al mismo tiempo. Intenta de nuevo.», sin detalles técnicos, en vez de 500. Se reconocen por `errno` y se registran en el log.
+- **4 pruebas en `errores.test.js`:**
+  - un 1020 real y un 1213 real, provocados en `task_manager_test`, responden 409;
+  - en una página también es 409;
+  - un 1205 sigue en 500.
+
+  Sin el cambio, fallan las tres de 409.
 - **`compatibilidad-base.test.js`**, 11 pruebas:
   - versiones que sirven (10.11.8, 11.4, 12.3) y que no (10.11.7, 10.6, MySQL);
   - variable que falta, conexión en OFF y otro error de la base, con una base simulada;
@@ -28,6 +35,7 @@ La base de Hostinger es MariaDB 12.3.4, que trae `innodb_snapshot_isolation` en 
 #### Documentación
 - `03-sdd.md` 1.26: §1, §3, §4.2 (`es_demo` y `vence_en`), nueva §4.6, §8, §12 y §14.
 - `02-srs.md` 1.13: entorno de operación y RNF-25 nuevo.
+- `api.md` 1.12: el 409 por operaciones simultáneas.
 - `README.md`: requisitos y stack.
 
 ### Iteración 9 — Preparación para Hostinger, paso 2: migración de cuentas demo (2026-12-28)
